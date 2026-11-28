@@ -1,6 +1,6 @@
 # 🛒 MicroserviceShop
 
-A **production-ready E-commerce platform** built on a **Microservices Architecture** using **.NET 10 (LTS)**. The system is designed for high scalability, fault isolation, and maintainability — with each business domain running as an independent, deployable service.
+A **microservices-based E-commerce platform** built with **.NET 10 (LTS)**. It demonstrates independent business services, API gateway routing, asynchronous messaging, persistence, caching, and containerized local deployment. Production readiness requires environment-specific security, resilience, observability, capacity, and operational validation.
 
 ---
 
@@ -39,7 +39,7 @@ A **production-ready E-commerce platform** built on a **Microservices Architectu
              └─────────────┘     └─────────────────┘
 
          ┌──────────────┐   ┌───────┐   ┌───────┐   ┌───────┐
-         │  PostgreSQL  │   │ Redis │   │ MinIO │   │Aggreg.│
+         │  PostgreSQL  │   │ Redis │   │ S3 API│   │Aggreg.│
          │  (per svc)   │   │Cache  │   │ (S3)  │   │Service│
          └──────────────┘   └───────┘   └───────┘   └───────┘
 ```
@@ -53,13 +53,13 @@ A **production-ready E-commerce platform** built on a **Microservices Architectu
 | **ApiGateway** | Single entry point — request routing, JWT enforcement | Ocelot, ASP.NET Core |
 | **AggregatorService** | Aggregates data from multiple services into one response | HttpClient, ASP.NET Core |
 | **AuthService** | Registration, login, JWT issuing, roles & permissions | JWT, BCrypt, EF Core, MassTransit Outbox |
-| **ProductService** | Product catalog, categories, image upload | EF Core, MinIO, MassTransit |
+| **ProductService** | Product catalog, categories, image upload | EF Core, S3-compatible object storage, MassTransit |
 | **OrderService** | Order lifecycle management, order events | EF Core, MassTransit, JWT Auth |
 | **PaymentService** | Payment processing and status tracking | EF Core, MassTransit |
 | **CustomerService** | Customer profile management | EF Core |
 | **NotificationService** | Email notifications triggered by domain events | MailKit, MimeKit, MassTransit |
 | **ReportService** | Business reporting and statistics | EF Core |
-| **CommonService** | Shared library: base repository, caching, exceptions, filters, events | Redis, EF Core, MinIO, JWT |
+| **CommonService** | Shared library: base repository, caching, exceptions, filters, events | Redis, EF Core, S3-compatible storage, JWT |
 
 ---
 
@@ -109,7 +109,7 @@ Services communicate asynchronously via **RabbitMQ** using **MassTransit**. Doma
 | Database | PostgreSQL (per-service database) |
 | Message Broker | RabbitMQ + MassTransit 8 |
 | Distributed Cache | Redis (StackExchange.Redis) |
-| Object Storage | MinIO (S3-compatible) |
+| Object Storage | Silo (S3-compatible API) |
 | Authentication | JWT Bearer + BCrypt password hashing |
 | Email | MailKit + MimeKit |
 | API Documentation | Swagger / Swashbuckle |
@@ -177,7 +177,7 @@ MicroserviceShop/
 │   ├── Repository/             # Generic base repository
 │   └── Specifications/         # ISpecification<T> base types
 │
-└── docker-compose.yml          # Full infrastructure stack
+└── docker-compose.yml          # Application and infrastructure services
 ```
 
 ---
@@ -191,10 +191,10 @@ MicroserviceShop/
 
 ### 1. Start Infrastructure
 
-Spin up all required infrastructure services (PostgreSQL, RabbitMQ, Redis, MinIO) with a single command:
+Start the application and supporting infrastructure services (PostgreSQL, RabbitMQ, Redis, S3-compatible storage, and Mailpit) with one command:
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 | Service | URL | Credentials |
@@ -202,7 +202,7 @@ docker-compose up -d
 | PostgreSQL | `localhost:5555` | `postgres` / `password` |
 | RabbitMQ Management UI | `http://localhost:15673` | `guest` / `guest` |
 | Redis | `localhost:6379` | — |
-| MinIO Console | `http://localhost:9001` | `minioadmin` / `minioadmin` |
+| S3-compatible storage console | `http://localhost:9001` | Values configured through `.env` |
 
 ### 1b. Configure Local Secrets
 
@@ -219,7 +219,7 @@ For Docker Compose, copy `.env.example` to `.env` and adjust the values.
 
 ### 2. Apply Database Migrations
 
-Run migrations for each service that has a database:
+For services running directly on your machine (outside Docker Compose), apply migrations for each database-backed service. Docker Compose runs its configured migration jobs automatically:
 
 ```bash
 # AuthService
@@ -236,6 +236,9 @@ dotnet ef database update --project PaymentService
 
 # CustomerService
 dotnet ef database update --project CustomerService
+
+# ReportService
+dotnet ef database update --project ReportService
 ```
 
 ### 3. Run the Services
@@ -280,7 +283,7 @@ Import it into [Postman](https://www.postman.com/) to test all available endpoin
 5. Refresh Token expires →  User must log in again
 ```
 
-> The **Transactional Outbox Pattern** in `AuthService` ensures that registration events (e.g., welcome email triggers) are **guaranteed to be published** to RabbitMQ, even in the face of transient failures.
+> The **Transactional Outbox Pattern** in `AuthService` stores events alongside database changes and supports reliable asynchronous publishing to RabbitMQ, including recovery from transient failures.
 
 ---
 

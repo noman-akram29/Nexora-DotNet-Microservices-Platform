@@ -23,15 +23,30 @@ public static class JwtConfiguration
                     ValidAudience = config["Jwt:Audience"],
                     IssuerSigningKey = new SymmetricSecurityKey(
                         Encoding.UTF8.GetBytes(config["Jwt:SecretKey"]!)),
-                    // Mặc định 5 phút — khi test token ngắn (AccessTokenExpireSeconds < 300s)
-                    // token sẽ vẫn được chấp nhận thêm 5 phút sau khi hết hạn.
+                    // Default is 5 minutes — when testing short-lived tokens (AccessTokenExpireSeconds <300s),
+                    // the token will still be accepted for an additional 5 minutes after expiration.
                     ClockSkew = TimeSpan.Zero,
                 };
+               options.Events = new JwtBearerEvents
+               {
+                   OnTokenValidated = context =>
+                   {
+                       if (!string.Equals(
+                           context.Principal?.FindFirst("token_type")?.Value,
+                           "access",
+                           StringComparison.Ordinal))
+                       {
+                           context.Fail("Invalid token type.");
+                       }
 
-                // Lưu ý: Không dùng OnChallenge/OnForbidden ở đây vì Ocelot
-                // xử lý auth bằng pipeline riêng → bypass JWT events.
-                // Framework sẽ ném ra 401/403 raw, sau đó OcelotErrorResponseMiddleware 
-                // (đã cấu hình trong Program.cs) sẽ format lại thành ApiResponse JSON.
+                       return Task.CompletedTask;
+                   }
+               };
+
+                // Note: Do not use OnChallenge/OnForbidden here because Ocelot
+                // handles authentication through its own pipeline, bypassing JWT events.
+                // The framework will return raw 401/403 responses, which will then be
+                // formatted into ApiResponse JSON by OcelotErrorResponseMiddleware (configured in Program.cs).
             });
 
         return services;

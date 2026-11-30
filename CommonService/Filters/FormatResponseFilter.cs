@@ -6,14 +6,14 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace CommonService.Filters;
 
 /// <summary>
-/// Action Filter tự động bọc mọi ObjectResult vào ApiResponse[T] chuẩn.
-/// Đăng ký 1 lần trong Program.cs, tất cả Controller được áp dụng tự động.
+/// Action Filter automatically wraps all ObjectResult into standard ApiResponse[T].
+/// Register once in Program.cs, all Controllers are applied automatically.
 /// </summary>
 public class FormatResponseFilter : IAsyncResultFilter
 {
     public async Task OnResultExecutionAsync(ResultExecutingContext context, ResultExecutionDelegate next)
     {
-        // Bỏ qua Swagger UI
+        // Skip Swagger UI
         var path = context.HttpContext.Request.Path.Value ?? "";
         if (path.StartsWith("/swagger") || path.StartsWith("/api-docs"))
         {
@@ -25,14 +25,14 @@ public class FormatResponseFilter : IAsyncResultFilter
         {
             var statusCode = objectResult.StatusCode ?? context.HttpContext.Response.StatusCode;
 
-            // Bỏ qua nếu đã là ApiResponse rồi (tránh wrap 2 lần)
+            // Skip if it's already an ApiResponse (to avoid wrapping twice)
             if (objectResult.Value is ApiResponse<object>)
             {
                 await next();
                 return;
             }
 
-            // ---- Xử lý Response Lỗi (>= 400) ----
+            // ---- Handling Error Responses (>= 400) ----
             if (statusCode >= 400)
             {
                 context.HttpContext.Response.ContentType = "application/json";
@@ -48,7 +48,7 @@ public class FormatResponseFilter : IAsyncResultFilter
                 return;
             }
 
-            // ---- Xử lý Response Thành công ----
+           // ---- Handle Successful Response ----
             var apiMessageAttr = context.ActionDescriptor.EndpointMetadata
                 .OfType<ApiMessageAttribute>()
                 .FirstOrDefault();

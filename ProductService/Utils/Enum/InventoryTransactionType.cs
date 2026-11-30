@@ -2,15 +2,15 @@ namespace ProductService.Utils.Enum;
 
 public enum InventoryTransactionType
 {
-    /// <summary>Nhập hàng vào kho (mua từ nhà cung cấp)</summary>
+    /// <summary>Import goods into the warehouse (purchase from supplier)</summary>
     StockIn = 0,
 
-    /// <summary>Xuất hàng khỏi kho do đơn hàng được duyệt (OrderCompleted)</summary>
+  /// <summary>Ship goods from the warehouse because the order has been approved (OrderCompleted)</summary>
     SaleOut = 1,
 
-    /// <summary>Hoàn trả hàng vào kho do đơn hàng bị hủy (OrderCancelled)</summary>
+ /// <summary>Return goods to the warehouse due to order cancellation (OrderCancelled)</summary>
     ReturnIn = 2,
 
-    /// <summary>Điều chỉnh thủ công (kiểm kê, hao hụt...)</summary>
+   /// <summary>Manual adjustment (inventory, loss...)</summary>
     Adjustment = 3,
 }

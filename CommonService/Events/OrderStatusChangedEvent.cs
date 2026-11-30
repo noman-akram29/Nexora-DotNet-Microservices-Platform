@@ -9,11 +9,11 @@ namespace CommonService.Events
     public class OrderStatusChangedEvent
     {
         public Guid OrderId { get; set; }
-        public Guid? CustomerId { get; set; }         // ← để CustomerService biết update ai
+        public Guid? CustomerId { get; set; }         // ← so CustomerService knows who to update
         public string OldStatus { get; set; } = string.Empty;
         public string NewStatus { get; set; } = string.Empty;
-        public decimal TotalAmount { get; set; }      // ← để CustomerService cộng/trừ TotalSpent
-        public string PaymentMethod { get; set; } = string.Empty; // ← để biết có phải COD không
+        public decimal TotalAmount { get; set; }      // ← for CustomerService to add/subtract TotalSpent
+        public string PaymentMethod { get; set; } = string.Empty; // ← to know if it's COD
         public List<OrderItemInfo> Items { get; set; } = new List<OrderItemInfo>();
         public DateTime ProcessedAt { get; set; }
     }

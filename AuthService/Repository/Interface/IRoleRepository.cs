@@ -4,23 +4,23 @@ using AuthService.Models;
 namespace AuthService.Repository.Interface;
 
 /// <summary>
-/// Kế thừa IGenericRepository để có CRUD + Specification.
-/// Role chủ yếu đọc (GetAll, GetById), ít khi tạo/sửa/xóa trong runtime.
+/// Inherits from IGenericRepository to provide CRUD operations + Specification.
+/// Roles are primarily read (GetAll, GetById) and are rarely created, updated, or deleted at runtime.
 /// </summary>
 public interface IRoleRepository : IGenericRepository<Role>
 {
-    /// <summary>Tìm Role theo tên (unique).</summary>
+    /// <summary>Find a Role by name (unique).</summary>
     Task<Role?> GetByNameAsync(string name);
 
-    /// <summary>Lấy Role kèm theo danh sách Permissions.</summary>
+    /// <summary>Get a Role along with its associated Permissions.</summary>
     Task<Role?> GetWithPermissionsAsync(Guid roleId);
 
-    /// <summary>Lấy tất cả roles active — chỉ Id + Name, dành cho dropdown/select.</summary>
+    /// <summary>Get all active Roles — only Id + Name, for dropdown/select purposes.</summary>
     Task<List<Role>> GetAllDropdownAsync();
 
     /// <summary>
-    /// Lấy email của tất cả users đang dùng Role này.
-    /// Dùng để xóa Redis permission cache khi Role thay đổi permissions.
+    /// Get the email addresses of all users assigned to this Role.
+    /// Used to invalidate Redis permission caches when the Role's permissions change.
     /// </summary>
     Task<List<string>> GetUserEmailsByRoleIdAsync(Guid roleId);
 }

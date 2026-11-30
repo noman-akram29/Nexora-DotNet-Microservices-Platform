@@ -4,17 +4,17 @@ using ProductService.Models;
 namespace ProductService.Repository.Interface;
 
 /// <summary>
-/// Kế thừa IGenericRepository để có CRUD + Specification.
-/// Mở rộng thêm các method đặc thù của Product.
+/// Inherit IGenericRepository to have CRUD + Specification.
+/// Add additional methods specific to Product.
 /// </summary>
 public interface IProductRepository : IGenericRepository<Product>
 {
-    /// <summary>Kiểm tra SKU đã tồn tại chưa (kể cả đã soft delete)</summary>
+    /// <summary>Check if the SKU already exists (including those that have been soft deleted)</summary>
     Task<bool> SkuExistsAsync(string sku, Guid? excludeId = null);
 
-    /// <summary>Trừ tồn kho khi đơn hàng được xác nhận</summary>
+    /// <summary>Subtract inventory when the order is confirmed</summary>
     Task DecreaseStockAsync(Guid productId, int quantity);
 
-    /// <summary>Hoàn trả tồn kho khi đơn hàng bị hủy</summary>
+    /// <summary>Return inventory when the order is canceled</summary>
     Task IncreaseStockAsync(Guid productId, int quantity);
 }

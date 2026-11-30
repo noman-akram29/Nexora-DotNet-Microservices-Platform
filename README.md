@@ -93,6 +93,10 @@ Services communicate asynchronously via **RabbitMQ** using **MassTransit**. Doma
 - `ApiResponse<T>` — standardized API response wrapper
 - `FormatResponseFilter` — global response formatter
 - `PermissionInterceptor` — global permission enforcement filter
+- `IPermissionCacheService` — shared Redis-backed permission cache
+- JWT validation — required issuer, audience, signing key, and access-token purpose validation
+- Request validation — required fields, ranges, pagination, and date-range validation
+- Notification resilience — bounded message-consumer retry policy
 - `UseCommonErrorHandling()` — centralized exception middleware
 
 ---
@@ -109,7 +113,7 @@ Services communicate asynchronously via **RabbitMQ** using **MassTransit**. Doma
 | Database | PostgreSQL (per-service database) |
 | Message Broker | RabbitMQ + MassTransit 8 |
 | Distributed Cache | Redis (StackExchange.Redis) |
-| Object Storage | Silo (S3-compatible API) |
+| Object Storage | MinIO (S3-compatible object storage) |
 | Authentication | JWT Bearer + BCrypt password hashing |
 | Email | MailKit + MimeKit |
 | API Documentation | Swagger / Swashbuckle |
@@ -191,18 +195,22 @@ MicroserviceShop/
 
 ### 1. Start Infrastructure
 
-Start the application and supporting infrastructure services (PostgreSQL, RabbitMQ, Redis, S3-compatible storage, and Mailpit) with one command:
+Start the application and supporting infrastructure services (PostgreSQL, RabbitMQ, Redis, MinIO object storage, and Mailpit) with one command:
 
 ```bash
 docker compose up -d
 ```
 
-| Service | URL | Credentials |
+| Component | Local endpoint | Credentials |
 |---|---|---|
-| PostgreSQL | `localhost:5555` | `postgres` / `password` |
-| RabbitMQ Management UI | `http://localhost:15673` | `guest` / `guest` |
-| Redis | `localhost:6379` | — |
-| S3-compatible storage console | `http://localhost:9001` | Values configured through `.env` |
+| API Gateway | `http://localhost:5000` | JWT authentication |
+| PostgreSQL | `localhost:5555` | Configure through `.env` |
+| RabbitMQ AMQP | `localhost:5600` | Configure through `.env` |
+| RabbitMQ Management UI | `http://localhost:15673` | Configure through `.env` |
+| Redis | `localhost:6379` | Configure through `.env` |
+| MinIO API | `http://localhost:9000` | Configure through `.env` |
+| MinIO Console | `http://localhost:9001` | Configure through `.env` |
+| Mailpit UI | `http://localhost:8025` | Local development email testing |
 
 ### 1b. Configure Local Secrets
 
@@ -214,12 +222,29 @@ Secrets are **not** stored in `appsettings.json`. Set them once with .NET user-s
 .\scripts\set-dev-secrets.ps1         # Windows PowerShell
 ```
 
-For Docker Compose, copy `.env.example` to `.env` and adjust the values.
-`NotificationService` SMTP credentials must be set manually (see script output).
+For Docker Compose, copy `.env.example` to `.env` and configure strong, unique values
+for the database passwords, RabbitMQ, Redis, MinIO, and JWT secrets. Configure SMTP
+credentials when using an external mail provider. The default local setup uses Mailpit.
+
+Never commit `.env` or real credentials. `.env.example` contains the required variable
+names and development placeholders. Replace them before using the stack outside a
+local development environment.
 
 ### 2. Apply Database Migrations
 
-For services running directly on your machine (outside Docker Compose), apply migrations for each database-backed service. Docker Compose runs its configured migration jobs automatically:
+For services running directly on your machine (outside Docker Compose), apply migrations
+for each database-backed service. When using Docker Compose, six one-shot migration
+services run before their dependent applications:
+
+- `migrate-auth`
+- `migrate-customer`
+- `migrate-product`
+- `migrate-order`
+- `migrate-payment`
+- `migrate-report`
+
+The corresponding application services wait for their migration jobs to complete
+successfully before starting.
 
 ```bash
 # AuthService

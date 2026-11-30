@@ -27,7 +27,7 @@ public class OrderServiceImpl : IOrderService
 
     public async Task<ResultPaginationDto<OrderResponse>> GetPagedOrdersAsync(OrderFilterRequest filter)
     {
-        // Fix PostgreSQL: Chuyển DateTime từ Unspecified sang UTC
+       // Fix PostgreSQL: Convert DateTime from Unspecified to UTC
         var fromDate = filter.FromDate.HasValue
             ? DateTime.SpecifyKind(filter.FromDate.Value, DateTimeKind.Utc)
             : (DateTime?)null;
@@ -35,7 +35,7 @@ public class OrderServiceImpl : IOrderService
             ? DateTime.SpecifyKind(filter.ToDate.Value, DateTimeKind.Utc)
             : (DateTime?)null;
 
-        // 1. Tạo Specification để filter + sort + paging
+        // 1. Create Specification to filter + sort + paging
         var spec = new OrderFilterSpec(
             filter.CustomerId,
             filter.Status,
@@ -47,7 +47,7 @@ public class OrderServiceImpl : IOrderService
             filter.PageNumber,
             filter.PageSize);
 
-        // 2. Tạo Specification chỉ để đếm (không paging)
+        // 2. Create Specification just for counting (no paging)
         var countSpec = new OrderFilterCountSpec(
             filter.CustomerId,
             filter.Status,
@@ -55,11 +55,11 @@ public class OrderServiceImpl : IOrderService
             toDate,
             filter.SearchTerm);
 
-        // 3. Thực thi 2 query song song: lấy data + đếm tổng
+        // 3. Execute 2 queries in parallel: fetch data + count total
         var orders = await _orderRepo.ListAsync(spec);
         var totalCount = await _orderRepo.CountAsync(countSpec);
 
-        // 4. Map sang DTO và đóng gói vào ResultPaginationDto
+        // 4. Map to DTO and wrap into ResultPaginationDto
         var responseItems = orders.Select(MapToResponse).ToList();
 
         return new ResultPaginationDto<OrderResponse>(
@@ -71,7 +71,7 @@ public class OrderServiceImpl : IOrderService
 
     public async Task<OrderResponse> GetOrderByIdAsync(Guid id)
     {
-        // Dùng Specification để lấy Order kèm Items
+        // Use Specification to get Order along with Items
         var spec = new OrderWithItemsSpec(id);
         var order = await _orderRepo.GetEntityWithSpec(spec);
 
@@ -85,7 +85,7 @@ public class OrderServiceImpl : IOrderService
     {
         string finalCustomerName = request.CustomerName;
 
-        // Auto filter real FullName from CustomerProfile based on Auth ID
+        // Automatically filter the real FullName from CustomerProfile based on Auth ID
         if (customerId.HasValue && customerId.Value != Guid.Empty)
         {
             var profile = await _dbContext.Set<CustomerProfile>().FindAsync(customerId.Value);
@@ -118,7 +118,7 @@ public class OrderServiceImpl : IOrderService
             }).ToList()
         };
 
-        // Bắn OrderCreatedEvent lên RabbitMQ (Trước SaveChanges để Outbox bắt được)
+        // Fire OrderCreatedEvent to RabbitMQ (Before SaveChanges so that Outbox can catch it)
         await _publishEndpoint.Publish(new OrderCreatedEvent
         {
             OrderId = newOrder.Id,
@@ -147,7 +147,7 @@ public class OrderServiceImpl : IOrderService
 
     public async Task<OrderResponse> UpdateOrderStatusAsync(Guid orderId, OrderStatus newStatus)
     {
-        // Dùng Specification để lấy Order kèm Items
+        // Use Specification to get Order along with Items
         var spec = new OrderWithItemsSpec(orderId);
         var order = await _orderRepo.GetEntityWithSpec(spec);
 
@@ -158,7 +158,7 @@ public class OrderServiceImpl : IOrderService
         order.Status = newStatus;
         _orderRepo.Update(order);
         
-        // 1. Bắn sự kiện thay đổi trạng thái chung (cho CustomerService...)
+        // 1. Fire general state change event (for CustomerService...)
         await _publishEndpoint.Publish(new OrderStatusChangedEvent
         {
             OrderId = order.Id,
@@ -178,7 +178,7 @@ public class OrderServiceImpl : IOrderService
             }).ToList()
         });
 
-        // 2. Nếu chuyển sang Completed -> Bắn thêm OrderCompletedEvent cho ReportService
+       // 2. If changing to Completed -> Fire an additional OrderCompletedEvent for ReportService
         if (newStatus == OrderStatus.Completed)
         {
             await _publishEndpoint.Publish(new OrderCompletedEvent
@@ -207,7 +207,7 @@ public class OrderServiceImpl : IOrderService
         var spec = new OrderWithItemsSpec(orderId);
         var order = await _orderRepo.GetEntityWithSpec(spec);
 
-        // Không tìm thấy hoặc không phải New → bỏ qua (tránh lỗi khi event tới trễ)
+        // Not found or not New → skip (avoid errors when the event arrives late)
         if (order == null || order.Status != OrderStatus.New)
             return;
 

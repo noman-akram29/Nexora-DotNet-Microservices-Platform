@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CommonService.Specifications;
 
 /// <summary>
-/// Bộ đánh giá Specification — dịch ISpecification thành IQueryable.
-/// Gắn các Criteria, Include, OrderBy, Paging vào query EF Core.
+/// Specification evaluation set — translate ISpecification to IQueryable.
+/// Attach Criteria, Include, OrderBy, Paging to EF Core query.
 /// </summary>
 public class SpecificationEvaluator<T> where T : class
 {
@@ -12,16 +12,16 @@ public class SpecificationEvaluator<T> where T : class
     {
         var query = inputQuery;
 
-        // 1. Áp dụng WHERE
+       // 1. Apply WHERE
         if (spec.Criteria != null)
         {
             query = query.Where(spec.Criteria);
         }
 
-        // 2. Áp dụng INCLUDE (JOIN bảng liên quan)
+        // 2. Apply INCLUDE (JOIN related table)
         query = spec.Includes.Aggregate(query, (current, include) => current.Include(include));
 
-        // 3. Áp dụng ORDER BY
+       // 3. Apply ORDER BY
         if (spec.OrderBy != null)
         {
             query = query.OrderBy(spec.OrderBy);
@@ -31,7 +31,7 @@ public class SpecificationEvaluator<T> where T : class
             query = query.OrderByDescending(spec.OrderByDescending);
         }
 
-        // 4. Áp dụng PAGING (Skip & Take)
+        // 4. Apply PAGING (Skip & Take)
         if (spec.IsPagingEnabled)
         {
             query = query.Skip(spec.Skip).Take(spec.Take);

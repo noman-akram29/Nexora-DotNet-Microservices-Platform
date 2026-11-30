@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using CommonService.Common;
 
 namespace ProductService.Models.Request;
@@ -7,7 +8,11 @@ public class CategoryFilterRequest
     private int _pageSize = 10;
     private const int MaxPageSize = 100;
 
+    [Range(1, int.MaxValue)]
+
     public int PageNumber { get; set; } = 1;
+
+    [Range(1, int.MaxValue)]
 
     public int PageSize
     {
@@ -16,7 +21,7 @@ public class CategoryFilterRequest
     }
 
     public string? SearchTerm { get; set; }
-    
+
     public bool IncludeDeleted { get; set; } = false;
 
     // Sorting

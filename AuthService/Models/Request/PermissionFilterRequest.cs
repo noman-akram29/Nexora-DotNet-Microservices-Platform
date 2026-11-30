@@ -1,12 +1,16 @@
+using System.ComponentModel.DataAnnotations;
 namespace AuthService.Models.Request;
 
-/// <summary>Filter + phân trang cho GET /api/v1/permissions</summary>
+/// <summary>Filter + phÃ¢n trang cho GET /api/v1/permissions</summary>
 public class PermissionFilterRequest
 {
     private int _pageSize = 20;
     private const int MaxPageSize = 200;
 
+    [Range(1, int.MaxValue)]
+
     public int PageNumber { get; set; } = 1;
+    [Range(1, int.MaxValue)]
     public int PageSize
     {
         get => _pageSize;

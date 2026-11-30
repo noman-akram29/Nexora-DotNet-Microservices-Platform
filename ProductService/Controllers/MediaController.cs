@@ -1,17 +1,16 @@
 using CommonService.Annotations;
 using CommonService.Interface;
-using CommonService.Interface;
 using Microsoft.AspNetCore.Mvc;
 using CommonService.Filters;
 
 namespace ProductService.Controllers;
 
 /// <summary>
-/// Upload ảnh/file lên MinIO và lấy về URL để gán vào ThumbnailUrl / ImageUrls của sản phẩm.
+/// Upload image/file to MinIO and get the URL to assign to the product's ThumbnailUrl / ImageUrls.
 ///
-/// Luồng sử dụng:
-///   1. Gọi POST /api/v1/media/upload → nhận URL
-///   2. Dùng URL đó trong POST /api/v1/products (trường thumbnailUrl hoặc imageUrls)
+/// Usage flow:
+///   1. Call POST /api/v1/media/upload → receive URL
+///   2. Use that URL in POST /api/v1/products (field thumbnailUrl or imageUrls)
 /// </summary>
 [ApiController]
 [Route("api/v1/media")]
@@ -39,13 +38,13 @@ public class MediaController : ControllerBase
         if (!allowedTypes.Contains(file.ContentType.ToLower()))
             return BadRequest("Only image files (jpg, png, webp, gif) are accepted.");
 
-        // Upload vào temp/ — sẽ tự bị xóa sau 24h nếu không commit
+        // Upload to temp/ — will automatically be deleted after 24h if not committed
         var tempUrl = await _mediaService.UploadFileAsync(file);
         return Ok(new { url = tempUrl });
     }
 
     // POST /api/v1/media/upload-multiple
-    // Body: form-data, key = "files" (nhiều file)
+    // Body: form-data, key = "files" (multiple files)
     [HttpPost("upload-multiple")]
     [RequiresPermission("POST", "/api/v1/media/upload-multiple")]
     [ApiMessage("Images uploaded successfully.")]

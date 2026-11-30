@@ -49,7 +49,7 @@ public class AccountPageAggregatorService : IAccountPageAggregatorService
 
         try
         {
-            // Gọi song song 2 API
+            // Call 2 APIs in parallel.
             var userTask = client.GetAsync(userUrl);
             var roleTask = client.GetAsync(roleUrl);
 
@@ -60,14 +60,14 @@ public class AccountPageAggregatorService : IAccountPageAggregatorService
 
             if (!userResponse.IsSuccessStatusCode)
             {
-                var err = await userResponse.Content.ReadAsStringAsync();
-                return ((int)userResponse.StatusCode, null, err, "Failed to retrieve the account list.");
+
+                return ((int)userResponse.StatusCode, null, "Downstream service request failed.", "Failed to retrieve the account list.");
             }
 
             if (!roleResponse.IsSuccessStatusCode)
             {
-                var err = await roleResponse.Content.ReadAsStringAsync();
-                return ((int)roleResponse.StatusCode, null, err, "Failed to retrieve the role list.");
+
+                return ((int)roleResponse.StatusCode, null, "Downstream service request failed.", "Failed to retrieve the role list.");
             }
 
             var userJson = await userResponse.Content.ReadAsStringAsync();
@@ -76,7 +76,7 @@ public class AccountPageAggregatorService : IAccountPageAggregatorService
             using var userDoc = JsonDocument.Parse(userJson);
             using var roleDoc = JsonDocument.Parse(roleJson);
 
-            // Dùng .Clone() để tránh Memory disposal exception
+            /// Use .Clone() to avoid memory disposal exceptions.
             var userData = userDoc.RootElement.TryGetProperty("data", out var ud)
                 ? ud.Clone()
                 : default;
@@ -96,7 +96,7 @@ public class AccountPageAggregatorService : IAccountPageAggregatorService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to aggregate account page data.");
-            return (500, null, ex.Message, "A system error occurred while retrieving data.");
+            return (500, null, "Internal Server Error", "A system error occurred while retrieving data.");
         }
     }
 }

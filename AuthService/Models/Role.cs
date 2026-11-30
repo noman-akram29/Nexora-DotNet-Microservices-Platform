@@ -9,9 +9,9 @@ public class Role
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
-    // 1 Role có nhiều Users
+    // One Role can have multiple Users.
     public ICollection<AppUser> Users { get; set; } = new List<AppUser>();
 
-    // M-N với Permission
+    // Many-to-Many relationship with Permission.
     public ICollection<Permission> Permissions { get; set; } = new List<Permission>();
 }

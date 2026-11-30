@@ -20,7 +20,7 @@ public class ReportDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
 
-            // Unique: (Period, PeriodLabel) — tránh tạo 2 dòng cùng kỳ
+            // Unique: (Period, PeriodLabel) —avoid creating 2 lines in the same period
             entity.HasIndex(e => new { e.Period, e.PeriodLabel }).IsUnique();
             entity.HasIndex(e => e.Period);
 
@@ -28,7 +28,7 @@ public class ReportDbContext : DbContext
             entity.Property(e => e.TotalCost).HasPrecision(18, 2);
             entity.Property(e => e.Period).HasConversion<short>();
 
-            // GrossProfit là computed property → không map vào DB
+            // GrossProfit is a computed property → not mapped into the DB
             entity.Ignore(e => e.GrossProfit);
         });
 
@@ -37,16 +37,16 @@ public class ReportDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
 
-            // Unique theo ProductId — mỗi sản phẩm chỉ có 1 snapshot
+            // Unique theo ProductId —each product has only 1 snapshot
             entity.HasIndex(e => e.ProductId).IsUnique();
             entity.HasIndex(e => e.StockQuantity);
             entity.HasIndex(e => e.SoldLast30Days);
             entity.HasIndex(e => e.LastSoldAt);
 
-            // Composite để query hàng sắp hết: StockQuantity <= LowStockThreshold
+          // Composite to query items that are running low: StockQuantity <= LowStockThreshold
             entity.HasIndex(e => new { e.StockQuantity, e.LowStockThreshold });
 
-            // IsLowStock là computed property → không map vào DB
+            // IsLowStock is a computed property → do not map to DB
             entity.Ignore(e => e.IsLowStock);
         });
     }

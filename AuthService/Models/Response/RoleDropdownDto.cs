@@ -1,6 +1,6 @@
 namespace AuthService.Models.Response;
 
-/// <summary>DTO nhẹ cho dropdown/select — chỉ chứa Id và Name.</summary>
+/// <summary>Lightweight DTO for dropdown/select — contains only Id and Name.</summary>
 public class RoleDropdownDto
 {
     public Guid Id { get; set; }

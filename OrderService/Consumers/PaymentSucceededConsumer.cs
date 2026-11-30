@@ -6,15 +6,15 @@ using OrderService.Utils.Enum;
 namespace OrderService.Consumers;
 
 /// <summary>
-/// Lắng nghe PaymentSucceededEvent từ PaymentService.
+/// Listen to PaymentSucceededEvent from PaymentService.
 ///
-/// Luồng BankTransfer / Momo:
-///   Khách chuyển khoản → Admin xác nhận → PaymentSucceededEvent
-///   → Đơn đang ở "New" → chuyển sang "Processing" (bắt đầu đóng gói/giao hàng)
+/// BankTransfer / Momo flow:
+///   Customer transfers money → Admin confirms → PaymentSucceededEvent
+///   → Order is in "New" → change to "Processing" (start packing/shipping)
 ///
-/// Luồng COD:
-///   Admin giao hàng + thu tiền mặt → Admin xác nhận → PaymentSucceededEvent
-///   → Đơn đã "Completed" → không cần đổi status, chỉ CustomerService cần clear nợ
+/// COD flow:
+///   Admin delivers + collects cash → Admin confirms → PaymentSucceededEvent
+///   → Order is "Completed" → no need to change status, only CustomerService needs to clear debt
 /// </summary>
 public class OrderPaymentSucceededConsumer : IConsumer<PaymentSucceededEvent>
 {
@@ -32,21 +32,21 @@ public class OrderPaymentSucceededConsumer : IConsumer<PaymentSucceededEvent>
         var ev = context.Message;
 
         _logger.LogInformation(
-            "[OrderService] Nhận PaymentSucceededEvent — OrderId: {OrderId}, Amount: {Amount}",
+            "[OrderService] Receive PaymentSucceededEvent — OrderId: {OrderId}, Amount: {Amount}",
             ev.OrderId, ev.Amount);
 
         try
         {
-            // Chỉ chuyển sang Processing nếu đang ở New
-            // (tức là thanh toán trước khi giao — BankTransfer/Momo)
-            // COD: đơn đã Completed trước → no-op ở đây
+            // Only switch to Processing if currently New
+            // (i.e., payment before delivery — BankTransfer/Momo)
+            // COD: orders already Completed before → no-op here
             await _orderService.UpdateOrderStatusIfNewAsync(ev.OrderId, OrderStatus.Processing);
         }
         catch (Exception ex)
         {
-            // Log và không throw → tránh requeue vô hạn
+            // Log and do not throw → avoid infinite requeue
             _logger.LogWarning(
-                "[OrderService] PaymentSucceededConsumer bỏ qua OrderId={OrderId}: {Message}",
+                "[OrderService] PaymentSucceededConsumer skips OrderId={OrderId}: {Message}",
                 ev.OrderId, ex.Message);
         }
     }

@@ -34,7 +34,7 @@ public class OtpRequestedConsumer : IConsumer<OtpRequestedEvent>
         {
             _logger.LogError(ex,
                 "Failed to send OTP email to {Email}", evt.Email);
-            throw; // MassTransit sẽ retry tự động
+            throw; // MassTransit will automatically retry
         }
     }
 }

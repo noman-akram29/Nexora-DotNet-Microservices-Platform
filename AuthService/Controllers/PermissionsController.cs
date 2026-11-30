@@ -10,7 +10,7 @@ namespace AuthService.Controllers;
 
 [ApiController]
 [Route("api/v1/permissions")]
-[Authorize]
+[Authorize(Roles = "ADMIN")]
 public class PermissionsController : ControllerBase
 {
     private readonly IPermissionService _permissionService;

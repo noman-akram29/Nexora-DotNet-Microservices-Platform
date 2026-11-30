@@ -6,24 +6,24 @@ namespace ProductService.Services.Interface;
 
 public interface ICategoryService
 {
-    /// <summary>Lấy danh sách danh mục có phân trang và lọc</summary>
+    /// <summary>Get a paginated and filtered category list</summary>
     Task<ResultPaginationDto<CategoryResponse>> GetAllCategoriesAsync(CategoryFilterRequest request);
 
-    /// <summary>Lấy danh sách danh mục cho dropdown (chỉ gồm Id và Name, không phân trang)</summary>
+   /// <summary>Get the list of categories for the dropdown (including only Id and Name, no pagination)</summary>
     Task<List<CategoryDropdownResponse>> GetCategoryDropdownAsync();
 
-    /// <summary>Lấy chi tiết 1 danh mục theo ID</summary>
+    /// <summary>Get the details of a category by ID</summary>
     Task<CategoryResponse> GetCategoryByIdAsync(Guid id);
 
-    /// <summary>Tạo mới danh mục</summary>
+    /// <summary>Create new category</summary>
     Task<CategoryResponse> CreateCategoryAsync(CreateCategoryRequest request);
 
-    /// <summary>Cập nhật danh mục</summary>
+    /// <summary>Update category</summary>
     Task<CategoryResponse> UpdateCategoryAsync(Guid id, UpdateCategoryRequest request);
 
-    /// <summary>Soft delete danh mục</summary>
+  /// <summary>Soft delete category</summary>
     Task DeleteCategoryAsync(Guid id);
 
-    /// <summary>Khôi phục danh mục đã soft delete</summary>
+    /// <summary>Restore the soft-deleted category</summary>
     Task RestoreCategoryAsync(Guid id);
 }

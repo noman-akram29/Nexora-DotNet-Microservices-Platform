@@ -4,7 +4,7 @@ using Ocelot.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Load file ocelot.json
+// 1. Load the ocelot.json file
 builder.Configuration
     .AddJsonFile("ocelot.json", optional: false, reloadOnChange: true);
 
@@ -14,7 +14,7 @@ builder.Services.AddAppJwt(builder.Configuration);
 // 3. CORS — Config/CorsConfiguration.cs
 builder.Services.AddAppCors();
 
-// 4. Các dịch vụ cho BFF
+// 4. Register BFF services
 builder.Services.AddControllers();
 builder.Services.AddHttpClient();
 
@@ -27,14 +27,13 @@ app.UseCors(CorsConfiguration.PolicyName);
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Bọc response 401/403 rỗng từ Ocelot thành JSON ApiResponse
+// Wrap empty 401/403 responses from Ocelot in a JSON ApiResponse
 app.UseMiddleware<OcelotErrorResponseMiddleware>();
 
-// Map các Controller riêng của Gateway (như ProfileController)
+// Map Gateway-specific controllers (such as ProfileController)
 app.MapControllers();
 
-// PHẢI đặt cuối cùng
+// MUST be placed last
 await app.UseOcelot();
 
 app.Run();
-

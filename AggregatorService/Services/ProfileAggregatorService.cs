@@ -53,14 +53,14 @@ public class ProfileAggregatorService : IProfileAggregatorService
 
             if (!authResponse.IsSuccessStatusCode)
             {
-                var errorContent = await authResponse.Content.ReadAsStringAsync();
-                return (false, (int)authResponse.StatusCode, null, errorContent, "Failed to update email or password.");
+
+                return (false, (int)authResponse.StatusCode, null, "Downstream service request failed.", "Failed to update email or password.");
             }
 
             if (!customerResponse.IsSuccessStatusCode)
             {
-                var errorContent = await customerResponse.Content.ReadAsStringAsync();
-                return (false, (int)customerResponse.StatusCode, null, errorContent, "Failed to update customer information.");
+
+                return (false, (int)customerResponse.StatusCode, null, "Downstream service request failed.", "Failed to update customer information.");
             }
 
             var rawCustomerJson = await customerResponse.Content.ReadAsStringAsync();
@@ -74,7 +74,7 @@ public class ProfileAggregatorService : IProfileAggregatorService
         catch (Exception ex)
         {
             _logger.LogError(ex, "An error occurred while updating the profile through the BFF.");
-            return (false, 500, null, ex.Message, "A system error occurred while updating the profile.");
+            return (false, 500, null, "Internal Server Error", "A system error occurred while updating the profile.");
         }
     }
 }

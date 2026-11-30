@@ -1,9 +1,9 @@
 namespace CommonService.Models;
 
 /// <summary>
-/// DTO lưu thông tin 1 Permission vào Redis Cache.
-/// Key Redis: "perm:{email}" — Value: mảng PermissionCacheDto[]
-/// TTL bằng với thời gian sống của AccessToken.
+/// DTO stores information of 1 Permission into Redis Cache.
+/// Redis Key: "perm:{email}" — Value: array of PermissionCacheDto[]
+/// TTL is equal to the lifespan of the AccessToken.
 /// </summary>
 public class PermissionCacheDto
 {

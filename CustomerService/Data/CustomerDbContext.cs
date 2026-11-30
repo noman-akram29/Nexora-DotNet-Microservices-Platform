@@ -20,7 +20,7 @@ public class CustomerDbContext : DbContext
             entity.Property(e => e.TotalSpent).HasColumnType("decimal(18,2)");
             entity.Property(e => e.DebtAmount).HasColumnType("decimal(18,2)");
 
-            // Global query filter: tự động loại bỏ các bản ghi đã soft delete
+            // Global query filter: automatically remove records that have been soft deleted
             entity.HasQueryFilter(e => !e.IsDeleted);
 
             // ===== INDEXES =====
@@ -42,7 +42,7 @@ public class CustomerDbContext : DbContext
             entity.HasIndex(e => e.IsDeleted)
                   .HasDatabaseName("IX_Customers_IsDeleted");
 
-            // Composite: Filter thường gặp nhất (Status + CreatedAt)
+            // Composite: Most common filter (Status + CreatedAt)
             entity.HasIndex(e => new { e.Status, e.CreatedAt })
                   .HasDatabaseName("IX_Customers_Status_CreatedAt");
         });
@@ -53,22 +53,22 @@ public class CustomerDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Amount).HasColumnType("decimal(18,2)");
 
-            // FK → Customer (Xóa Customer không xóa lịch sử giao dịch)
+            // FK → Customer (Deleting Customer does not delete transaction history)
             entity.HasOne(e => e.Customer)
                   .WithMany(c => c.DebtTransactions)
                   .HasForeignKey(e => e.CustomerId)
                   .OnDelete(DeleteBehavior.Restrict);
 
             // ===== INDEXES =====
-            // Index chính: lấy lịch sử của một khách hàng, sắp xếp theo thời gian
+            // Main index: get a customer's history, sorted by time
             entity.HasIndex(e => new { e.CustomerId, e.CreatedAt })
                   .HasDatabaseName("IX_DebtTransactions_CustomerId_CreatedAt");
 
-            // Index hỗ trợ query: Lọc theo loại giao dịch
+            // Index supporting query: Filter by transaction type
             entity.HasIndex(e => e.Type)
                   .HasDatabaseName("IX_DebtTransactions_Type");
 
-            // Index hỗ trợ: Tìm giao dịch gốc từ đơn hàng
+            // Supporting index: Find the original transaction from the order
             entity.HasIndex(e => e.ReferenceOrderId)
                   .HasDatabaseName("IX_DebtTransactions_ReferenceOrderId");
         });

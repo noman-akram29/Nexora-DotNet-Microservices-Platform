@@ -10,6 +10,6 @@ public class CreateRoleRequest
 
     public string? Description { get; set; }
 
-    /// <summary>Danh sách PermissionId gán cho Role này.</summary>
+    /// <summary>List of PermissionIds assigned to this Role.</summary>
     public List<Guid> PermissionIds { get; set; } = new();
 }

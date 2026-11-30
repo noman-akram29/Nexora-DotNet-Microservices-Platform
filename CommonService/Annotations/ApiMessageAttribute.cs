@@ -1,8 +1,8 @@
 namespace CommonService.Annotations;
 
 /// <summary>
-/// Dùng để đặt message tuỳ chỉnh cho Response thành công của một endpoint.
-/// Ví dụ: [ApiMessage("Lấy danh sách đơn hàng thành công")]
+/// Used to set a custom message for a successful Response from an endpoint.
+/// Example: [ApiMessage("Successfully retrieved the order list")]
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public class ApiMessageAttribute : Attribute

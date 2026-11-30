@@ -13,8 +13,8 @@ public interface IOrderService
     Task<OrderResponse> UpdateOrderStatusAsync(Guid orderId, OrderStatus newStatus);
 
     /// <summary>
-    /// Chỉ cập nhật status nếu đơn đang ở trạng thái New.
-    /// Dùng bởi PaymentSucceededConsumer: BankTransfer/Momo xác nhận thanh toán trước → bắt đầu xử lý
+    /// Only update the status if the order is in New status.
+/// Used by PaymentSucceededConsumer: BankTransfer/Momo confirms payment first → start processing
     /// </summary>
     Task UpdateOrderStatusIfNewAsync(Guid orderId, OrderStatus newStatus);
 }

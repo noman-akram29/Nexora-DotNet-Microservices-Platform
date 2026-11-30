@@ -27,7 +27,7 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Login([FromBody] LoginRequestDTO request)
     {
         var result = await _authService.LoginAsync(request);
-        return Ok(result); // cookie đã được Service set qua IHttpContextAccessor
+        return Ok(result); // Cookie has already been set by the Service via IHttpContextAccessor
     }
 
     // POST /api/v1/auth/register
@@ -49,7 +49,7 @@ public class AuthController : ControllerBase
         var email = _tokenService.GetCurrentUserEmail();
         if (string.IsNullOrEmpty(email)) return Unauthorized();
 
-        // Lấy token hiện tại từ header Authorization: Bearer xxx
+        // Get the current token from the Authorization: Bearer xxx header
         var currentToken = Request.Headers["Authorization"]
             .ToString().Replace("Bearer ", "", StringComparison.OrdinalIgnoreCase).Trim();
 
@@ -64,7 +64,7 @@ public class AuthController : ControllerBase
     [ApiMessage("Security information updated successfully.")]
     public async Task<IActionResult> UpdateEmail([FromBody] UpdateEmailRequestDTO request)
     {
-        // Lấy ID từ token 
+        // Get the ID from the token
         var userIdString = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userIdString) || !Guid.TryParse(userIdString, out var userId))
             return Unauthorized();
@@ -84,7 +84,7 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Refresh token not found." });
 
         var result = await _authService.RefreshTokenAsync(refreshToken);
-        return Ok(result); // cookie mới đã được Service set
+        return Ok(result); // New cookie has already been set by the Service
     }
 
     // POST /api/v1/auth/logout
@@ -95,7 +95,7 @@ public class AuthController : ControllerBase
     {
         var email = _tokenService.GetCurrentUserEmail();
         if (!string.IsNullOrEmpty(email))
-            await _authService.LogoutAsync(email); // Service tự xóa cookie
+            await _authService.LogoutAsync(email); // The Service automatically removes the cookie
 
         return Ok(new { message = "Logout successful." });
     }

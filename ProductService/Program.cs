@@ -35,6 +35,8 @@ builder.Services.AddCommonMediaService(builder.Configuration);
 // CACHING (Redis)
 // =========================================================
 builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Product_");
+builder.Services.AddPermissionCache(builder.Configuration);
+builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 
 // =========================================================
 // MASSTRANSIT & RABBITMQ
@@ -71,8 +73,9 @@ builder.Services.AddCommonApiServices();
 // =========================================================
 builder.Services.AddControllers(options =>
 {
-    // Tự động bọc mọi response vào ApiResponse<T> chuẩn
+    // Automatically wrap every response in the standard ApiResponse<T>
     options.Filters.Add<CommonService.Filters.FormatResponseFilter>();
+    options.Filters.Add<CommonService.Filters.RequiresPermissionFilter>();
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -91,6 +94,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseCommonErrorHandling("ProductService");
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

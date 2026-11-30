@@ -4,20 +4,23 @@ using AuthService.Models;
 namespace AuthService.Repository.Interface;
 
 /// <summary>
-/// Kế thừa IGenericRepository để có CRUD + Specification.
-/// Permission được quản lý static (seed data), ít thay đổi runtime.
+/// Inherits from IGenericRepository to provide CRUD operations + Specification.
+/// Permissions are managed statically (seed data) and rarely change at runtime.
 /// </summary>
 public interface IPermissionRepository : IGenericRepository<Permission>
 {
-    /// <summary>Tìm Permission theo ApiPath + Method (unique composite key).</summary>
+    /// <summary>Find a Permission by ApiPath + Method (unique composite key).</summary>
     Task<Permission?> GetByPathAndMethodAsync(string apiPath, string method);
 
-    /// <summary>Lấy danh sách Permission theo nhiều IDs, không tracking (dùng khi gán vào entity khác).</summary>
+    /// <summary>Get a list of Permissions by multiple IDs without tracking (used when assigning them to another entity).</summary>
     Task<List<Permission>> GetPermissionsByIdsAsync(IEnumerable<Guid> ids);
 
-    /// <summary>Lấy tất cả Permissions theo Module.</summary>
+    /// <summary>Get all Permissions by Module.</summary>
     Task<IEnumerable<Permission>> GetByModuleAsync(string module);
 
-    /// <summary>Lấy danh sách dropdown (không phân trang).</summary>
+    /// <summary>Get all Permissions for dropdowns (without pagination).</summary>
     Task<IEnumerable<Permission>> GetAllDropdownAsync();
+
+    /// <summary>Get email addresses of users assigned to this permission through their roles.</summary>
+    Task<List<string>> GetUserEmailsByPermissionIdAsync(Guid permissionId);
 }

@@ -5,28 +5,28 @@ namespace AuthService.Services.Interface;
 
 public interface IAuthService
 {
-    Task<LoginResponseDTO>   LoginAsync(LoginRequestDTO request);
+    Task<LoginResponseDTO> LoginAsync(LoginRequestDTO request);
     Task<RegisterResponseDTO> RegisterAsync(RegisterRequestDTO request);
-    Task<LoginResponseDTO>   GetAccountAsync(string email);
-    Task<LoginResponseDTO>   RefreshTokenAsync(string refreshToken);
-    Task                     LogoutAsync(string email);
-    
-    // Thêm hàm cập nhật thông tin Account
-    Task                     UpdateEmailAsync(Guid userId, UpdateEmailRequestDTO request);
+    Task<LoginResponseDTO> GetAccountAsync(string email);
+    Task<LoginResponseDTO> RefreshTokenAsync(string refreshToken);
+    Task LogoutAsync(string email);
 
-    // Người dùng tự đổi mật khẩu (yêu cầu xác nhận mật khẩu cũ)
-    Task                     ChangePasswordAsync(Guid userId, ChangePasswordRequest request);
+    // Method to update Account information
+    Task UpdateEmailAsync(Guid userId, UpdateEmailRequestDTO request);
+
+    // Users can change their own password (requires confirmation of the old password)
+    Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request);
 
     // ── OTP ──────────────────────────────────────────────────────────────────
-    /// <summary>Xác minh OTP để kích hoạt tài khoản sau đăng ký.</summary>
+    /// <summary>Verify OTP to activate the account after registration.</summary>
     Task VerifyEmailAsync(VerifyEmailRequest request);
 
-    /// <summary>Gửi OTP để đặt lại mật khẩu.</summary>
+    /// <summary>Send an OTP to reset the password.</summary>
     Task SendOtpResetPasswordAsync(SendOtpRequest request);
 
-    /// <summary>Đặt lại mật khẩu mới sau khi xác minh OTP.</summary>
+    /// <summary>Set a new password after OTP verification.</summary>
     Task ResetPasswordAsync(ResetPasswordRequest request);
 
-    /// <summary>Gửi lại OTP: nếu mã cũ còn hiệu lực trong Redis thì gửi lại, nếu đã hết hạn thì tạo mã mới.</summary>
+    /// <summary>Resend OTP: if the old code is still valid in Redis, resend it; otherwise, generate a new code.</summary>
     Task ResendOtpAsync(SendOtpRequest request, string otpType);
 }

@@ -3,12 +3,12 @@ using CommonService.Specifications;
 namespace CommonService.Repository;
 
 /// <summary>
-/// Generic Repository Interface — Kế thừa từ interface này để
-/// tất cả các Service đều có sẵn các thao tác CRUD cơ bản + Specification.
+/// Generic Repository Interface — Inherit from this interface so that
+/// all Services have available basic CRUD operations + Specification.
 /// </summary>
 public interface IGenericRepository<T> where T : class
 {
-    // ---- CRUD cơ bản ----
+   // ---- Basic CRUD ----
     Task<T?> GetByIdAsync(Guid id);
     Task<IEnumerable<T>> GetAllAsync(CancellationToken cancellationToken = default);
     Task AddAsync(T entity, CancellationToken cancellationToken = default);
@@ -17,12 +17,12 @@ public interface IGenericRepository<T> where T : class
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     // ---- Specification Pattern ----
-    /// <summary>Lấy 1 entity duy nhất theo Specification</summary>
+/// <summary>Get a single entity according to the Specification</summary>
     Task<T?> GetEntityWithSpec(ISpecification<T> spec, CancellationToken cancellationToken = default);
 
-    /// <summary>Lấy danh sách entity theo Specification (có filter, sort, paging)</summary>
+    /// <summary>Get the list of entities according to Specification (with filter, sort, paging)</summary>
     Task<IReadOnlyList<T>> ListAsync(ISpecification<T> spec, CancellationToken cancellationToken = default);
 
-    /// <summary>Đếm tổng số bản ghi theo Specification (để tính tổng trang)</summary>
+    /// <summary>Count the total number of records according to Specification (to calculate total pages)</summary>
     Task<int> CountAsync(ISpecification<T> spec, CancellationToken cancellationToken = default);
 }

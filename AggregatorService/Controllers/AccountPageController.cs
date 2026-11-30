@@ -24,7 +24,7 @@ public class AccountPageController : ControllerBase
     [ApiMessage("Account management page retrieved successfully.")]
     public async Task<ActionResult<ApiResponse<object>>> GetAccountPage([FromQuery] AccountPageRequest request)
     {
-        // Trích xuất Token từ Authorization header của request hiện tại để forward xuống AuthService
+        // Extract the Token from the current request's Authorization header to forward it to AuthService.
         var token = Request.Headers.Authorization.ToString().Replace("Bearer ", "");
 
         var (statusCode, data, error, message) = await _accountPageService.GetAccountPageAsync(request, token);

@@ -4,37 +4,27 @@ using System.Text.RegularExpressions;
 using CommonService.Caching;
 using CommonService.Common;
 using CommonService.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace AuthService.Config;
 
 /// <summary>
-/// Kiểm tra quyền truy cập API dựa trên Permissions của Role — đọc từ Redis Cache.
-/// Chạy tự động trước mỗi request (IAsyncAuthorizationFilter).
-/// 
-/// Phiên bản mới: không cần query DB, đọc từ Redis siêu nhanh (< 2ms).
+/// Checks API access permissions based on Role permissions — retrieved from Redis Cache.
+/// Automatically runs before every request (IAsyncAuthorizationFilter).
+///
+/// New version: No database queries required; retrieves data from Redis in milliseconds (< 2 ms).
 /// </summary>
 public class PermissionInterceptor : IAsyncAuthorizationFilter
 {
-    private readonly ICacheService _cache;
+    private readonly IPermissionCacheService _permissionCache;
     private readonly ILogger<PermissionInterceptor> _logger;
 
-    // Các path PUBLIC — không cần kiểm tra permission
-    private static readonly List<string> WhitelistPaths = new()
+    public PermissionInterceptor(IPermissionCacheService permissionCache, ILogger<PermissionInterceptor> logger)
     {
-        "/api/v1/auth/login",
-        "/api/v1/auth/register",
-        "/api/v1/auth/refresh",
-        "/api/v1/auth/account",
-        "/api/v1/auth/logout",
-        "/api/v1/admin/roles-page",
-        "/swagger",
-    };
-
-    public PermissionInterceptor(ICacheService cache, ILogger<PermissionInterceptor> logger)
-    {
-        _cache = cache;
+        _permissionCache = permissionCache;
         _logger = logger;
     }
 
@@ -43,14 +33,17 @@ public class PermissionInterceptor : IAsyncAuthorizationFilter
         var path = context.HttpContext.Request.Path.Value?.ToLower() ?? "";
         var method = context.HttpContext.Request.Method.ToUpper();
 
-        // 1. Bỏ qua whitelist
-        if (IsWhitelisted(path)) return;
+        // 1. Skip explicitly anonymous and narrowly exempt endpoints.
+        var normalizedPath = path.TrimEnd('/');
+        if (normalizedPath.Length == 0) normalizedPath = "/";
+        if (IsPermissionExempt(context, normalizedPath, method)) return;
+        if (HasAdminRoleAuthorization(context)) return;
 
-        // 2. Phải đã authenticate (JWT hợp lệ)
+        // 2. User must be authenticated (valid JWT)
         var userPrincipal = context.HttpContext.User;
         if (!userPrincipal.Identity?.IsAuthenticated ?? true) return;
 
-        // 3. Lấy email từ Claims trong token
+        // 3. Get email from the token claims
         var email = userPrincipal.FindFirst(ClaimTypes.Email)?.Value;
         if (string.IsNullOrEmpty(email))
         {
@@ -58,8 +51,8 @@ public class PermissionInterceptor : IAsyncAuthorizationFilter
             return;
         }
 
-        // 4. Đọc permissions từ Redis (thay vì query DB)
-        var permissions = await _cache.GetAsync<List<PermissionCacheDto>>($"perm:{email}");
+        // 4. Retrieve permissions from Redis (instead of querying the database)
+        var permissions = await _permissionCache.GetAsync(email);
 
         if (permissions == null || permissions.Count == 0)
         {
@@ -68,7 +61,7 @@ public class PermissionInterceptor : IAsyncAuthorizationFilter
             return;
         }
 
-        // 5. Kiểm tra permission: có permission khớp path + method không?
+        // 5. Check permissions: Is there a permission matching the path and method?
         var hasPermission = permissions.Any(p =>
             MatchPath(p.ApiPath, path) &&
             p.Method.Equals(method, StringComparison.OrdinalIgnoreCase));
@@ -80,7 +73,7 @@ public class PermissionInterceptor : IAsyncAuthorizationFilter
         }
     }
 
-    /// <summary>So khớp path có wildcard {id}, {param}, etc.</summary>
+    /// <summary>Matches paths containing wildcards such as {id}, {param}, etc.</summary>
     private static bool MatchPath(string pattern, string actualPath)
     {
         var regexPattern = "^" + Regex.Replace(
@@ -88,9 +81,49 @@ public class PermissionInterceptor : IAsyncAuthorizationFilter
         return Regex.IsMatch(actualPath.ToLower(), regexPattern);
     }
 
-    private static bool IsWhitelisted(string path) =>
-        WhitelistPaths.Any(w => path.StartsWith(w, StringComparison.OrdinalIgnoreCase));
+    private static bool IsPermissionExempt(
+        AuthorizationFilterContext context, string path, string method)
+    {
+        var hasAllowAnonymousMetadata =
+            context.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any()
+            || context.Filters.OfType<IAllowAnonymousFilter>().Any();
 
+        if (hasAllowAnonymousMetadata)
+            return true;
+
+        // Swagger is exempt only at its route boundary.
+        if (path.Equals("/swagger", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/swagger/", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // Authenticated self-service endpoints: exact method and path only.
+        return
+            (method == "GET" && path.Equals("/api/v1/auth/account", StringComparison.OrdinalIgnoreCase))
+            || (method == "PUT" && path.Equals("/api/v1/auth/email", StringComparison.OrdinalIgnoreCase))
+            || (method == "POST" && path.Equals("/api/v1/auth/logout", StringComparison.OrdinalIgnoreCase))
+            || (method == "PATCH" && path.Equals("/api/v1/auth/change-password", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool HasAdminRoleAuthorization(AuthorizationFilterContext context)
+    {
+        var endpointRequiresAdmin = context.ActionDescriptor.EndpointMetadata
+            .OfType<IAuthorizeData>()
+            .Any(data => data.Roles?
+                .Split(',')
+                .Any(role => string.Equals(
+                    role.Trim(),
+                    "ADMIN",
+                    StringComparison.OrdinalIgnoreCase)) == true);
+
+        if (endpointRequiresAdmin)
+            return true;
+
+        return context.Filters.OfType<AuthorizeFilter>().Any(filter =>
+            filter.Policy?.Requirements
+                .OfType<Microsoft.AspNetCore.Authorization.Infrastructure.RolesAuthorizationRequirement>()
+                .Any(requirement => requirement.AllowedRoles
+                    .Contains("ADMIN", StringComparer.OrdinalIgnoreCase)) == true);
+    }
     private static void SetForbiddenResponse(AuthorizationFilterContext context, string message)
     {
         context.Result = new JsonResult(new ApiResponse<object>

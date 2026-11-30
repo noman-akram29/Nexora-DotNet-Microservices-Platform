@@ -36,6 +36,7 @@ builder.Services.AddScoped<IUserService, UserService>();
 
 // ── Caching (Redis) ────────────────────────────────────────────────────────
 builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Auth_");
+builder.Services.AddPermissionCache(builder.Configuration);
 
 // ── MassTransit & RabbitMQ ───────────────────────────────────────────────────
 builder.Services.AddMassTransit(x =>
@@ -43,12 +44,12 @@ builder.Services.AddMassTransit(x =>
     x.SetKebabCaseEndpointNameFormatter();
 
     // ── Transactional Outbox Pattern ────────────────────────────────────────
-    // Thay vì bắn thẳng vào RabbitMQ, Event sẽ được lưu vào bảng OutboxMessages
-    // trong cùng 1 Transaction với DB update → Không bao giờ mất Event!
+    // TInstead of sending directly to RabbitMQ, the Event will be saved in the OutboxMessages table
+    // in the same Transaction with the DB update → The Event will never be lost!
     x.AddEntityFrameworkOutbox<AuthDbContext>(o =>
     {
-        o.UsePostgres();   // Dùng PostgreSQL
-        o.UseBusOutbox();  // Kích hoạt Background Worker tự động chuyển Event lên RabbitMQ
+        o.UsePostgres();   // Use PostgreSQL
+        o.UseBusOutbox();  // Activate Background Worker to automatically send Event to RabbitMQ
     });
 
     x.UsingRabbitMq((context, cfg) =>
@@ -67,7 +68,7 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-// ── Exception & Formatting (tập trung trong CommonService) ──────────────────
+// ── Exception & Formatting (focus in CommonService) ──────────────────
 builder.Services.AddCommonApiServices();
 builder.Services.AddControllers(options =>
 {
@@ -89,16 +90,29 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(builder.Configuration["Jwt:SecretKey"]!)),
-            ClockSkew = TimeSpan.Zero  // Mặc định là 5 phút — phải set Zero khi test thời gian ngắn
+            ClockSkew = TimeSpan.Zero  // The default is 5 minutes — you have to set it to Zero when testing short durations
         };
 
-        // ── Trả ApiResponse JSON chuẩn khi JWT 401/403 ────────────────────
+        // ── Return standard ApiResponse JSON when JWT 401/403 ────────────────────
         options.Events = new JwtBearerEvents
         {
-            // 401 — Chưa đăng nhập / Token hết hạn / Token sai
+            OnTokenValidated = context =>
+            {
+                if (!string.Equals(
+                    context.Principal?.FindFirst("token_type")?.Value,
+                    "access",
+                    StringComparison.Ordinal))
+                {
+                    context.Fail("Invalid token type.");
+                }
+
+                return Task.CompletedTask;
+            },
+
+            // 401 — Not logged in / Token expired / Invalid token
             OnChallenge = async context =>
             {
-                // Chặn response mặc định của JWT middleware
+                // Block the default response of the JWT middleware
                 context.HandleResponse();
 
                 context.Response.StatusCode = 401;
@@ -119,7 +133,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 await context.Response.WriteAsJsonAsync(response);
             },
 
-            // 403 — Token hợp lệ nhưng không đủ quyền (role-based [Authorize])
+            // 403 — Valid token but insufficient permissions (role-based [Authorize])
             OnForbidden = async context =>
             {
                 context.Response.StatusCode = 403;

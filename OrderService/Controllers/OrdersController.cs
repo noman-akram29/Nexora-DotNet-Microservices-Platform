@@ -48,7 +48,7 @@ public class OrdersController : ControllerBase
     [ApiMessage("Order created successfully.")]
     public async Task<ActionResult<OrderResponse>> CreateOrder([FromBody] CreateOrderRequest request)
     {
-        // Đọc trực tiếp từ JWT Claims do Middleware tự giải mã
+        // Directly read from JWT Claims decoded automatically by Middleware
         Guid? customerId = null;
         var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         

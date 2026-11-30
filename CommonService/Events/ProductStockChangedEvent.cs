@@ -3,8 +3,8 @@ using CommonService.Interface;
 namespace CommonService.Events;
 
 /// <summary>
-/// Phát ra bởi ProductService mỗi khi tồn kho sản phẩm có thay đổi.
-/// Hứng bởi: ReportService (cập nhật snapshot tồn kho).
+/// Emitted by ProductService whenever the product inventory changes.
+/// Consumed by: ReportService (updates inventory snapshot).
 /// </summary>
 public class ProductStockChangedEvent : IEvent
 {
@@ -13,16 +13,16 @@ public class ProductStockChangedEvent : IEvent
     public string SKU          { get; set; } = string.Empty;
     public string CategoryName { get; set; } = string.Empty;
 
-    /// <summary>Tồn kho hiện tại sau thay đổi</summary>
+    /// <summary>Current inventory after change</summary>
     public int StockQuantity     { get; set; }
 
-    /// <summary>Ngưỡng cảnh báo hết hàng</summary>
+    /// <summary>Out of stock warning threshold</summary>
     public int LowStockThreshold { get; set; }
 
-    /// <summary>Số lượng bán 30 ngày qua — để cập nhật hiệu suất bán</summary>
+    /// <summary>Number sold in the past 30 days — to update sales performance</summary>
     public int SoldLast30Days { get; set; }
 
-    /// <summary>Ngày bán hàng cuối cùng</summary>
+    /// <summary>Last sales day</summary>
     public DateTime? LastSoldAt  { get; set; }
     public DateTime  ProcessedAt { get; set; }
 }

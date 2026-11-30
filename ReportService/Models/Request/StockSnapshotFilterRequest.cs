@@ -1,14 +1,19 @@
+using System.ComponentModel.DataAnnotations;
 namespace ReportService.Models.Request;
 
 /// <summary>
-/// Tham số filter + phân trang cho GET /api/reports/stock-snapshots
+/// Filter parameters + pagination for GET /api/reports/stock-snapshots
 /// </summary>
 public class StockSnapshotFilterRequest
 {
     private int _pageSize = 20;
     private const int MaxPageSize = 100;
 
+    [Range(1, int.MaxValue)]
+
     public int PageNumber { get; set; } = 1;
+
+    [Range(1, int.MaxValue)]
 
     public int PageSize
     {
@@ -16,13 +21,13 @@ public class StockSnapshotFilterRequest
         set => _pageSize = (value > MaxPageSize) ? MaxPageSize : value;
     }
 
-    /// <summary>Tìm theo tên hoặc SKU sản phẩm</summary>
+    /// <summary>Search by product name or SKU</summary>
     public string? SearchTerm { get; set; }
 
-    /// <summary>Lọc chỉ hàng sắp hết (StockQuantity &lt;= LowStockThreshold)</summary>
+    /// <summary>Filter only items that are running out(StockQuantity &lt;= LowStockThreshold)</summary>
     public bool? LowStockOnly { get; set; }
 
-    /// <summary>Tên danh mục</summary>
+    /// <summary>Category name</summary>
     public string? CategoryName { get; set; }
 
     public string? SortBy { get; set; } = "soldlast30days";

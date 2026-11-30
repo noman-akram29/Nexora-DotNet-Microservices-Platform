@@ -7,8 +7,8 @@ using CommonService.Events;
 namespace PaymentService.Consumers;
 
 /// <summary>
-/// Hứng event OrderCreatedEvent từ OrderService.
-/// Tạo bản ghi PaymentTransaction trạng thái Pending cho đơn hàng mới.
+/// Listen to the OrderCreatedEvent from OrderService.
+/// Create a PaymentTransaction record with Pending status for the new order.
 /// </summary>
 public class OrderCreatedConsumer : IConsumer<OrderCreatedEvent>
 {
@@ -23,13 +23,13 @@ public class OrderCreatedConsumer : IConsumer<OrderCreatedEvent>
     {
         var msg = context.Message;
 
-        // Idempotency: tránh tạo trùng nếu Consumer nhận Event 2 lần
+        // Idempotency: avoid creating duplicates if the Consumer receives the Event twice
         var alreadyExists = _dbContext.PaymentTransactions
             .Any(t => t.OrderId == msg.OrderId);
 
         if (alreadyExists) return;
 
-        // PaymentMethod trong Event là string ("COD", "BankTransfer", "VNPay", "Momo")
+       // PaymentMethod in Event is a string ("COD", "BankTransfer", "VNPay", "Momo")
         Enum.TryParse<PaymentMethod>(msg.PaymentMethod, ignoreCase: true, out var method);
 
         var transaction = new PaymentTransaction

@@ -6,8 +6,8 @@ using OrderService.Repository.Interface;
 namespace OrderService.Repository;
 
 /// <summary>
-/// Kế thừa GenericRepository để có CRUD + Specification miễn phí.
-/// Chỉ cần override hoặc thêm method nếu cần logic đặc biệt.
+/// Inherit from GenericRepository to have CRUD + Specification for free.
+/// Just override or add methods if special logic is needed.
 /// </summary>
 public class OrderRepository : GenericRepository<OrderDbContext, Order>, IOrderRepository
 {
@@ -15,10 +15,10 @@ public class OrderRepository : GenericRepository<OrderDbContext, Order>, IOrderR
     {
     }
 
-    // Nếu cần method riêng nào đặc biệt cho Order thì thêm vào đây
-    // Ví dụ:
-    // public async Task<IEnumerable<Order>> GetOverdueOrdersAsync()
-    // {
-    //     return await _dbSet.Where(o => o.Status == OrderStatus.New && o.CreatedAt < DateTime.UtcNow.AddDays(-3)).ToListAsync();
-    // }
+    // If any special method is needed specifically for Order, add it here
+// For example:
+// public async Task<IEnumerable<Order>> GetOverdueOrdersAsync()
+// {
+//     return await _dbSet.Where(o => o.Status == OrderStatus.New && o.CreatedAt < DateTime.UtcNow.AddDays(-3)).ToListAsync();
+// }
 }

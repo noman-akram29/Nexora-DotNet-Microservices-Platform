@@ -68,21 +68,21 @@ public class ProductServiceImpl : IProductService
 
     public async Task<ProductResponse> CreateProductAsync(CreateProductRequest request)
     {
-        // Kiểm tra danh mục tồn tại
+        // Check existing category
         var categorySpec = new CategoryByIdSpec(request.CategoryId, includeDeleted: true);
         var category = await _categoryRepo.GetEntityWithSpec(categorySpec)
             ?? throw new NotFoundException($"Category not found with ID: {request.CategoryId}");
 
-        // Xử lý SKU — tự động tạo nếu không nhập
+        // Handle SKU — automatically generate if not entered
         var sku = string.IsNullOrWhiteSpace(request.SKU)
             ? GenerateSku(request.Name)
             : request.SKU.Trim().ToUpper();
 
-        // Kiểm tra SKU trùng
+        // Check for duplicate SKU
         if (await _productRepo.SkuExistsAsync(sku))
             throw new BadRequestException($"SKU '{sku}' already exists.");
 
-        // Xác định trạng thái ban đầu
+        // Determine the initial state
         var initialStatus = request.StockQuantity <= 0
             ? ProductStatus.OutOfStock
             : ProductStatus.Active;
@@ -112,7 +112,7 @@ public class ProductServiceImpl : IProductService
         await _productRepo.AddAsync(product);
         await _productRepo.SaveChangesAsync();
 
-        // Gắn Category để map response
+        // Attach Category to map response
         product.Category = category;
 
         return MapToResponse(product);
@@ -124,12 +124,12 @@ public class ProductServiceImpl : IProductService
         var product = await _productRepo.GetEntityWithSpec(spec)
             ?? throw new NotFoundException($"Product not found with ID: {id}");
 
-        // Kiểm tra danh mục tồn tại
+        // Check if the category exists
         var categorySpec = new CategoryByIdSpec(request.CategoryId, includeDeleted: true);
         var category = await _categoryRepo.GetEntityWithSpec(categorySpec)
             ?? throw new NotFoundException($"Category not found with ID: {request.CategoryId}");
 
-        // Kiểm tra SKU trùng với sản phẩm khác
+        // Check if the SKU is duplicated with another product
         var newSku = request.SKU.Trim().ToUpper();
         if (!string.Equals(product.SKU, newSku, StringComparison.OrdinalIgnoreCase) &&
             await _productRepo.SkuExistsAsync(newSku, excludeId: id))
@@ -144,7 +144,7 @@ public class ProductServiceImpl : IProductService
         product.Price = request.Price;
         product.Unit = request.Unit;
         product.LowStockThreshold = request.LowStockThreshold;
-        // Commit ảnh từ temp/ → products/ (nếu URL đã là products/ thì CommitFileAsync trả về nguyên)
+        // Commit image from temp/ → products/ (if the URL is already products/, then CommitFileAsync returns it as is)
         product.ThumbnailUrl = string.IsNullOrWhiteSpace(request.ThumbnailUrl)
             ? string.Empty
             : await _mediaService.CommitFileAsync(request.ThumbnailUrl, "products");
@@ -153,7 +153,7 @@ public class ProductServiceImpl : IProductService
             : product.ImageUrls;
         product.UpdatedAt = DateTime.UtcNow;
 
-        // Cập nhật tồn kho và tự điều chỉnh trạng thái nếu cần
+        // Update inventory and automatically adjust status if needed
         product.StockQuantity = request.StockQuantity;
         if (product.Status != ProductStatus.Discontinued)
         {
@@ -174,7 +174,7 @@ public class ProductServiceImpl : IProductService
         var product = await _productRepo.GetEntityWithSpec(spec)
             ?? throw new NotFoundException($"Product not found with ID: {id}");
 
-        // Soft delete — không xóa vật lý (theo Impl.md: giữ lịch sử bán hàng)
+        // Soft delete — do not physically delete (according to Impl.md: keep sales history)
         product.IsDeleted = true;
         product.UpdatedAt = DateTime.UtcNow;
 
@@ -188,7 +188,7 @@ public class ProductServiceImpl : IProductService
         var product = await _productRepo.GetEntityWithSpec(spec)
             ?? throw new NotFoundException($"Product not found with ID: {id}");
 
-        // Không cho phép restore nếu danh mục cha vẫn đang bị khóa
+        // Do not allow restore if the parent category is still locked
         if (product.Category is { IsDeleted: true })
             throw new BadRequestException(
                 $"Cannot restore the product because its category \"{product.Category.Name}\" is locked. " +
@@ -210,7 +210,7 @@ public class ProductServiceImpl : IProductService
         if (product.Status == newStatus)
             throw new BadRequestException($"The product is already in the '{newStatus}' status.");
 
-        // Không cho phép chuyển sang Active nếu đang hết hàng
+       // Do not allow switching to Active if out of stock
         if (newStatus == ProductStatus.Active && product.StockQuantity <= 0)
             throw new BadRequestException("The product cannot be activated because its stock quantity is zero.");
 
@@ -222,8 +222,8 @@ public class ProductServiceImpl : IProductService
     }
 
     // ======================================================
-    // HELPER: Auto-generate SKU từ tên sản phẩm
-    // Ví dụ: "Áo Sơ Mi Nam" → "ASM-XXXXXXXX"
+    // HELPER: Auto-generate SKU from product name
+// Example: "Men's Shirt" → "ASM-XXXXXXXX"
     // ======================================================
     private static string GenerateSku(string productName)
     {

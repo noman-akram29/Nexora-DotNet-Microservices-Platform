@@ -17,7 +17,7 @@ builder.Services.AddDbContext<OrderDbContext>(options =>
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderService, OrderServiceImpl>();
 
-// 3. Cấu hình MassTransit & RabbitMQ
+// 3. Configure MassTransit & RabbitMQ
 builder.Services.AddMassTransit(x =>
 {
     x.SetKebabCaseEndpointNameFormatter();
@@ -26,8 +26,8 @@ builder.Services.AddMassTransit(x =>
     x.AddConsumer<OrderService.Consumers.OrderPaymentSucceededConsumer>();
 
     // ── Transactional Outbox Pattern ──────────────────────────────────────────
-    // Event được lưu vào DB cùng 1 Transaction với Order → không bao giờ mất Event
-    // Background Worker tự động chuyển Event từ DB lên RabbitMQ sau đó
+// Event is saved in the DB within the same Transaction as Order → never losing an Event
+// Background Worker automatically moves the Event from the DB to RabbitMQ afterwards
     x.AddEntityFrameworkOutbox<OrderDbContext>(o =>
     {
         o.UsePostgres();
@@ -52,24 +52,26 @@ builder.Services.AddMassTransit(x =>
 
 
 
-// Global Exception Handler + 404 Fallback (tập trung trong CommonService)
+// Global Exception Handler + 404 Fallback (focused in CommonService)
 builder.Services.AddCommonApiServices();
 
 builder.Services.AddControllers(options =>
 {
-    // Tự động bọc mọi response vào ApiResponse<T> chuẩn
+  // Automatically wrap every response in the standard ApiResponse<T>
     options.Filters.Add<CommonService.Filters.FormatResponseFilter>();
     options.Filters.Add<CommonService.Filters.RequiresPermissionFilter>();
 })
 .AddJsonOptions(options =>
 {
-    // Cho phép enum serialization/deserialization bằng tên string ("New", "Processing"...)
-    // thay vì integer (0, 1, 2...) mặc định của System.Text.Json
+    // Allows enum serialization/deserialization by string name ("New", "Processing"...)
+// instead of the default integer (0, 1, 2...) of System.Text.Json
     options.JsonSerializerOptions.Converters.Add(
         new System.Text.Json.Serialization.JsonStringEnumConverter()
     );
 });
 
+builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Order_");
+builder.Services.AddPermissionCache(builder.Configuration);
 builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 
 builder.Services.AddEndpointsApiExplorer();
@@ -91,7 +93,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// Tự động apply Migration khi khởi chạy (Dev only hoặc dùng thận trọng trong Prod)
+// Automatically apply Migration on startup (Dev only or use cautiously in Prod)
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<OrderDbContext>();

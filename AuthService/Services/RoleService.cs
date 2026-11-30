@@ -16,13 +16,15 @@ public class RoleService : IRoleService
     private readonly IRoleRepository _roleRepo;
     private readonly IPermissionRepository _permissionRepo;
     private readonly ICacheService _cacheService;
+    private readonly IPermissionCacheService _permissionCache;
     private const string CACHE_KEY_DROPDOWN = "roles:dropdown";
 
-    public RoleService(IRoleRepository roleRepo, IPermissionRepository permissionRepo, ICacheService cacheService)
+    public RoleService(IRoleRepository roleRepo, IPermissionRepository permissionRepo, ICacheService cacheService, IPermissionCacheService permissionCache)
     {
         _roleRepo = roleRepo;
         _permissionRepo = permissionRepo;
         _cacheService = cacheService;
+        _permissionCache = permissionCache;
     }
 
     // ── GET ALL ──────────────────────────────────────────────────────────────
@@ -59,13 +61,11 @@ public class RoleService : IRoleService
         if (existing != null)
             throw new BadRequestException($"Role '{request.Name}' already exists.");
 
-        var permissions = new List<Permission>();
-        foreach (var pid in request.PermissionIds)
-        {
-            var p = await _permissionRepo.GetEntityWithSpec(new PermissionByIdSpec(pid))
-                ?? throw new BadRequestException($"Permission ID {pid} does not exist.");
-            permissions.Add(p);
-        }
+        var permissionIds = request.PermissionIds.Distinct().ToList();
+        var permissions = await _permissionRepo.GetPermissionsByIdsAsync(permissionIds);
+
+        if (permissions.Count != permissionIds.Count)
+            throw new BadRequestException("One or more permission IDs do not exist.");
 
         var role = new Role
         {
@@ -133,8 +133,8 @@ public class RoleService : IRoleService
         // Invalidate dropdown cache
         await _cacheService.RemoveAsync(CACHE_KEY_DROPDOWN);
 
-        // Xóa Redis permission cache của TẤT CẢ users thuộc Role này
-        // → Lần gọi API tiếp theo sẽ bị block ngay lập tức nếu không còn quyền
+        //Delete the Redis permission cache of ALL users belonging to this Role
+        // → The next API call will be blocked immediately if there are no remaining permissions
         await InvalidatePermissionCacheForRoleAsync(id);
 
         return MapToResponse(role);
@@ -215,7 +215,7 @@ public class RoleService : IRoleService
         if (emails.Count == 0) return;
 
         // Xóa song song tất cả key Redis cho nhanh
-        var deleteTasks = emails.Select(email => _cacheService.RemoveAsync($"perm:{email}"));
+        var deleteTasks = emails.Select(email => _permissionCache.RemoveAsync(email));
         await Task.WhenAll(deleteTasks);
     }
 }

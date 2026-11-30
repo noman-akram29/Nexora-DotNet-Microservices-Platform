@@ -75,7 +75,7 @@ public class ProductsController : ControllerBase
     }
 
     // PATCH: /api/v1/products/{id}/status
-    // Dùng để Khóa (Ngừng bán) hoặc mở khóa sản phẩm (Impl.md)
+    //Used to Lock (Stop selling) or unlock the product (Impl.md)
     [HttpPatch("{id}/status")]
     [RequiresPermission("PATCH", "/api/v1/products/{id}/status")]
     [ApiMessage("Product status updated successfully.")]
@@ -86,7 +86,7 @@ public class ProductsController : ControllerBase
         return Ok(null);
     }
 
-    // PATCH: /api/v1/products/{id}/restore  — Khôi phục sản phẩm đã soft delete
+    // PATCH: /api/v1/products/{id}/restore  — Restore product that has been soft deleted
     [HttpPatch("{id}/restore")]
     [RequiresPermission("PATCH", "/api/v1/products/{id}/restore")]
     [ApiMessage("Product restored successfully.")]

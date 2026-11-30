@@ -8,7 +8,7 @@ public class CreateProductRequest
     [MaxLength(200)]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Mã SKU — để trống hệ thống sẽ tự động tạo</summary>
+    /// <summary>SKU code — leave blank, the system will generate it automatically</summary>
     [MaxLength(50)]
     public string? SKU { get; set; }
 
@@ -37,6 +37,6 @@ public class CreateProductRequest
     [MaxLength(500)]
     public string ThumbnailUrl { get; set; } = string.Empty;
 
-    /// <summary>Danh sách URL các ảnh sản phẩm</summary>
+   /// <summary>List of product image URLs</summary>
     public List<string> ImageUrls { get; set; } = new();
 }

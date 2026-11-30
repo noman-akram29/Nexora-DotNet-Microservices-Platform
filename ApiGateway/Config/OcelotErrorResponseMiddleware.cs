@@ -3,16 +3,16 @@ using System.Text.Json;
 namespace ApiGateway.Config;
 
 /// <summary>
-/// Middleware bọc response lỗi từ Ocelot thành JSON ApiResponse chuẩn.
+/// Middleware that wraps Ocelot error responses into the standard ApiResponse JSON format.
 ///
-/// Vấn đề: Ocelot xử lý JWT auth bằng pipeline riêng của nó → bypass sự kiện
-/// OnChallenge/OnForbidden của JwtBearer → response 401/403 trả về body rỗng.
+/// Problem: Ocelot handles JWT authentication through its own pipeline → bypassing
+/// JwtBearer's OnChallenge/OnForbidden events → 401/403 responses return an empty body.
 ///
-/// Giải pháp: Dùng Response.OnStarting callback thay vì swap MemoryStream.
-/// Callback chỉ chạy khi response CHƯA gửi đi → chỉ can thiệp khi cần, zero overhead.
+/// Solution: Use the Response.OnStarting callback instead of swapping MemoryStream.
+/// The callback runs BEFORE the response is sent → only intervenes when necessary, with zero overhead.
 ///
-/// Đặt đúng chỗ: ApiGateway — vì 401/403 từ JWT xảy ra ở Gateway,
-/// request không bao giờ chạm tới các microservice bên trong.
+/// Correct placement: ApiGateway — because JWT-related 401/403 errors occur at the Gateway,
+/// and requests never reach the underlying microservices.
 /// </summary>
 public class OcelotErrorResponseMiddleware
 {
@@ -25,18 +25,18 @@ public class OcelotErrorResponseMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        // Đăng ký callback chạy TRƯỚC KHI response headers được gửi đi.
-        // Tại thời điểm này response chưa được gửi → vẫn có thể thay đổi StatusCode,
-        // ContentType và ghi body. Không cần swap stream → không tốn bộ nhớ.
+        // Register a callback that runs BEFORE the response headers are sent.
+        // At this point, the response has not been sent yet → StatusCode,
+        // ContentType, and the response body can still be modified. No stream swapping → no memory overhead.
         context.Response.OnStarting(async () =>
         {
             var statusCode = context.Response.StatusCode;
 
-            // Chỉ xử lý các status lỗi phổ biến từ Ocelot/Gateway
+            /// Only handle common error status codes from Ocelot/Gateway.
             if (statusCode is not (401 or 403 or 404 or 500))
                 return;
 
-            // Nếu đã có Content-Type là JSON → service đã trả body chuẩn rồi, bỏ qua
+            // If Content-Type is already JSON → the service has already returned a standard response, so skip it.
             var contentType = context.Response.ContentType ?? "";
             if (contentType.Contains("application/json"))
                 return;

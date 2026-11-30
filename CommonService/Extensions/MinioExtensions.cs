@@ -8,10 +8,10 @@ using Minio;
 namespace CommonService.Extensions;
 
 /// <summary>
-/// Extension method để đăng ký MinIO + IMediaService vào DI.
-/// Dùng chung cho mọi microservice cần upload file.
+/// Extension method to register MinIO + IMediaService into DI.
+/// Used commonly for any microservice that needs file upload.
 ///
-/// Cách dùng trong Program.cs của service:
+/// Usage in the service's Program.cs:
 ///   builder.Services.AddCommonMediaService(builder.Configuration);
 /// </summary>
 public static class MinioExtensions
@@ -29,14 +29,14 @@ public static class MinioExtensions
                 "The 'MinioSettings' section is missing from appsettings.json. " +
                 "Please configure Endpoint, AccessKey, SecretKey, and BucketName.");
 
-        // Đăng ký IMinioClient
+        // Register IMinioClient
         services.AddMinio(configureClient => configureClient
             .WithEndpoint(settings.Endpoint)
             .WithCredentials(settings.AccessKey, settings.SecretKey)
             .WithSSL(settings.UseSSL)
             .Build());
 
-        // Đăng ký IMediaService
+        // Register IMediaService
         services.AddScoped<IMediaService, MediaServiceImpl>();
 
         return services;

@@ -4,8 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CommonService.Repository;
 
 /// <summary>
-/// Triển khai GenericRepository — Tất cả Repository cụ thể (OrderRepository, CustomerRepository...)
-/// sẽ kế thừa từ class này để có sẵn CRUD + Specification mà không cần viết lại.
+/// Implement GenericRepository — All specific Repositories (OrderRepository, CustomerRepository...) will inherit from this class to have CRUD + Specification ready without having to rewrite.
 /// </summary>
 public class GenericRepository<TContext, T> : IGenericRepository<T>
     where TContext : DbContext
@@ -54,7 +53,7 @@ public class GenericRepository<TContext, T> : IGenericRepository<T>
 
     public async Task<int> CountAsync(ISpecification<T> spec, CancellationToken cancellationToken = default)
     {
-        // Count chỉ cần Criteria (WHERE), không cần Paging/OrderBy
+       // Count only needs Criteria (WHERE), no Paging/OrderBy needed
         var query = _dbSet.AsNoTracking().AsQueryable();
         if (spec.Criteria != null)
         {

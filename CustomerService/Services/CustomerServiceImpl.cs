@@ -58,16 +58,16 @@ public class CustomerServiceImpl : ICustomerService
 
     public async Task<CustomerResponse> CreateCustomerAsync(CreateCustomerRequest request)
     {
-        // Kiểm tra SĐT trùng
+        // Check for duplicate phone number
         if (await _customerRepo.PhoneExistsAsync(request.Phone))
             throw new BadRequestException($"Phone number '{request.Phone}' already exists.");
 
-        // Kiểm tra Email trùng (nếu có nhập)
+       // Check for duplicate Email (if entered)
         if (!string.IsNullOrWhiteSpace(request.Email) &&
             await _customerRepo.EmailExistsAsync(request.Email))
             throw new BadRequestException($"Email '{request.Email}' already exists.");
 
-        // Commit avatar từ temp/ → customers/ (nếu có)
+       // Commit avatar from temp/ → customers/ (if any)
         var avatarUrl = string.IsNullOrWhiteSpace(request.AvatarUrl)
             ? null
             : await _mediaService.CommitFileAsync(request.AvatarUrl, "customers");
@@ -96,12 +96,12 @@ public class CustomerServiceImpl : ICustomerService
         var customer = await _customerRepo.GetEntityWithSpec(spec)
             ?? throw new NotFoundException($"Customer not found with ID: {id}");
 
-        // Kiểm tra SĐT trùng với khách hàng khác
+      // Check if the phone number duplicates with another customer
         if (customer.Phone != request.Phone &&
             await _customerRepo.PhoneExistsAsync(request.Phone, excludeId: id))
             throw new BadRequestException($"Phone number '{request.Phone}' is already in use by another customer.");
 
-        // Kiểm tra Email trùng
+       // Check for duplicate Email
         if (!string.IsNullOrWhiteSpace(request.Email) &&
             !string.Equals(customer.Email, request.Email, StringComparison.OrdinalIgnoreCase) &&
             await _customerRepo.EmailExistsAsync(request.Email, excludeId: id))
@@ -112,7 +112,7 @@ public class CustomerServiceImpl : ICustomerService
         customer.Email = request.Email;
         customer.Address = request.Address;
 
-        // Commit avatar mới nếu có (nếu URL đã là "customers/" thì CommitFileAsync trả lại nguyên)
+       // Commit a new avatar if available (if the URL is already "customers/", then CommitFileAsync returns it as is)
         customer.AvatarUrl = string.IsNullOrWhiteSpace(request.AvatarUrl)
             ? null
             : await _mediaService.CommitFileAsync(request.AvatarUrl, "customers");
@@ -131,7 +131,7 @@ public class CustomerServiceImpl : ICustomerService
         var customer = await _customerRepo.GetEntityWithSpec(spec)
             ?? throw new NotFoundException($"Customer not found with ID: {id}");
 
-        // Soft delete — không xóa vật lý (theo Impl.md)
+        // Soft delete — do not physically delete (according to Impl.md)
         customer.IsDeleted = true;
         customer.UpdatedAt = DateTime.UtcNow;
 

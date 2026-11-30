@@ -20,7 +20,7 @@ public class UpdateCustomerRequest
     [MaxLength(255)]
     public string Address { get; set; } = string.Empty;
 
-    /// <summary>URL ảnh đại diện mới (để trống nếu không đổi ảnh).</summary>
+    /// <summary>New avatar URL (leave empty if not changing the image).</summary>
     [MaxLength(500)]
     public string? AvatarUrl { get; set; }
 }

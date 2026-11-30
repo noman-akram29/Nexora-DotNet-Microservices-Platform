@@ -9,14 +9,14 @@ using Minio.DataModel.Args;
 namespace CommonService.Services;
 
 /// <summary>
-/// Implementation của IMediaService — upload/commit/xóa file lên MinIO.
+/// Implementation of IMediaService — upload/commit/delete files to MinIO.
 ///
-/// Chiến lược dọn rác (Orphan Cleanup):
-///   1. Mọi file upload đều vào thư mục "temp/" trước.
-///   2. MinIO Lifecycle Policy tự xóa "temp/" sau 24h.
-///   3. Khi lưu entity vào DB (Product/Customer), gọi CommitFileAsync()
-///      để copy file từ temp/ sang folder thật (products/ hoặc customers/).
-///   => Ảnh rác (user upload rồi không bấm submit) bị MinIO tự dọn sau 24h.
+/// Garbage collection strategy (Orphan Cleanup):
+///   1. All uploaded files go into the "temp/" directory first.
+///   2. MinIO Lifecycle Policy automatically deletes "temp/" after 24 hours.
+///   3. When saving an entity to the DB (Product/Customer), call CommitFileAsync()
+///      to copy the file from temp/ to the actual folder (products/ or customers/).
+///   => Orphaned files (user uploads but does not submit) are automatically cleaned by MinIO after 24 hours.
 /// </summary>
 public class MediaServiceImpl : IMediaService
 {
@@ -37,18 +37,18 @@ public class MediaServiceImpl : IMediaService
     }
 
     // =====================================================================
-    // Upload vào temp/
+  // Upload to temp/
     // =====================================================================
 
     /// <summary>
-    /// Upload file vào thư mục "temp/" — sẽ bị MinIO Lifecycle tự xóa sau 24h nếu không commit.
-    /// Tham số <paramref name="folder"/> bị bỏ qua — luôn upload vào temp/.
+    /// Upload file to the "temp/" folder — it will be automatically deleted by MinIO Lifecycle after 24 hours if not committed.
+/// The <paramref name="folder"/> parameter is ignored — always uploads to temp/.
     /// </summary>
     public async Task<string> UploadFileAsync(IFormFile file, string? folder = null)
     {
         await EnsureBucketExistsAsync(_settings.BucketName);
 
-        // Luôn lưu vào temp/ bất kể caller truyền folder gì
+       // Always save to temp/ regardless of what folder the caller provides
         var objectName = BuildObjectName(file.FileName, TempFolder);
 
         using var stream = file.OpenReadStream();
@@ -66,7 +66,7 @@ public class MediaServiceImpl : IMediaService
         return BuildPublicUrl(objectName);
     }
 
-    /// <summary>Upload nhiều file vào temp/ cùng lúc.</summary>
+    /// <summary>Upload multiple files to temp/ at the same time.</summary>
     public async Task<List<string>> UploadMultipleAsync(IList<IFormFile> files, string? folder = null)
     {
         var tasks = files.Select(f => UploadFileAsync(f, folder));
@@ -75,15 +75,15 @@ public class MediaServiceImpl : IMediaService
     }
 
     // =====================================================================
-    // Commit: temp/ → folder thật
-    // =====================================================================
+// Commit: temp/ → actual folder
+// =====================================================================
 
-    /// <summary>
-    /// Copy file từ temp/ sang <paramref name="targetFolder"/>, xóa bản temp.
-    /// Trả về URL mới để lưu vào DB.
-    ///
-    /// Nếu URL không phải temp (ví dụ: ảnh cũ đã commit) → trả về nguyên URL để
-    /// hỗ trợ trường hợp Update mà user không đổi ảnh.
+/// <summary>
+/// Copy file from temp/ to <paramref name="targetFolder"/>, delete the temp version.
+/// Returns the new URL to save in the DB.
+///
+/// If the URL is not temp (e.g., an old image has been committed) → return the original URL to
+/// support the case where the user updates without changing the image.
     /// </summary>
     public async Task<string> CommitFileAsync(string tempUrl, string targetFolder)
     {
@@ -91,15 +91,15 @@ public class MediaServiceImpl : IMediaService
 
         var tempKey = ExtractObjectKey(tempUrl);
 
-        // Nếu không phải file temp → trả về nguyên (ảnh cũ, không cần commit)
+        // If it's not a temp file → return as is (old image, no need to commit)
         if (!tempKey.StartsWith($"{TempFolder}/", StringComparison.OrdinalIgnoreCase))
             return tempUrl;
 
-        // Tạo tên mới ở folder thật (giữ nguyên extension/guid từ temp)
+        // Create a new name in the real folder (keep the extension/guid from temp)
         var fileName = Path.GetFileName(tempKey);
         var targetKey = $"{targetFolder.Trim('/')}/{fileName}";
 
-        // Copy temp → target (MinIO copy trong cùng bucket, không tốn bandwidth)
+        // Copy temp → target (MinIO copy within the same bucket, does not consume bandwidth)
         var copyArgs = new CopyObjectArgs()
             .WithBucket(_settings.BucketName)
             .WithObject(targetKey)
@@ -109,7 +109,7 @@ public class MediaServiceImpl : IMediaService
 
         await _minioClient.CopyObjectAsync(copyArgs);
 
-        // Xóa file temp ngay sau khi copy thành công
+       // Delete the temp file immediately after a successful copy
         await _minioClient.RemoveObjectAsync(
             new RemoveObjectArgs()
                 .WithBucket(_settings.BucketName)
@@ -120,7 +120,7 @@ public class MediaServiceImpl : IMediaService
         return BuildPublicUrl(targetKey);
     }
 
-    /// <summary>Commit nhiều file temp cùng lúc (dùng cho imageUrls).</summary>
+   /// <summary>Commit multiple temp files at once (used for imageUrls).</summary>
     public async Task<List<string>> CommitMultipleAsync(IEnumerable<string> tempUrls, string targetFolder)
     {
         var tasks = tempUrls.Select(url => CommitFileAsync(url, targetFolder));
@@ -129,7 +129,7 @@ public class MediaServiceImpl : IMediaService
     }
 
     // =====================================================================
-    // Xóa file theo URL
+  // Delete file by URL
     // =====================================================================
 
     public async Task DeleteFileAsync(string fileUrl)
@@ -151,7 +151,7 @@ public class MediaServiceImpl : IMediaService
     // HELPERS
     // =====================================================================
 
-    /// <summary>Tạo tên object duy nhất: {folder}/{guid}{ext}</summary>
+    /// <summary>Create a unique object name: {folder}/{guid}{ext}</summary>
     private static string BuildObjectName(string originalFileName, string folder)
     {
         var ext = Path.GetExtension(originalFileName);
@@ -159,14 +159,14 @@ public class MediaServiceImpl : IMediaService
         return $"{folder.Trim('/')}/{safeName}";
     }
 
-    /// <summary>Tạo URL public trỏ vào MinIO: http(s)://{endpoint}/{bucket}/{objectKey}</summary>
+    /// <summary>Create a public URL pointing to MinIO: http(s)://{endpoint}/{bucket}/{objectKey}</summary>
     private string BuildPublicUrl(string objectKey)
     {
         var scheme = _settings.UseSSL ? "https" : "http";
         return $"{scheme}://{_settings.Endpoint}/{_settings.BucketName}/{objectKey}";
     }
 
-    /// <summary>Lấy object key (path trên MinIO) từ public URL.</summary>
+    /// <summary>Get the object key (path on MinIO) from the public URL.</summary>
     private string ExtractObjectKey(string fileUrl)
     {
         var prefix = $"{(_settings.UseSSL ? "https" : "http")}://{_settings.Endpoint}/{_settings.BucketName}/";
@@ -174,8 +174,8 @@ public class MediaServiceImpl : IMediaService
     }
 
     /// <summary>
-    /// Kiểm tra bucket tồn tại, nếu chưa thì tạo mới, set public-read policy và
-    /// cài MinIO Lifecycle tự xóa thư mục temp/ sau 24h.
+   /// Check if the bucket exists, if not, create a new one, set public-read policy, and
+/// configure MinIO Lifecycle to automatically delete the temp/ folder after 24 hours.
     /// </summary>
     private async Task EnsureBucketExistsAsync(string bucketName)
     {
@@ -202,13 +202,13 @@ public class MediaServiceImpl : IMediaService
             _logger.LogInformation("[Media] Created bucket '{BucketName}' with public-read policy.", bucketName);
         }
 
-        // Cài Lifecycle xóa temp/ sau 24h (idempotent — gọi nhiều lần cũng được)
+        // Set up Lifecycle to delete temp/ after 24 hours (idempotent — can be called multiple times)
         await SetTempLifecyclePolicyAsync(bucketName);
     }
 
     /// <summary>
-    /// Cài MinIO Lifecycle Policy: tự xóa tất cả objects trong thư mục "temp/" sau 1 ngày.
-    /// Sử dụng Object Model của Minio SDK thay vì XML string.
+   /// Set MinIO Lifecycle Policy: automatically delete all objects in the "temp/" folder after 1 day.
+/// Use the Minio SDK Object Model instead of an XML string.
     /// </summary>
     private async Task SetTempLifecyclePolicyAsync(string bucketName)
     {
@@ -234,7 +234,7 @@ public class MediaServiceImpl : IMediaService
         }
         catch (Exception ex)
         {
-            // Không throw — lifecycle chỉ là tối ưu, không ảnh hưởng luồng chính
+            // Do not throw — lifecycle is just an optimization, it does not affect the main flow
             _logger.LogWarning(ex, "[Media] Could not set lifecycle policy on bucket '{Bucket}'. Temp files won't auto-expire.", bucketName);
         }
     }

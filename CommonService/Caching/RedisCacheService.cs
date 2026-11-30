@@ -37,7 +37,7 @@ public class RedisCacheService : ICacheService
         }
         else
         {
-            // Default 1 ngày nếu không cung cấp
+            // Default 1 day if not provided
             options.AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1);
         }
 

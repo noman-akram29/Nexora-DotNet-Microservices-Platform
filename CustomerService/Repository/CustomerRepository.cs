@@ -14,7 +14,7 @@ public class CustomerRepository : GenericRepository<CustomerDbContext, Customer>
 
     public async Task<bool> PhoneExistsAsync(string phone, Guid? excludeId = null)
     {
-        // IgnoreQueryFilters() để kiểm tra cả bản ghi đã soft delete
+        // IgnoreQueryFilters() to also check records that have been soft deleted
         var query = _context.Customers.IgnoreQueryFilters()
             .Where(c => c.Phone == phone);
 

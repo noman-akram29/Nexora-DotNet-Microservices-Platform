@@ -22,7 +22,7 @@ public class ReportController : ControllerBase
     [ApiMessage("Report Service is running")]
     public IActionResult Index() => Ok(new { Service = "ReportService", Status = "Running" });
 
-    /// <summary>Dashboard KPI — doanh thu hôm nay, tháng này, top bán chạy, hàng sắp hết</summary>
+   /// <summary>Dashboard KPI — revenue today, this month, top sellers, items running low</summary>
     [HttpGet("dashboard")]
     [RequiresPermission("GET", "/api/v1/reports/dashboard")]
     [ApiMessage("Dashboard overview retrieved successfully.")]
@@ -32,7 +32,7 @@ public class ReportController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Danh sách báo cáo doanh thu theo kỳ (Daily / Monthly / Yearly)</summary>
+    /// <summary>List of revenue reports by period (Daily / Monthly / Yearly)</summary>
     [HttpGet("revenue")]
     [RequiresPermission("GET", "/api/v1/reports/revenue")]
     [ApiMessage("Revenue report retrieved successfully.")]
@@ -42,7 +42,7 @@ public class ReportController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Danh sách snapshot tồn kho sản phẩm</summary>
+    /// <summary>List of product inventory snapshots</summary>
     [HttpGet("stock-snapshots")]
     [RequiresPermission("GET", "/api/v1/reports/stock-snapshots")]
     [ApiMessage("Inventory snapshot retrieved successfully.")]
@@ -52,7 +52,7 @@ public class ReportController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Hàng sắp hết kho (shortcut filter LowStockOnly=true)</summary>
+    /// <summary>Items running low in stock (shortcut filter LowStockOnly=true)</summary>
     [HttpGet("stock-snapshots/low-stock")]
     [RequiresPermission("GET", "/api/v1/reports/stock-snapshots/low-stock")]
     [ApiMessage("Low-stock products retrieved successfully.")]
@@ -63,7 +63,7 @@ public class ReportController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Top sản phẩm bán chạy nhất 30 ngày (shortcut sort SoldLast30Days DESC)</summary>
+    /// <summary>Top best-selling products in the last 30 days (shortcut sort SoldLast30Days DESC)</summary>
     [HttpGet("stock-snapshots/top-selling")]
     [RequiresPermission("GET", "/api/v1/reports/stock-snapshots/top-selling")]
     [ApiMessage("Top-selling products retrieved successfully.")]

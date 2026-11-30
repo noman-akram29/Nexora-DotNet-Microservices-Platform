@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 namespace AuthService.Models.Request;
 
 public class RoleFilterRequest
@@ -5,7 +6,10 @@ public class RoleFilterRequest
     private int _pageSize = 10;
     private const int MaxPageSize = 100;
 
+    [Range(1, int.MaxValue)]
+
     public int PageNumber { get; set; } = 1;
+    [Range(1, int.MaxValue)]
     public int PageSize
     {
         get => _pageSize;

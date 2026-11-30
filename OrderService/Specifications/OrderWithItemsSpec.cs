@@ -4,7 +4,7 @@ using OrderService.Models;
 namespace OrderService.Specifications;
 
 /// <summary>
-/// Specification để lấy chi tiết 1 đơn hàng theo ID (bao gồm Items)
+/// Specification to get the details of an order by ID (including Items)
 /// </summary>
 public class OrderWithItemsSpec : BaseSpecification<Order>
 {

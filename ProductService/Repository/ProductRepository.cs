@@ -15,7 +15,7 @@ public class ProductRepository : GenericRepository<ProductDbContext, Product>, I
 
     public async Task<bool> SkuExistsAsync(string sku, Guid? excludeId = null)
     {
-        // IgnoreQueryFilters() để kiểm tra cả bản ghi đã soft delete
+       // IgnoreQueryFilters() to check both records including those soft deleted
         var query = _context.Products.IgnoreQueryFilters()
             .Where(p => p.SKU.ToLower() == sku.ToLower());
 
@@ -36,7 +36,7 @@ public class ProductRepository : GenericRepository<ProductDbContext, Product>, I
         product.StockQuantity -= quantity;
         product.UpdatedAt = DateTime.UtcNow;
 
-        // Tự động cập nhật trạng thái nếu hết hàng
+       // Automatically update status when out of stock
         if (product.StockQuantity <= 0)
             product.Status = ProductStatus.OutOfStock;
 
@@ -51,7 +51,7 @@ public class ProductRepository : GenericRepository<ProductDbContext, Product>, I
         product.StockQuantity += quantity;
         product.UpdatedAt = DateTime.UtcNow;
 
-        // Nếu trước đó bị OutOfStock → chuyển lại Active khi có hàng
+       // If previously OutOfStock → switch back to Active when there is stock
         if (product.Status == ProductStatus.OutOfStock && product.StockQuantity > 0)
             product.Status = ProductStatus.Active;
 

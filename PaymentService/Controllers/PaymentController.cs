@@ -18,7 +18,7 @@ public class PaymentController : ControllerBase
         _paymentService = paymentService;
     }
 
-    /// <summary>Lấy danh sách giao dịch có filter + phân trang</summary>
+    /// <summary>Get the list of transactions with filter + pagination</summary>
     [HttpGet]
     [RequiresPermission("GET", "/api/v1/payments")]
     [ApiMessage("Transactions retrieved successfully.")]
@@ -28,7 +28,7 @@ public class PaymentController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Lấy chi tiết 1 giao dịch theo ID</summary>
+    /// <summary>Get the details of a transaction by ID</summary>
     [HttpGet("{id:guid}")]
     [RequiresPermission("GET", "/api/v1/payments/{id}")]
     [ApiMessage("Transaction details retrieved successfully.")]
@@ -38,7 +38,7 @@ public class PaymentController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Lấy giao dịch mới nhất của 1 đơn hàng</summary>
+    /// <summary>Get the latest transaction of an order</summary>
     [HttpGet("by-order/{orderId:guid}")]
     [RequiresPermission("GET", "/api/v1/payments/by-order/{orderId}")]
     [ApiMessage("Order transaction retrieved successfully.")]
@@ -48,7 +48,7 @@ public class PaymentController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Admin xác nhận thanh toán thủ công (COD / BankTransfer)</summary>
+    /// <summary>Admin confirms manual payment (COD / BankTransfer)</summary>
     [HttpPut("{id:guid}/confirm")]
     [RequiresPermission("PUT", "/api/v1/payments/{id}/confirm")]
     [ApiMessage("Payment confirmed successfully.")]
@@ -58,7 +58,7 @@ public class PaymentController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Admin hoàn tiền giao dịch</summary>
+    /// <summary>Admin refunds the transaction</summary>
     [HttpPost("{id:guid}/refund")]
     [RequiresPermission("POST", "/api/v1/payments/{id}/refund")]
     [ApiMessage("Refund processed successfully.")]

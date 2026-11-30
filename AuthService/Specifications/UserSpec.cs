@@ -5,8 +5,8 @@ using CommonService.Specifications;
 namespace AuthService.Specifications;
 
 /// <summary>
-/// Lấy danh sách user với filter, sort, phân trang.
-/// Include Role để có thể hiển thị tên role trong danh sách.
+/// Get the list of users with filter, sort, and pagination.
+/// Include Role to be able to display the role name in the list.
 /// </summary>
 public class UserFilterSpec : BaseSpecification<AppUser>
 {
@@ -45,7 +45,7 @@ public class UserFilterSpec : BaseSpecification<AppUser>
 }
 
 /// <summary>
-/// Đếm tổng số user (không paging) — để tính tổng trang.
+/// Count the total number of users (no paging) — to calculate the total pages.
 /// </summary>
 public class UserFilterCountSpec : BaseSpecification<AppUser>
 {
@@ -60,7 +60,7 @@ public class UserFilterCountSpec : BaseSpecification<AppUser>
 }
 
 /// <summary>
-/// Lấy 1 user theo ID — include Role (dùng cho GetById, Update, Delete).
+/// Get a user by ID — include Role (used for GetById, Update, Delete).
 /// </summary>
 public class UserByIdSpec : BaseSpecification<AppUser>
 {

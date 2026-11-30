@@ -5,9 +5,9 @@ using ProductService.Repository.Interface;
 namespace ProductService.Consumers;
 
 /// <summary>
-/// Consumer nhận event OrderStatusChangedEvent từ OrderService.
-/// Khi đơn hàng được xác nhận (Processing/Completed) → trừ tồn kho.
-/// Khi đơn hàng bị hủy (Cancelled) → hoàn trả tồn kho.
+/// Consumer receives the OrderStatusChangedEvent from OrderService.
+/// When the order is confirmed (Processing/Completed) → deduct inventory.
+/// When the order is cancelled (Cancelled) → return inventory.
 /// </summary>
 public class OrderStatusChangedConsumer : IConsumer<OrderStatusChangedEvent>
 {
@@ -27,7 +27,7 @@ public class OrderStatusChangedConsumer : IConsumer<OrderStatusChangedEvent>
             "[ProductService] Nhận OrderStatusChangedEvent — OrderId: {OrderId}, {OldStatus} → {NewStatus}",
             msg.OrderId, msg.OldStatus, msg.NewStatus);
 
-        // Khi đơn chuyển sang "Processing" hoặc "Completed" → trừ tồn kho
+        // When the order changes to "Processing" or "Completed" → deduct from inventory
         if (msg.NewStatus == "Processing" || msg.NewStatus == "Completed")
         {
             if (msg.OldStatus == "New")
@@ -38,21 +38,21 @@ public class OrderStatusChangedConsumer : IConsumer<OrderStatusChangedEvent>
                     {
                         await _productRepo.DecreaseStockAsync(item.ProductId, item.Quantity);
                         _logger.LogInformation(
-                            "[ProductService] Trừ {Qty} khỏi tồn kho ProductId={ProductId}",
+                            "[ProductService] Subtract {Qty} from inventory ProductId={ProductId}",
                             item.Quantity, item.ProductId);
                     }
                     catch (Exception ex)
                     {
                         _logger.LogError(ex,
-                            "[ProductService] Lỗi khi trừ tồn kho ProductId={ProductId}", item.ProductId);
+                            "[ProductService] Error when deducting inventory ProductId={ProductId}", item.ProductId);
                     }
                 }
             }
         }
 
-        // Khi đơn bị hủy (Cancelled) → hoàn trả tồn kho
-        // Chỉ hoàn kho khi trước đó là "Processing" (lúc đó đã trừ kho)
-        // Nếu OldStatus là "New" thì kho CHƯ A bị trừ → không cần hoàn
+        // When the order is cancelled → restock inventory
+        // Only restock if the previous status was "Processing" (at that time inventory was deducted)
+        // If OldStatus is "New" then inventory was NOT deducted → no need to restock
         if (msg.NewStatus == "Cancelled" &&
             msg.OldStatus == "Processing")
         {
@@ -62,13 +62,13 @@ public class OrderStatusChangedConsumer : IConsumer<OrderStatusChangedEvent>
                 {
                     await _productRepo.IncreaseStockAsync(item.ProductId, item.Quantity);
                     _logger.LogInformation(
-                        "[ProductService] Hoàn trả {Qty} vào tồn kho ProductId={ProductId}",
+                        "[ProductService] Return {Qty} to stock ProductId={ProductId}",
                         item.Quantity, item.ProductId);
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex,
-                        "[ProductService] Lỗi khi hoàn trả tồn kho ProductId={ProductId}", item.ProductId);
+                        "[ProductService] Error when returning inventory ProductId={ProductId}", item.ProductId);
                 }
             }
         }

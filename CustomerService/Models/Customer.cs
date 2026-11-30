@@ -10,15 +10,15 @@ public class Customer
     public string Email { get; set; } = string.Empty;
     public string Address { get; set; } = string.Empty;
 
-    /// <summary>URL ảnh đại diện khách hàng (lưu từ MinIO). Nullable — không bắt buộc.</summary>
+    /// <summary>Customer avatar image URL (stored from MinIO). Nullable — not required.</summary>
     public string? AvatarUrl { get; set; }
 
     public CustomerStatus Status { get; set; } = CustomerStatus.Active;
 
-    /// <summary>Tổng chi tiêu tích lũy (cập nhật khi có đơn hoàn thành)</summary>
+   /// <summary>Total accumulated spending (updated when an order is completed)</summary>
     public decimal TotalSpent { get; set; } = 0;
 
-    /// <summary>Công nợ hiện tại (dương = đang nợ, 0 = không nợ)</summary>
+    /// <summary>Current debt (positive = owes, 0 = no debt)</summary>
     public decimal DebtAmount { get; set; } = 0;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -28,7 +28,7 @@ public class Customer
     public bool IsDeleted { get; set; } = false;
 
     // ─── Navigation ───────────────────────────────────────────
-    /// <summary>Toàn bộ lịch sử giao dịch công nợ của khách hàng này.</summary>
+    /// <summary>The complete debt transaction history of this customer.</summary>
     public ICollection<DebtTransaction> DebtTransactions { get; set; } = new List<DebtTransaction>();
 }
 

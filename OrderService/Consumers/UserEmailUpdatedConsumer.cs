@@ -4,7 +4,7 @@ using OrderService.Data;
 
 namespace OrderService.Consumers;
 
-// Đặt tên riêng biệt để RabbitMQ tạo queue riêng, không tranh event với CustomerService
+// Give a unique name so that RabbitMQ creates a separate queue, not competing for events with CustomerService
 public class OrderUserEmailUpdatedConsumer : IConsumer<UserEmailUpdatedEvent>
 {
     private readonly OrderDbContext _dbContext;
@@ -19,12 +19,12 @@ public class OrderUserEmailUpdatedConsumer : IConsumer<UserEmailUpdatedEvent>
     public async Task Consume(ConsumeContext<UserEmailUpdatedEvent> context)
     {
         var msg = context.Message;
-        _logger.LogInformation($"[OrderService] Đã nhận event UserEmailUpdated. ID: {msg.UserId} -> {msg.NewEmail}");
+        _logger.LogInformation($"[OrderService] Received event UserEmailUpdated. ID: {msg.UserId} -> {msg.NewEmail}");
 
         var profile = await _dbContext.CustomerProfiles.FindAsync(msg.UserId);
         if (profile == null)
         {
-            _logger.LogWarning($"[OrderService] Profile ID {msg.UserId} không tồn tại để cập nhật Email.");
+            _logger.LogWarning($"[OrderService] Profile ID {msg.UserId} does not exist to update Email.");
             return;
         }
 
@@ -34,6 +34,6 @@ public class OrderUserEmailUpdatedConsumer : IConsumer<UserEmailUpdatedEvent>
         _dbContext.CustomerProfiles.Update(profile);
         await _dbContext.SaveChangesAsync();
 
-        _logger.LogInformation($"[OrderService] Đã cập nhật BẢN SAO Email cho User ID: {msg.UserId}");
+        _logger.LogInformation($"[OrderService]Email COPY has been updated for User ID: {msg.UserId}");
     }
 }

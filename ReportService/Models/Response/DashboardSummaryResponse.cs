@@ -1,20 +1,20 @@
 namespace ReportService.Models.Response;
 
-/// <summary>Các chỉ số KPI tổng quan cho Dashboard Admin.</summary>
+/// <summary>Overall KPI indicators for the Admin Dashboard.</summary>
 public class DashboardSummaryResponse
 {
-    /// <summary>Tổng doanh thu hôm nay</summary>
+    /// <summary>Today's total revenue</summary>
     public decimal TodayRevenue { get; set; }
 
-    /// <summary>Tổng doanh thu tháng này</summary>
+    /// <summary>Total revenue this month</summary>
     public decimal ThisMonthRevenue { get; set; }
 
-    /// <summary>Số đơn hàng hôm nay</summary>
+    /// <summary>Today's orders</summary>
     public int TodayOrders { get; set; }
 
-    /// <summary>Số sản phẩm sắp hết hàng</summary>
+    /// <summary>Number of products running out of stock</summary>
     public int LowStockProductCount { get; set; }
 
-    /// <summary>Top 5 sản phẩm bán chạy nhất 30 ngày qua</summary>
+    /// <summary>Top 5 best-selling products in the past 30 days</summary>
     public List<StockSnapshotResponse> TopSellingProducts { get; set; } = new();
 }

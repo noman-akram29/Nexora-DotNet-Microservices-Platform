@@ -4,10 +4,10 @@ using ProductService.Models;
 namespace ProductService.Repository.Interface;
 
 /// <summary>
-/// Kế thừa IGenericRepository để có CRUD + Specification.
+/// Inherit IGenericRepository to have CRUD + Specification.
 /// </summary>
 public interface ICategoryRepository : IGenericRepository<Category>
 {
-    /// <summary>Kiểm tra tên danh mục đã tồn tại chưa (kể cả đã soft delete)</summary>
+    /// <summary>Check if the category name already exists (including soft-deleted ones)</summary>
     Task<bool> NameExistsAsync(string name, Guid? excludeId = null);
 }

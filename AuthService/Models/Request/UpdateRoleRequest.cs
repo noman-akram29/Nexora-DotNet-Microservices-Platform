@@ -12,6 +12,6 @@ public class UpdateRoleRequest
 
     public bool IsActive { get; set; } = true;
 
-    /// <summary>Nếu null → không đổi permissions. Nếu có list → replace toàn bộ.</summary>
+    /// <summary>If null → do not change permissions. If a list is provided → replace all permissions.</summary>
     public List<Guid>? PermissionIds { get; set; }
 }

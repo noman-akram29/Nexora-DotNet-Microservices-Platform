@@ -2,12 +2,12 @@ namespace CommonService.Caching;
 
 public interface ICacheService
 {
-    /// <summary>Lấy dữ liệu từ Cache theo Key, tự động Deserialize ra kiểu T</summary>
+    /// <summary>Get data from Cache by Key, automatically deserialize to type T</summary>
     Task<T?> GetAsync<T>(string key);
     
-    /// <summary>Lưu dữ liệu vào Cache, tự động Serialize Object sang Json</summary>
+    /// <summary>Save data to Cache, automatically serialize Object to Json</summary>
     Task SetAsync<T>(string key, T data, TimeSpan? absoluteExpireTime = null, TimeSpan? slidingExpireTime = null);
     
-    /// <summary>Xóa Cache theo Key</summary>
+   /// <summary>Delete Cache by Key</summary>
     Task RemoveAsync(string key);
 }

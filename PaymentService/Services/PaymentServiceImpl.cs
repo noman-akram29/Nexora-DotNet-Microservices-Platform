@@ -24,7 +24,7 @@ public class PaymentServiceImpl : IPaymentService
 
     public async Task<ResultPaginationDto<PaymentTransactionResponse>> GetPagedPaymentsAsync(PaymentFilterRequest filter)
     {
-        // Chuẩn hóa DateTime sang UTC trước khi so sánh với PostgreSQL
+        // Normalize DateTime to UTC before comparing with PostgreSQL
         var fromDate = filter.FromDate.HasValue
             ? DateTime.SpecifyKind(filter.FromDate.Value, DateTimeKind.Utc) : (DateTime?)null;
         var toDate = filter.ToDate.HasValue
@@ -80,7 +80,7 @@ public class PaymentServiceImpl : IPaymentService
 
         _paymentRepo.Update(transaction);
 
-        // Bắn sự kiện thanh toán thành công để OrderService/CustomerService cập nhật
+        // Fire the successful payment event for OrderService/CustomerService to update
         await _publishEndpoint.Publish(new CommonService.Events.PaymentSucceededEvent
         {
             OrderId = transaction.OrderId,
@@ -113,7 +113,7 @@ public class PaymentServiceImpl : IPaymentService
         transaction.UpdatedAt       = DateTime.UtcNow;
         transaction.Status          = PaymentStatus.Refunded;
         if (!string.IsNullOrEmpty(note))
-            transaction.FailureReason = note; // Tái sử dụng cột FailureReason cho ghi chú hoàn tiền
+            transaction.FailureReason = note; // Reuse FailureReason column for refund notes
 
         _paymentRepo.Update(transaction);
         await _paymentRepo.SaveChangesAsync();

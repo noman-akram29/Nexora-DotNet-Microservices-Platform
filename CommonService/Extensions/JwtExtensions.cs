@@ -14,23 +14,46 @@ public static class JwtExtensions
             .AddJwtBearer(options =>
             {
                 var secretKey = config["Jwt:SecretKey"];
-                if (string.IsNullOrEmpty(secretKey))
-                {
-                    // Giá trị mặc định nếu lỡ quên cấu hình trong appsettings.json
-                    secretKey = "SuperSecretKeyMinimum32CharactersLong!";
-                }
+                var issuer = config["Jwt:Issuer"];
+                var audience = config["Jwt:Audience"];
+
+                if (string.IsNullOrWhiteSpace(secretKey))
+                    throw new InvalidOperationException("JWT signing key is not configured.");
+
+                if (string.IsNullOrWhiteSpace(issuer))
+                    throw new InvalidOperationException("JWT issuer is not configured.");
+
+                if (string.IsNullOrWhiteSpace(audience))
+                    throw new InvalidOperationException("JWT audience is not configured.");
 
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuerSigningKey = true,
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
                     
-                    // Gateway đã lo phần xác thực cấu trúc này, cho phép Microservice giảm tải
-                    ValidateIssuer = false,
-                    ValidateAudience = false,
+                    // The Gateway handles the authentication of this structure, allowing the Microservice to reduce its load
+                    ValidateIssuer = true,
+                    ValidIssuer = issuer,
+                    ValidateAudience = true,
+                    ValidAudience = audience,
 
                     ClockSkew = TimeSpan.Zero
                 };
+               options.Events = new JwtBearerEvents
+               {
+                   OnTokenValidated = context =>
+                   {
+                       if (!string.Equals(
+                           context.Principal?.FindFirst("token_type")?.Value,
+                           "access",
+                           StringComparison.Ordinal))
+                       {
+                           context.Fail("Invalid token type.");
+                       }
+
+                       return Task.CompletedTask;
+                   }
+               };
             });
 
         return services;

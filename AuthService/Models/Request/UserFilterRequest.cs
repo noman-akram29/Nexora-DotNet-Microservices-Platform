@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 namespace AuthService.Models.Request;
 
 public class UserFilterRequest
@@ -5,20 +6,23 @@ public class UserFilterRequest
     private int _pageSize = 10;
     private const int MaxPageSize = 100;
 
+    [Range(1, int.MaxValue)]
+
     public int PageNumber { get; set; } = 1;
+    [Range(1, int.MaxValue)]
     public int PageSize
     {
         get => _pageSize;
         set => _pageSize = (value > MaxPageSize) ? MaxPageSize : value;
     }
 
-    /// <summary>Tìm theo username hoặc email.</summary>
+    /// <summary>Search by username or email.</summary>
     public string? SearchTerm { get; set; }
 
-    /// <summary>Lọc theo trạng thái kích hoạt.</summary>
+    /// <summary>Filter by active status.</summary>
     public bool? IsActive { get; set; }
 
-    /// <summary>Lọc theo Role ID.</summary>
+    /// <summary>Filter by Role ID.</summary>
     public Guid? RoleId { get; set; }
 
     public string? SortBy { get; set; }

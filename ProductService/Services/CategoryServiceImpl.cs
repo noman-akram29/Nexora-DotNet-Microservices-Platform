@@ -82,7 +82,7 @@ public class CategoryServiceImpl : ICategoryService
 
     public async Task<CategoryResponse> CreateCategoryAsync(CreateCategoryRequest request)
     {
-        // Kiểm tra tên danh mục trùng
+        // Check for duplicate category name
         if (await _categoryRepo.NameExistsAsync(request.Name))
             throw new BadRequestException($"Category '{request.Name}' already exists.");
 
@@ -135,7 +135,7 @@ public class CategoryServiceImpl : ICategoryService
 
         var now = DateTime.UtcNow;
 
-        // CASCADE soft delete: ẩn tất cả sản phẩm chưa bị xóa trong danh mục
+        // CASCADE soft delete: hide all products not yet deleted in the category
         foreach (var product in category.Products.Where(p => !p.IsDeleted))
         {
             product.IsDeleted = true;
@@ -155,7 +155,7 @@ public class CategoryServiceImpl : ICategoryService
 
     public async Task RestoreCategoryAsync(Guid id)
     {
-        // Phải dùng includeDeleted=true để tìm được cả entity đã xóa
+        // Must use includeDeleted=true to find even entities that have been deleted
         var spec = new CategoryByIdSpec(id, includeDeleted: true);
         var category = await _categoryRepo.GetEntityWithSpec(spec)
             ?? throw new NotFoundException($"Category not found with ID: {id}");

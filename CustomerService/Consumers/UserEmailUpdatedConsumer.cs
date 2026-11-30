@@ -18,12 +18,12 @@ public class UserEmailUpdatedConsumer : IConsumer<UserEmailUpdatedEvent>
     public async Task Consume(ConsumeContext<UserEmailUpdatedEvent> context)
     {
         var msg = context.Message;
-        _logger.LogInformation($"[CustomerService] Đã nhận event UserEmailUpdated cho User ID: {msg.UserId} -> Email mới: {msg.NewEmail}");
+        _logger.LogInformation($"[CustomerService] Received UserEmailUpdated event for User ID: {msg.UserId} -> New email: {msg.NewEmail}");
 
         var customer = await _customerRepo.GetByIdAsync(msg.UserId);
         if (customer == null)
         {
-            _logger.LogWarning($"[CustomerService] Không tìm thấy Customer ID {msg.UserId} để cập nhật Email.");
+            _logger.LogWarning($"[CustomerService] Customer ID {msg.UserId} not found to update Email.");
             return;
         }
 
@@ -33,6 +33,6 @@ public class UserEmailUpdatedConsumer : IConsumer<UserEmailUpdatedEvent>
         _customerRepo.Update(customer);
         await _customerRepo.SaveChangesAsync();
 
-        _logger.LogInformation($"[CustomerService] Đã cập nhật thành công Email cho Customer ID: {msg.UserId}");
+        _logger.LogInformation($"[CustomerService] Email has been successfully updated for Customer ID: {msg.UserId}");
     }
 }

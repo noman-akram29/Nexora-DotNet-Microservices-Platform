@@ -6,12 +6,12 @@ namespace ReportService.Services.Interface;
 
 public interface IReportService
 {
-    /// <summary>Lấy danh sách báo cáo doanh thu theo kỳ (phân trang)</summary>
+    /// <summary>Get the list of revenue reports by period (paged)</summary>
     Task<ResultPaginationDto<RevenueReportResponse>> GetPagedRevenueAsync(RevenueReportFilterRequest filter);
 
-    /// <summary>Lấy danh sách snapshot tồn kho (phân trang)</summary>
+    /// <summary>Get the inventory snapshot list (paginated)</summary>
     Task<ResultPaginationDto<StockSnapshotResponse>> GetPagedStockSnapshotsAsync(StockSnapshotFilterRequest filter);
 
-    /// <summary>Tổng quan nhanh cho Dashboard (top-level KPI numbers)</summary>
+   /// <summary>Quick overview for Dashboard (top-level KPI numbers)</summary>
     Task<DashboardSummaryResponse> GetDashboardSummaryAsync();
 }

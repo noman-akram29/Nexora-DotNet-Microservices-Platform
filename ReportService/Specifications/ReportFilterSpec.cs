@@ -5,7 +5,7 @@ using ReportService.Utils.Enum;
 
 namespace ReportService.Specifications;
 
-/// <summary>Filter + sort + phân trang báo cáo doanh thu.</summary>
+/// <summary>Filter + sort + paginate revenue report.</summary>
 public class RevenueReportFilterSpec : BaseSpecification<RevenueReport>
 {
     public RevenueReportFilterSpec(
@@ -39,7 +39,7 @@ public class RevenueReportFilterSpec : BaseSpecification<RevenueReport>
     }
 }
 
-/// <summary>Chỉ đếm — không paging. Dùng để tính tổng số trang.</summary>
+/// <summary>Count only — no paging. Used to calculate the total number of pages.</summary>
 public class RevenueReportCountSpec : BaseSpecification<RevenueReport>
 {
     public RevenueReportCountSpec(ReportPeriod period, string? periodLabel)
@@ -90,7 +90,7 @@ public class StockSnapshotFilterSpec : BaseSpecification<ProductStockSnapshot>
     }
 }
 
-/// <summary>Chỉ đếm — không paging.</summary>
+/// <summary>Count only — no paging.</summary>
 public class StockSnapshotCountSpec : BaseSpecification<ProductStockSnapshot>
 {
     public StockSnapshotCountSpec(string? searchTerm, bool? lowStockOnly, string? categoryName)

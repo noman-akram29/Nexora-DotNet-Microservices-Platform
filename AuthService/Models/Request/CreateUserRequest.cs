@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AuthService.Models.Request;
 
-/// <summary>Admin tạo tài khoản mới thủ công.</summary>
+/// <summary>Admin manually creates a new account.</summary>
 public class CreateUserRequest
 {
     [Required(ErrorMessage = "Username is required.")]
@@ -17,6 +17,6 @@ public class CreateUserRequest
     [MinLength(6, ErrorMessage = "Password must be at least 6 characters long.")]
     public string Password { get; set; } = string.Empty;
 
-    /// <summary>Nếu null → gán Role mặc định 'USER'.</summary>
+    /// <summary>If null → assign the default 'USER' Role.</summary>
     public Guid? RoleId { get; set; }
 }

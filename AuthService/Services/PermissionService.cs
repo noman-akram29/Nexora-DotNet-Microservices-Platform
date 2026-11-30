@@ -15,12 +15,14 @@ public class PermissionService : IPermissionService
 {
     private readonly IPermissionRepository _permissionRepo;
     private readonly ICacheService _cacheService;
+    private readonly IPermissionCacheService _permissionCache;
     private const string CACHE_KEY_DROPDOWN = "permissions:dropdown";
 
-    public PermissionService(IPermissionRepository permissionRepo, ICacheService cacheService)
+    public PermissionService(IPermissionRepository permissionRepo, ICacheService cacheService, IPermissionCacheService permissionCache)
     {
         _permissionRepo = permissionRepo;
         _cacheService = cacheService;
+        _permissionCache = permissionCache;
     }
 
     // ── GET ALL ──────────────────────────────────────────────────────────────
@@ -87,6 +89,8 @@ public class PermissionService : IPermissionService
         if (conflict != null && conflict.Id != id)
             throw new BadRequestException($"Permission '{request.Method} {request.ApiPath}' already exists.");
 
+        var affectedEmails = await _permissionRepo.GetUserEmailsByPermissionIdAsync(id);
+
         perm.Name      = request.Name;
         perm.ApiPath   = request.ApiPath;
         perm.Method    = request.Method.ToUpper();
@@ -98,6 +102,10 @@ public class PermissionService : IPermissionService
 
         // Invalidate Cache
         await _cacheService.RemoveAsync(CACHE_KEY_DROPDOWN);
+        foreach (var email in affectedEmails.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            await _permissionCache.RemoveAsync(email);
+        }
 
         return MapToResponse(perm);
     }
@@ -110,11 +118,17 @@ public class PermissionService : IPermissionService
         var perm = await _permissionRepo.GetEntityWithSpec(spec)
             ?? throw new NotFoundException($"Permission not found with ID: {id}");
 
+        var affectedEmails = await _permissionRepo.GetUserEmailsByPermissionIdAsync(id);
+
         _permissionRepo.Delete(perm);
         await _permissionRepo.SaveChangesAsync();
 
         // Invalidate Cache
         await _cacheService.RemoveAsync(CACHE_KEY_DROPDOWN);
+        foreach (var email in affectedEmails.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            await _permissionCache.RemoveAsync(email);
+        }
     }
 
     // ── DROPDOWN ─────────────────────────────────────────────────────────────

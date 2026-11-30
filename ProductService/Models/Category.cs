@@ -1,8 +1,8 @@
 namespace ProductService.Models;
 
 /// <summary>
-/// Loại hàng hóa (Danh mục sản phẩm).
-/// Ví dụ: Áo sơ mi, Quần Jean, Phụ kiện.
+/// Type of goods (Product category).
+/// Example: Shirt, Jeans, Accessories.
 /// </summary>
 public class Category
 {

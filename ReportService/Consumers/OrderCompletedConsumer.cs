@@ -8,8 +8,8 @@ using CommonService.Events;
 namespace ReportService.Consumers;
 
 /// <summary>
-/// Hứng OrderCompletedEvent từ OrderService mỗi khi Admin hoàn thành đơn hàng.
-/// Cộng dồn vào báo cáo doanh thu theo ngày, tháng, năm.
+/// Listen to OrderCompletedEvent from OrderService whenever Admin completes an order.
+/// Accumulate into revenue reports by day, month, year.
 /// </summary>
 public class OrderCompletedConsumer : IConsumer<OrderCompletedEvent>
 {
@@ -25,7 +25,7 @@ public class OrderCompletedConsumer : IConsumer<OrderCompletedEvent>
         var msg     = context.Message;
         var dateNow = msg.CompletedAt.ToUniversalTime();
 
-        // Tính tổng doanh thu, chi phí, số lượng từ các item trong event
+        // Calculate total revenue, costs, quantity from items in the event
         decimal totalRevenue = 0;
         decimal totalCost    = 0;
         int     itemsSold    = 0;
@@ -37,7 +37,7 @@ public class OrderCompletedConsumer : IConsumer<OrderCompletedEvent>
             itemsSold    += item.Quantity;
         }
 
-        // Cập nhật (hoặc tạo mới) báo cáo NGÀY, THÁNG, NĂM cùng lúc
+        // Update (or create new) report for DAY, MONTH, YEAR simultaneously
         await UpsertReportAsync(ReportPeriod.Daily,   dateNow.ToString("yyyy-MM-dd"), totalRevenue, totalCost, itemsSold);
         await UpsertReportAsync(ReportPeriod.Monthly, dateNow.ToString("yyyy-MM"),   totalRevenue, totalCost, itemsSold);
         await UpsertReportAsync(ReportPeriod.Yearly,  dateNow.ToString("yyyy"),       totalRevenue, totalCost, itemsSold);
@@ -51,7 +51,7 @@ public class OrderCompletedConsumer : IConsumer<OrderCompletedEvent>
 
         if (report is null)
         {
-            // Ngày/Tháng/Năm đầu tiên có dữ liệu → Tạo mới
+           // First day/month/year with data → Create new
             report = new RevenueReport
             {
                 Id             = Guid.NewGuid(),
@@ -67,7 +67,7 @@ public class OrderCompletedConsumer : IConsumer<OrderCompletedEvent>
         }
         else
         {
-            // Cộng dồn vào bản ghi đã tồn tại
+           // Accumulate into the existing record
             report.TotalRevenue   += revenue;
             report.TotalCost      += cost;
             report.TotalOrders    += 1;

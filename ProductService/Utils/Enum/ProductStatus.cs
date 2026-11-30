@@ -2,7 +2,7 @@ namespace ProductService.Utils.Enum;
 
 public enum ProductStatus
 {
-    Active = 0,       // Đang bán
-    Discontinued = 1, // Ngừng bán (bị khóa bởi admin)
-    OutOfStock = 2    // Hết hàng (tự động khi StockQuantity <= 0)
+    Active = 0,       // Selling
+    Discontinued = 1, // Discontinued (locked by admin)
+    OutOfStock = 2    // Out of stock (automatic when StockQuantity <= 0)
 }

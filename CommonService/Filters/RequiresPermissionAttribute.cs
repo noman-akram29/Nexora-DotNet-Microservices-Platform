@@ -1,9 +1,9 @@
 namespace CommonService.Filters;
 
 /// <summary>
-/// Đánh dấu Controller/Action cần kiểm tra Permission từ Redis Cache.
+/// Marks the Controller/Action that needs to check Permission from Redis Cache.
 /// 
-/// Cách dùng:
+/// Usage:
 ///   [RequiresPermission("GET", "/api/v1/admin/accounts-page")]
 ///   public class AccountPageController : ControllerBase { ... }
 /// </summary>

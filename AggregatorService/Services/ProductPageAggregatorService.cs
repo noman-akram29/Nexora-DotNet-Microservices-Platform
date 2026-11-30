@@ -22,7 +22,7 @@ public class ProductPageAggregatorService : IProductPageAggregatorService
     {
         var client = _httpClientFactory.CreateClient();
         var productBase = _configuration["Services:Product"] ?? "http://localhost:5165";
-        // Product và Category cùng nằm trong ProductService (port 5165)
+        // Product and Category are both hosted in ProductService (port 5165).
         var categoryBase = productBase;
 
         // Build query string cho Products
@@ -42,14 +42,14 @@ public class ProductPageAggregatorService : IProductPageAggregatorService
         productQuery["includeDeleted"] = request.IncludeDeleted.ToString().ToLower();
 
         var productUrl = $"{productBase}/api/v1/products?{productQuery}";
-        // Gọi thẳng endpoint dropdown chuyên dụng (không phân trang, chỉ lấy Id và Name)
+        // Call the dedicated dropdown endpoint directly (unpaginated, retrieves only Id and Name).
         var categoryUrl = $"{categoryBase}/api/v1/categories/dropdown";
 
         _logger.LogInformation("Aggregating: Products={ProductUrl}, Categories={CategoryUrl}", productUrl, categoryUrl);
 
         try
         {
-            // Gọi song song 2 API
+            // Call both APIs in parallel.
             var productTask = client.GetAsync(productUrl);
             var categoryTask = client.GetAsync(categoryUrl);
 
@@ -60,21 +60,21 @@ public class ProductPageAggregatorService : IProductPageAggregatorService
 
             if (!productResponse.IsSuccessStatusCode)
             {
-                var err = await productResponse.Content.ReadAsStringAsync();
-                return ((int)productResponse.StatusCode, null, err, "Failed to retrieve the product list.");
+
+                return ((int)productResponse.StatusCode, null, "Downstream service request failed.", "Failed to retrieve the product list.");
             }
 
             if (!categoryResponse.IsSuccessStatusCode)
             {
-                var err = await categoryResponse.Content.ReadAsStringAsync();
-                return ((int)categoryResponse.StatusCode, null, err, "Failed to retrieve the category list.");
+
+                return ((int)categoryResponse.StatusCode, null, "Downstream service request failed.", "Failed to retrieve the category list.");
             }
 
             var productJson = await productResponse.Content.ReadAsStringAsync();
             var categoryJson = await categoryResponse.Content.ReadAsStringAsync();
 
-            // Parse và .Clone() NGAY LẬP TỨC trước khi JsonDocument bị dispose
-            // Nếu không Clone, JsonElement trỏ vào bộ nhớ đã giải phóng → crash 500
+            // Parse and call .Clone() IMMEDIATELY before JsonDocument is disposed.
+            // Without Clone(), JsonElement references disposed memory, causing a 500 error.
             using var productDoc = JsonDocument.Parse(productJson);
             using var categoryDoc = JsonDocument.Parse(categoryJson);
 
@@ -86,7 +86,7 @@ public class ProductPageAggregatorService : IProductPageAggregatorService
                 ? cd.Clone()
                 : default;
 
-            // Tách mảng danh mục ra khỏi wrapper pagination (nếu có)
+            // Extract the category array from the pagination wrapper (if present).
             JsonElement categoryList;
             if (categoryData.ValueKind == JsonValueKind.Object && categoryData.TryGetProperty("result", out var catResult))
                 categoryList = catResult.Clone();
@@ -104,7 +104,7 @@ public class ProductPageAggregatorService : IProductPageAggregatorService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to aggregate product page data.");
-            return (500, null, ex.Message, "A system error occurred while retrieving data.");
+            return (500, null, "Internal Server Error", "A system error occurred while retrieving data.");
         }
     }
 }

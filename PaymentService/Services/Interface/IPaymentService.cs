@@ -7,18 +7,18 @@ namespace PaymentService.Services.Interface;
 
 public interface IPaymentService
 {
-    /// <summary>Lấy danh sách giao dịch có filter + phân trang</summary>
+    /// <summary>Get the list of transactions with filter + pagination</summary>
     Task<ResultPaginationDto<PaymentTransactionResponse>> GetPagedPaymentsAsync(PaymentFilterRequest filter);
 
-    /// <summary>Lấy chi tiết 1 giao dịch theo ID</summary>
+   /// <summary>Get transaction details by ID</summary>
     Task<PaymentTransactionResponse> GetPaymentByIdAsync(Guid id);
 
-    /// <summary>Lấy giao dịch mới nhất của 1 đơn hàng</summary>
+    /// <summary>Get the latest transaction of an order</summary>
     Task<PaymentTransactionResponse?> GetLatestByOrderIdAsync(Guid orderId);
 
-    /// <summary>Admin xác nhận thanh toán thủ công (COD / BankTransfer)</summary>
+   /// <summary>Admin confirms manual payment (COD / BankTransfer)</summary>
     Task<PaymentTransactionResponse> ConfirmManualPaymentAsync(Guid transactionId);
 
-    /// <summary>Admin hoàn tiền 1 giao dịch</summary>
+    /// <summary>Admin refunds 1 transaction</summary>
     Task<PaymentTransactionResponse> RefundAsync(Guid transactionId, decimal refundAmount, string? note);
 }

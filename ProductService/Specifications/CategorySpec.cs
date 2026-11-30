@@ -4,7 +4,7 @@ using ProductService.Models;
 namespace ProductService.Specifications;
 
 /// <summary>
-/// Specification để lấy 1 danh mục theo ID
+/// Specification to get a category by ID
 /// </summary>
 public class CategoryByIdSpec : BaseSpecification<Category>
 {
@@ -16,7 +16,7 @@ public class CategoryByIdSpec : BaseSpecification<Category>
 }
 
 /// <summary>
-/// Specification để kiểm tra tên danh mục đã tồn tại chưa
+/// Specification to check if the category name already exists
 /// </summary>
 public class CategoryByNameSpec : BaseSpecification<Category>
 {
@@ -26,7 +26,7 @@ public class CategoryByNameSpec : BaseSpecification<Category>
 }
 
 /// <summary>
-/// Lấy tất cả danh mục (không phân trang — danh sách thường nhỏ)
+/// Get all categories (no pagination — list is usually small)
 /// </summary>
 public class AllCategoriesSpec : BaseSpecification<Category>
 {
@@ -39,8 +39,8 @@ public class AllCategoriesSpec : BaseSpecification<Category>
 }
 
 /// <summary>
-/// Specification để filter + sort + phân trang danh sách danh mục.
-/// Tìm kiếm theo: Tên mã, Mô tả
+/// Specification for filtering + sorting + paginating the category list.
+/// Search by: Name code, Description
 /// </summary>
 public class CategoryFilterSpec : BaseSpecification<Category>
 {
@@ -80,7 +80,7 @@ public class CategoryFilterSpec : BaseSpecification<Category>
 }
 
 /// <summary>
-/// Chỉ đếm tổng số danh mục (không paging) — để tính số trang
+/// Only count the total number of categories (no paging) — to calculate the number of pages
 /// </summary>
 public class CategoryFilterCountSpec : BaseSpecification<Category>
 {
@@ -97,7 +97,7 @@ public class CategoryFilterCountSpec : BaseSpecification<Category>
 }
 
 /// <summary>
-/// Lấy danh mục đang hoạt động cho dropdown (không phân trang, sắp xếp theo tên)
+/// Get the active category list for the dropdown (no pagination, sorted by name)
 /// </summary>
 public class CategoryDropdownSpec : BaseSpecification<Category>
 {

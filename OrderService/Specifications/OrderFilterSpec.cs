@@ -6,8 +6,8 @@ using OrderService.Utils.Enum;
 namespace OrderService.Specifications;
 
 /// <summary>
-/// Specification để lọc và phân trang danh sách đơn hàng.
-/// Tất cả logic WHERE, ORDER BY, PAGING đều nằm gọn trong constructor.
+/// Specification to filter and paginate the order list.
+/// All WHERE, ORDER BY, PAGING logic is contained neatly in the constructor.
 /// </summary>
 public class OrderFilterSpec : BaseSpecification<Order>
 {
@@ -30,20 +30,20 @@ public class OrderFilterSpec : BaseSpecification<Order>
                 o.CustomerName.ToLower().Contains(searchTerm.ToLower()) ||
                 o.CustomerPhone.Contains(searchTerm)))
     {
-        // Include bảng OrderItems
+        // Include the OrderItems table
         AddInclude(o => o.Items);
 
-        // ===== Dynamic Sorting bằng Dictionary =====
-        // Muốn thêm trường sort mới? Chỉ cần thêm 1 dòng vào dictionary!
+       // ===== Dynamic Sorting using Dictionary =====
+// Want to add a new sort field? Just add one line to the dictionary!
         var sortMappings = new Dictionary<string, Expression<Func<Order, object>>>
         {
             ["createdAt"]    = o => o.CreatedAt,
             ["customername"] = o => o.CustomerName,
             ["status"]       = o => o.Status,
             ["shippingfee"]  = o => o.ShippingFee,
-            // Thêm bao nhiêu trường tuỳ thích:
-            // ["paymentmethod"] = o => o.PaymentMethod,
-            // ["customerphone"] = o => o.CustomerPhone,
+           // Add as many fields as you want:
+// ["paymentmethod"] = o => o.PaymentMethod,
+// ["customerphone"] = o => o.CustomerPhone,
         };
 
         var sortKey = (sortBy ?? "createdAt").ToLower();
@@ -60,7 +60,7 @@ public class OrderFilterSpec : BaseSpecification<Order>
 }
 
 /// <summary>
-/// Specification để đếm tổng số đơn hàng (không cần paging, chỉ cần WHERE)
+/// Specification to count the total number of orders (no need for paging, just need the WHERE)
 /// </summary>
 public class OrderFilterCountSpec : BaseSpecification<Order>
 {

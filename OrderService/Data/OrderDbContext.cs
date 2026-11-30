@@ -14,7 +14,7 @@ namespace OrderService.Data
             public DbSet<CustomerProfile> CustomerProfiles { get; set; }
 
             // ── MassTransit Outbox Tables ────────────────────────────────────────
-            // Lưu tạm Event chưa bắn được lên RabbitMQ (Transactional Outbox Pattern)
+// Temporarily store events that could not be sent to RabbitMQ (Transactional Outbox Pattern)
             public DbSet<OutboxMessage> OutboxMessages { get; set; }
             public DbSet<OutboxState> OutboxStates { get; set; }
             public DbSet<InboxState> InboxStates { get; set; }
@@ -29,7 +29,7 @@ namespace OrderService.Data
                         entity.Property(e => e.ShippingFee).HasColumnType("decimal(18,2)");
 
                         // ===== INDEXES =====
-                        // Index đơn — cho filter riêng lẻ từng cột
+                       // Single index — for filtering each column individually
                         entity.HasIndex(e => e.Status)
                         .HasDatabaseName("IX_Orders_Status");
 
@@ -51,8 +51,8 @@ namespace OrderService.Data
                         entity.HasIndex(e => e.PaymentMethod)
                         .HasDatabaseName("IX_Orders_PaymentMethod");
 
-                        // Composite index — tối ưu cho query kết hợp filter phổ biến nhất:
-                        // WHERE CustomerId = ? AND Status = ? ORDER BY CreatedAt DESC
+                        // Composite index — optimal for queries combining the most common filters:
+// WHERE CustomerId = ? AND Status = ? ORDER BY CreatedAt DESC
                         entity.HasIndex(e => new { e.CustomerId, e.Status, e.CreatedAt })
                         .HasDatabaseName("IX_Orders_CustomerId_Status_CreatedAt");
                   });
@@ -67,11 +67,11 @@ namespace OrderService.Data
                       .HasForeignKey(e => e.OrderId)
                       .OnDelete(DeleteBehavior.Cascade);
 
-                // Index FK để JOIN nhanh
+                // FK index for fast JOIN
                 entity.HasIndex(e => e.OrderId)
                       .HasDatabaseName("IX_OrderItems_OrderId");
 
-                // Index ProductId để query "đơn hàng nào có sản phẩm X"
+                // Index ProductId to query 'which orders have product X'
                 entity.HasIndex(e => e.ProductId)
                       .HasDatabaseName("IX_OrderItems_ProductId");
             });
@@ -86,7 +86,7 @@ namespace OrderService.Data
                   var customerId2 = Guid.Parse("22222222-2222-2222-2222-222222222222");
                   var customerId3 = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
-                  // 15 Orders đa dạng Status, Customer, PaymentMethod
+                  // 15 Orders with various Status, Customer, PaymentMethod
                   var orders = new[]
                   {
                 new { Id = Guid.Parse("a0000001-0000-0000-0000-000000000001"), CustomerId = (Guid?)customerId1, CustomerName = "Nguyễn Văn An", CustomerPhone = "0901000001", ShippingAddress = "123 Lê Lợi, Q1, HCM", PaymentMethod = PaymentMethod.COD, ShippingFee = 30000m, Note = "Giao giờ hành chính", Status = OrderStatus.New, CreatedAt = new DateTime(2025, 1, 5, 10, 0, 0, DateTimeKind.Utc) },
@@ -108,7 +108,7 @@ namespace OrderService.Data
 
                   modelBuilder.Entity<Order>().HasData(orders);
 
-                  // OrderItems cho từng Order
+                  // OrderItems for each Order
                   var orderItems = new[]
             {
                 // Order 1 - 2 items

@@ -4,14 +4,14 @@ using PaymentService.Models;
 namespace PaymentService.Repository.Interface;
 
 /// <summary>
-/// Kế thừa IGenericRepository để có CRUD + Specification.
-/// Mở rộng thêm method đặc thù của Payment.
+/// Inherit IGenericRepository to have CRUD + Specification.
+/// Extend with additional methods specific to Payment.
 /// </summary>
 public interface IPaymentRepository : IGenericRepository<PaymentTransaction>
 {
-    /// <summary>Kiểm tra đã có giao dịch thành công cho OrderId này chưa (tránh thanh toán 2 lần)</summary>
+   /// <summary>Check if there has been a successful transaction for this OrderId (to avoid double payment)</summary>
     Task<bool> HasSuccessfulPaymentAsync(Guid orderId);
 
-    /// <summary>Lấy giao dịch mới nhất của 1 đơn hàng</summary>
+   /// <summary>Get the latest transaction of an order</summary>
     Task<PaymentTransaction?> GetLatestByOrderIdAsync(Guid orderId);
 }

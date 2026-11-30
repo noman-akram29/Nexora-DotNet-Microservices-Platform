@@ -9,9 +9,9 @@ namespace CommonService.Events
     public class PaymentSucceededEvent
     {
         public Guid OrderId { get; set; }
-        public Guid? CustomerId { get; set; }         // ← để CustomerService biết xóa nợ cho ai
-        public decimal Amount { get; set; }           // ← để CustomerService biết xóa bao nhiêu
-        public string PaymentMethod { get; set; } = string.Empty; // ← "COD" thì mới có nợ cần xóa
+        public Guid? CustomerId { get; set; }         // ← so CustomerService knows whose debt to delete
+        public decimal Amount { get; set; }           // ← so that CustomerService knows how many to delete
+        public string PaymentMethod { get; set; } = string.Empty; // ← Only if it's 'COD' is there a debt that needs to be cleared
         public string TransactionId { get; set; } = string.Empty;
         public DateTime ProcessedAt { get; set; }
     }

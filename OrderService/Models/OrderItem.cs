@@ -11,12 +11,12 @@ namespace OrderService.Models
         public string ProductName { get; set; } = string.Empty;
         public int Quantity { get; set; }
 
-        /// <summary>Giá bán tại thời điểm đặt hàng (chốt, không đổi theo Product.Price)</summary>
+       /// <summary>Sale price at the time of order (final, does not change according to Product.Price)</summary>
         public decimal UnitPrice { get; set; }
 
         /// <summary>
-        /// Giá nhập (giá vốn) tại thời điểm đặt hàng.
-        /// Chốt từ Product.CostPrice lúc tạo đơn — phục vụ báo cáo lợi nhuận chính xác.
+       /// Purchase price (cost price) at the time of ordering.
+/// Locked from Product.CostPrice when creating the order — serves accurate profit reporting.
         /// </summary>
         public decimal UnitCost { get; set; }
 
@@ -26,7 +26,7 @@ namespace OrderService.Models
         [NotMapped]
         public decimal TotalCost => Quantity * UnitCost;
 
-        /// <summary>Lợi nhuận gộp của dòng sản phẩm này trong đơn hàng.</summary>
+        /// <summary>Gross profit of this product line in the order.</summary>
         [NotMapped]
         public decimal Profit => TotalPrice - TotalCost;
 

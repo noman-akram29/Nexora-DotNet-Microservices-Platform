@@ -49,4 +49,16 @@ public class PermissionRepository : GenericRepository<AuthDbContext, Permission>
             .ThenBy(p => p.Name)
             .ToListAsync();
     }
+
+    public async Task<List<string>> GetUserEmailsByPermissionIdAsync(Guid permissionId)
+    {
+        return await _context.Permissions
+            .AsNoTracking()
+            .Where(p => p.Id == permissionId)
+            .SelectMany(p => p.Roles)
+            .SelectMany(r => r.Users)
+            .Select(u => u.Email)
+            .Distinct()
+            .ToListAsync();
+    }
 }

@@ -3,15 +3,15 @@ using System.Linq.Expressions;
 namespace CommonService.Specifications;
 
 /// <summary>
-/// Interface cốt lõi của Specification Pattern.
-/// Đóng gói mọi điều kiện: WHERE, ORDER BY, INCLUDE, PAGING.
+/// Core interface of the Specification Pattern.
+/// Encapsulates all conditions: WHERE, ORDER BY, INCLUDE, PAGING.
 /// </summary>
 public interface ISpecification<T>
 {
-    // WHERE clause - Điều kiện lọc
+    // WHERE clause - Filter condition
     Expression<Func<T, bool>>? Criteria { get; }
 
-    // INCLUDE - Các bảng liên quan cần join
+    // INCLUDE - Tables related that need to be joined
     List<Expression<Func<T, object>>> Includes { get; }
 
     // ORDER BY

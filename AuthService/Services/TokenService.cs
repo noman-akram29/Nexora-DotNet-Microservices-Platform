@@ -40,6 +40,7 @@ public class TokenService : ITokenService
         if (user.Role != null)
             claims.Add(new Claim(ClaimTypes.Role, user.Role.Name ?? ""));
 
+        claims.Add(new Claim("token_type", "access"));
         var token = new JwtSecurityToken(
             issuer: _configuration["Jwt:Issuer"],
             audience: _configuration["Jwt:Audience"],
@@ -68,6 +69,7 @@ public class TokenService : ITokenService
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
         };
 
+        claims.Add(new Claim("token_type", "refresh"));
         var token = new JwtSecurityToken(
             issuer: _configuration["Jwt:Issuer"],
             audience: _configuration["Jwt:Audience"],
@@ -99,7 +101,13 @@ public class TokenService : ITokenService
                 ClockSkew = TimeSpan.Zero
             };
 
-            return new JwtSecurityTokenHandler().ValidateToken(token, validationParams, out _);
+            var principal = new JwtSecurityTokenHandler().ValidateToken(token, validationParams, out _);
+            return string.Equals(
+                principal.FindFirst("token_type")?.Value,
+                "refresh",
+                StringComparison.Ordinal)
+                ? principal
+                : null;
         }
         catch
         {

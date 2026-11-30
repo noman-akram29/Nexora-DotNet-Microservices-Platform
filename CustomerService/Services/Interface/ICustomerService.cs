@@ -7,21 +7,21 @@ namespace CustomerService.Services.Interface;
 
 public interface ICustomerService
 {
-    /// <summary>Lấy danh sách khách hàng có filter + phân trang</summary>
+    /// <summary>Get the list of customers with filter + pagination</summary>
     Task<ResultPaginationDto<CustomerResponse>> GetPagedCustomersAsync(CustomerFilterRequest filter);
 
-    /// <summary>Lấy chi tiết 1 khách hàng theo ID</summary>
+   /// <summary>Get details of a customer by ID</summary>
     Task<CustomerResponse> GetCustomerByIdAsync(Guid id);
 
-    /// <summary>Tạo mới khách hàng</summary>
+   /// <summary>Create new customer</summary>
     Task<CustomerResponse> CreateCustomerAsync(CreateCustomerRequest request);
 
-    /// <summary>Cập nhật thông tin khách hàng</summary>
+  /// <summary>Update customer information</summary>
     Task<CustomerResponse> UpdateCustomerAsync(Guid id, UpdateCustomerRequest request);
 
-    /// <summary>Soft delete khách hàng (theo Impl.md: không xóa vĩnh viễn)</summary>
+    /// <summary>Soft delete customer (according to Impl.md: do not permanently delete)</summary>
     Task DeleteCustomerAsync(Guid id);
 
-    /// <summary>Khóa / Mở khóa tài khoản khách hàng</summary>
+   /// <summary>Lock / Unlock customer account</summary>
     Task ToggleBlockCustomerAsync(Guid id, CustomerStatus newStatus);
 }

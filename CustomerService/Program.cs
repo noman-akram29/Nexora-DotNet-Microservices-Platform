@@ -51,6 +51,8 @@ builder.Services.AddMassTransit(x =>
 // Global Exception Handler + 404 Fallback (tập trung trong CommonService)
 builder.Services.AddCommonApiServices();
 
+builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Customer_");
+builder.Services.AddPermissionCache(builder.Configuration);
 builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 
 // Controllers + GlobalFilter tự động bọc response vào ApiResponse<T>

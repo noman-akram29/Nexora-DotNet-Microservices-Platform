@@ -3,8 +3,8 @@ using System.Linq.Expressions;
 namespace CommonService.Specifications;
 
 /// <summary>
-/// Class trừu tượng triển khai ISpecification.
-/// Mọi Specification cụ thể (ví dụ OrderByStatusSpec) sẽ kế thừa từ class này.
+/// Abstract class implementing ISpecification.
+/// Every specific Specification (for example OrderByStatusSpec) will inherit from this class.
 /// </summary>
 public abstract class BaseSpecification<T> : ISpecification<T>
 {
@@ -16,16 +16,16 @@ public abstract class BaseSpecification<T> : ISpecification<T>
     public int Take { get; private set; }
     public bool IsPagingEnabled { get; private set; }
 
-    // Constructor không điều kiện (lấy tất cả)
+    // Unconditional constructor (take all)
     protected BaseSpecification() { }
 
-    // Constructor có điều kiện WHERE
+    // Constructor with WHERE condition
     protected BaseSpecification(Expression<Func<T, bool>> criteria)
     {
         Criteria = criteria;
     }
 
-    // Các phương thức để con cháu gọi khi muốn thiết lập query
+    // Methods for descendants to call when they want to set up a query
     protected void AddInclude(Expression<Func<T, object>> includeExpression)
         => Includes.Add(includeExpression);
 

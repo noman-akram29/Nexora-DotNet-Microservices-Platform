@@ -28,7 +28,7 @@ namespace CommonService.Events
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; }
 
-        public decimal UnitCost { get; set; } // Giá vốn, có thể để 0 nếu không cần thiết
+        public decimal UnitCost { get; set; } // Cost price, can be set to 0 if not necessary
     }
 }
     

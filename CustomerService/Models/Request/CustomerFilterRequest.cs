@@ -1,17 +1,22 @@
+using System.ComponentModel.DataAnnotations;
 using CustomerService.Utils.Enum;
 
 namespace CustomerService.Models.Request;
 
 /// <summary>
-/// Tham số filter + phân trang cho GET /api/customers
-/// Dùng [FromQuery] trong Controller
+/// Filter parameters + pagination for GET /api/customers
+/// Use [FromQuery] in the Controller
 /// </summary>
-public class CustomerFilterRequest
+public class CustomerFilterRequest : IValidatableObject
 {
     private int _pageSize = 10;
     private const int MaxPageSize = 100;
 
+    [Range(1, int.MaxValue)]
+
     public int PageNumber { get; set; } = 1;
+
+    [Range(1, int.MaxValue)]
 
     public int PageSize
     {
@@ -19,10 +24,10 @@ public class CustomerFilterRequest
         set => _pageSize = (value > MaxPageSize) ? MaxPageSize : value;
     }
 
-    /// <summary>Tìm kiếm theo Tên, SĐT, hoặc Email (theo Impl.md)</summary>
+   /// <summary>Search by Name, Phone Number, or Email (according to Impl.md)</summary>
     public string? SearchTerm { get; set; }
 
-    /// <summary>Lọc theo trạng thái (Active/Blocked)</summary>
+    /// <summary>Filter by status (Active/Blocked)</summary>
     public CustomerStatus? Status { get; set; }
 
     // Sorting
@@ -30,9 +35,45 @@ public class CustomerFilterRequest
     public bool IsDescending { get; set; } = false;
 
     // Date Range Filter
-    public DateTime? FromDate { get; set; }
-    public DateTime? ToDate { get; set; }
+    private DateTime? _fromDate;
+    private DateTime? _toDate;
 
-    /// <summary>Bao gồm cả bản ghi đã xóa (Soft Delete)</summary>
+    public DateTime? FromDate
+    {
+        get => _fromDate;
+        set => _fromDate = NormalizeDateToUtc(value);
+    }
+
+    public DateTime? ToDate
+    {
+        get => _toDate;
+        set => _toDate = NormalizeDateToUtc(value);
+    }
+
+    private static DateTime? NormalizeDateToUtc(DateTime? value)
+    {
+        if (!value.HasValue)
+            return null;
+
+        var date = value.Value;
+
+        return date.Kind switch
+        {
+            DateTimeKind.Utc => date,
+            DateTimeKind.Local => date.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(date, DateTimeKind.Utc)
+        };
+    }
+
+    /// <summary>Includes deleted records (Soft Delete)</summary>
     public bool IncludeDeleted { get; set; } = false;
-}
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (FromDate.HasValue && ToDate.HasValue && FromDate.Value > ToDate.Value)
+        {
+            yield return new ValidationResult(
+                "FromDate must be earlier than or equal to ToDate.",
+                new[] { nameof(FromDate), nameof(ToDate) });
+        }
+    }}

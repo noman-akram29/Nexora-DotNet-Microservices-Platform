@@ -26,7 +26,7 @@ public class ProductDbContext : DbContext
 
                   entity.HasIndex(e => e.IsDeleted)
                     .HasDatabaseName("IX_Categories_IsDeleted");
-                  // Không dùng HasQueryFilter — Specification đảm nhận filter includeDeleted
+                  // Do not use HasQueryFilter — Specification handles filtering includeDeleted
             });
 
             // ===== PRODUCT =====
@@ -37,7 +37,7 @@ public class ProductDbContext : DbContext
                   entity.Property(e => e.CostPrice).HasColumnType("decimal(18,2)");
                   entity.Property(e => e.Price).HasColumnType("decimal(18,2)");
 
-                  // Lưu List<string> dưới dạng JSON trong cột text
+                  // Save List<string> as JSON in a text column
                   entity.Property(e => e.ImageUrls)
                     .HasConversion(
                         v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
@@ -47,10 +47,10 @@ public class ProductDbContext : DbContext
                             c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
                             c => c.ToList()));
 
-                  // Không dùng HasQueryFilter — ProductFilterSpec đảm nhận filter includeDeleted
-                  // Admin gửi includeDeleted=true → thấy tất, User mặc định false → chỉ thấy active
+                 // Do not use HasQueryFilter — ProductFilterSpec handles filtering includeDeleted
+// Admin sends includeDeleted=true → see all, User defaults to false → only see active
 
-                  // Quan hệ Product → Category
+                // Product → Category relationship
                   entity.HasOne(e => e.Category)
                     .WithMany(c => c.Products)
                     .HasForeignKey(e => e.CategoryId)
@@ -79,11 +79,11 @@ public class ProductDbContext : DbContext
                   entity.HasIndex(e => e.IsDeleted)
                     .HasDatabaseName("IX_Products_IsDeleted");
 
-                  // Composite: filter phổ biến nhất (Status + CategoryId)
+                 // Composite: most popular filter (Status + CategoryId)
                   entity.HasIndex(e => new { e.Status, e.CategoryId })
                     .HasDatabaseName("IX_Products_Status_CategoryId");
 
-                  // Composite: Báo cáo tồn kho (IsDeleted + StockQuantity)
+                  // Composite: Inventory report (IsDeleted + StockQuantity)
                   entity.HasIndex(e => new { e.IsDeleted, e.StockQuantity })
                     .HasDatabaseName("IX_Products_IsDeleted_StockQuantity");
             });
@@ -93,27 +93,27 @@ public class ProductDbContext : DbContext
             {
                   entity.HasKey(e => e.Id);
 
-                  // Global query filter: nhất quán với Product's filter
-                  // → Bình thường không hiện giao dịch của Product đã xóa mềm
-                  // → Dùng .IgnoreQueryFilters() khi cần báo cáo admin đầy đủ
+                  // Global query filter: consistent with Product's filter
+// → Normally does not show transactions of Products that have been soft deleted
+// → Use .IgnoreQueryFilters() when a full admin report is needed
                   entity.HasQueryFilter(e => !e.Product!.IsDeleted);
 
-                  // FK → Product (Xóa Product không xóa lịch sử kho)
+                  // FK → Product (Deleting Product does not delete inventory history)
                   entity.HasOne(e => e.Product)
                     .WithMany(p => p.InventoryTransactions)
                     .HasForeignKey(e => e.ProductId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                   // ===== INDEXES =====
-                  // Index chính: lấy lịch sử kho của 1 sản phẩm, sắp xếp theo thời gian
+                  // Main index: get the inventory history of a product, sorted by time
                   entity.HasIndex(e => new { e.ProductId, e.CreatedAt })
                     .HasDatabaseName("IX_InventoryTransactions_ProductId_CreatedAt");
 
-                  // Index hỗ trợ: Lọc theo loại giao dịch
+                  // Support index: Filter by transaction type
                   entity.HasIndex(e => e.Type)
                     .HasDatabaseName("IX_InventoryTransactions_Type");
 
-                  // Index hỗ trợ: Tìm giao dịch gốc từ đơn hàng
+                 // Support index: Find original transaction from order
                   entity.HasIndex(e => e.ReferenceOrderId)
                     .HasDatabaseName("IX_InventoryTransactions_ReferenceOrderId");
             });

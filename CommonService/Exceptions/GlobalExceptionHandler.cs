@@ -9,8 +9,8 @@ namespace CommonService.Exceptions;
 
 /// <summary>
 /// Global Exception Handler - .NET 8+ approach using IExceptionHandler.
-/// Xử lý tập trung mọi exception và trả về ApiResponse chuẩn.
-/// Đăng ký: builder.Services.AddExceptionHandler&lt;GlobalExceptionHandler&gt;()
+/// Centralized handling of all exceptions and returning a standard ApiResponse.
+/// Registration: builder.Services.AddExceptionHandler<GlobalExceptionHandler>()
 /// </summary>
 public class GlobalExceptionHandler : IExceptionHandler
 {
@@ -59,7 +59,7 @@ public class GlobalExceptionHandler : IExceptionHandler
                 httpContext.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
                 response.StatusCode = (int)HttpStatusCode.InternalServerError;
                 response.Error = "Internal Server Error";
-                // Ẩn chi tiết lỗi trong Production để bảo mật
+                // Hide error details in Production for security
                 response.Message = _env.IsDevelopment()
                     ? exception.Message
                     : "An internal server error occurred. Please try again later.";
@@ -68,7 +68,7 @@ public class GlobalExceptionHandler : IExceptionHandler
 
         await httpContext.Response.WriteAsJsonAsync(response, cancellationToken);
 
-        // true = exception đã được xử lý, không cần truyền cho handler nào khác
+        // true = exception has been handled, no need to pass it to any other handler
         return true;
     }
 }

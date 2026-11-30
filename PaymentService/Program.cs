@@ -43,12 +43,14 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-// Global Exception Handler + 404 Fallback (tập trung trong CommonService)
+// Global Exception Handler + 404 Fallback (focused in CommonService)
 builder.Services.AddCommonApiServices();
 
+builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Payment_");
+builder.Services.AddPermissionCache(builder.Configuration);
 builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 
-// Controllers + FormatResponseFilter tự động bọc response
+// Controllers + FormatResponseFilter automatically wrap the response
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<CommonService.Filters.FormatResponseFilter>();
@@ -76,7 +78,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// Tự động apply Migration khi khởi chạy
+// Automatically apply Migration on startup
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<PaymentService.Data.PaymentDbContext>();

@@ -6,12 +6,12 @@ namespace CommonService.Events;
 /// </summary>
 public class OtpRequestedEvent
 {
-    /// <summary>Email người nhận.</summary>
+    /// <summary>Recipient's email.</summary>
     public string Email { get; set; } = string.Empty;
 
-    /// <summary>Mã OTP 6 số.</summary>
+    /// <summary>6-digit OTP code.</summary>
     public string OtpCode { get; set; } = string.Empty;
 
-    /// <summary>"REGISTER" hoặc "RESET_PASSWORD"</summary>
+    /// <summary>"REGISTER" or "RESET_PASSWORD"</summary>
     public string OtpType { get; set; } = string.Empty;
 }

@@ -1,8 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 namespace AggregatorService.Models.Request;
 
 public class ProductPageRequest
 {
+    [Range(1, int.MaxValue)]
     public int PageNumber { get; set; } = 1;
+    [Range(1, int.MaxValue)]
     public int PageSize { get; set; } = 10;
     public string? SearchTerm { get; set; }
     public string? CategoryId { get; set; }

@@ -81,7 +81,7 @@ public class CategoriesController : ControllerBase
         return Ok(null);
     }
 
-    // PATCH: /api/v1/categories/{id}/restore  — Khôi phục danh mục đã soft delete
+    // PATCH: /api/v1/categories/{id}/restore — Restore a category that has been soft deleted
     [HttpPatch("{id}/restore")]
     [RequiresPermission("PATCH", "/api/v1/categories/{id}/restore")]
     [ApiMessage("Product category restored successfully.")]

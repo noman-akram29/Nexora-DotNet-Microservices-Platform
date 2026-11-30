@@ -3,44 +3,44 @@ using ProductService.Utils.Enum;
 namespace ProductService.Models;
 
 /// <summary>
-/// Thẻ kho — ghi lại mọi thay đổi số lượng tồn của từng sản phẩm.
-/// Giúp đối soát kho chính xác và truy vết nguyên nhân biến động tồn kho.
+/// Inventory card — records every change in the quantity of each product.
+/// Helps accurately reconcile inventory and trace the cause of stock fluctuations.
 /// </summary>
 public class InventoryTransaction
 {
     public Guid Id { get; set; }
 
-    // ─── Liên kết ─────────────────────────────────────────────
+    // ─── Link ─────────────────────────────────────────────
     public Guid ProductId { get; set; }
     public Product? Product { get; set; }
 
-    // ─── Nghiệp vụ ────────────────────────────────────────────
-    /// <summary>Loại biến động kho.</summary>
+   // ─── Business ────────────────────────────────────────────
+/// <summary>Type of warehouse movement.</summary>
     public InventoryTransactionType Type { get; set; }
 
     /// <summary>
-    /// Số lượng biến động (luôn DƯƠNG).
-    /// Hệ thống sẽ tự ± vào Product.StockQuantity tuỳ theo Type.
+   /// Quantity change (always POSITIVE).
+/// The system will automatically ± to Product.StockQuantity depending on Type.
     /// </summary>
     public int Quantity { get; set; }
 
     /// <summary>
-    /// Số lượng tồn kho SAU KHI thực hiện giao dịch này (snapshot để đối soát).
+    /// Inventory quantity AFTER executing this transaction (snapshot for reconciliation).
     /// </summary>
     public int StockAfter { get; set; }
 
     /// <summary>
-    /// ID đơn hàng gây ra giao dịch này (nếu có).
-    /// VD: SaleOut → OrderId; ReturnIn → OrderId bị huỷ.
+    /// Order ID causing this transaction (if any).
+/// Example: SaleOut → OrderId; ReturnIn → Cancelled OrderId.
     /// </summary>
     public Guid? ReferenceOrderId { get; set; }
 
-    /// <summary>Ghi chú lý do điều chỉnh (áp dụng khi Type = Adjustment).</summary>
+    /// <summary>Note the reason for the adjustment (applies when Type = Adjustment).</summary>
     public string Note { get; set; } = string.Empty;
 
     // ─── Audit ────────────────────────────────────────────────
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    /// <summary>ID Admin thực hiện giao dịch (cho Adjustment & StockIn).</summary>
+    /// <summary>ID of the Admin performing the transaction (for Adjustment & StockIn).</summary>
     public Guid? CreatedByUserId { get; set; }
 }

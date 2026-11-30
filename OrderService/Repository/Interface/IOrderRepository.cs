@@ -4,11 +4,11 @@ using OrderService.Models;
 namespace OrderService.Repository.Interface;
 
 /// <summary>
-/// Kế thừa IGenericRepository để có sẵn CRUD + Specification,
-/// chỉ thêm các method đặc thù riêng của Order nếu cần.
+/// Inherit IGenericRepository to have CRUD + Specification available,
+/// just add specific methods for Order if needed.
 /// </summary>
 public interface IOrderRepository : IGenericRepository<Order>
 {
-    // Thêm các method riêng của Order nếu cần trong tương lai
-    // Ví dụ: Task<IEnumerable<Order>> GetOverdueOrdersAsync();
+    // Add any specific methods for Order if needed in the future
+// For example: Task<IEnumerable<Order>> GetOverdueOrdersAsync();
 }

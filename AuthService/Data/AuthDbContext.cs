@@ -12,20 +12,20 @@ public class AuthDbContext : DbContext
     public DbSet<AppUser> Users { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<Permission> Permissions { get; set; }
-    
+
     // ── MassTransit Outbox Tables ──────────────────────────────────────────────
-    // Bảng lưu tạm Event chưa bắn được lên RabbitMQ (Outbox)
+    // Table for temporarily storing events that cannot be published to RabbitMQ (Outbox)
     public DbSet<OutboxMessage> OutboxMessages { get; set; }
-    // Bảng theo dõi trạng thái Outbox của từng Task
+    // Table for tracking the Outbox status of each task
     public DbSet<OutboxState> OutboxStates { get; set; }
-    // Bảng đảm bảo Idempotency phía Consumer Service (tránh nhận Event 2 lần)
+    // Table for ensuring idempotency on the Consumer Service side (prevents receiving the same event twice)
     public DbSet<InboxState> InboxStates { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        // AppUser — N-1 với Role
+        // AppUser — Many-to-One relationship with Role
         modelBuilder.Entity<AppUser>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -36,10 +36,10 @@ public class AuthDbContext : DbContext
             entity.HasOne(u => u.Role)
                   .WithMany(r => r.Users)
                   .HasForeignKey(u => u.RoleId)
-                  .OnDelete(DeleteBehavior.SetNull); // Xóa Role không xóa User
+                  .OnDelete(DeleteBehavior.SetNull); // Deleting a Role does not delete the User
         });
 
-        // Role — M-N với Permission (join table tự động)
+        // Role — Many-to-Many relationship with Permission (automatically generated join table)
         modelBuilder.Entity<Role>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -47,19 +47,19 @@ public class AuthDbContext : DbContext
 
             entity.HasMany(r => r.Permissions)
                   .WithMany(p => p.Roles)
-                  .UsingEntity(j => j.ToTable("RolePermissions")); // Bảng join
+                  .UsingEntity(j => j.ToTable("RolePermissions")); // Join table
         });
 
         // Permission
         modelBuilder.Entity<Permission>(entity =>
         {
             entity.HasKey(e => e.Id);
-            // Composite unique: cùng path + method chỉ tồn tại 1 lần
+            // Composite unique index: the same path + method combination can exist only once
             entity.HasIndex(e => new { e.ApiPath, e.Method })
                   .IsUnique()
                   .HasDatabaseName("IX_Permissions_Path_Method");
         });
-        
+
         // ── Map MassTransit Outbox Tables ──────────────────────────────────────
         modelBuilder.AddInboxStateEntity();
         modelBuilder.AddOutboxMessageEntity();

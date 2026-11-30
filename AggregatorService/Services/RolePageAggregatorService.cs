@@ -48,7 +48,7 @@ public class RolePageAggregatorService : IRolePageAggregatorService
 
         try
         {
-            // Gọi song song 2 API
+            // Gá»i song song 2 API
             var roleTask = client.GetAsync(roleUrl);
             var permTask = client.GetAsync(permUrl);
 
@@ -59,14 +59,14 @@ public class RolePageAggregatorService : IRolePageAggregatorService
 
             if (!roleResponse.IsSuccessStatusCode)
             {
-                var err = await roleResponse.Content.ReadAsStringAsync();
-                return ((int)roleResponse.StatusCode, null, err, "Failed to retrieve the role list.");
+
+                return ((int)roleResponse.StatusCode, null, "Downstream service request failed.", "Failed to retrieve the role list.");
             }
 
             if (!permResponse.IsSuccessStatusCode)
             {
-                var err = await permResponse.Content.ReadAsStringAsync();
-                return ((int)permResponse.StatusCode, null, err, "Failed to retrieve the permission list.");
+
+                return ((int)permResponse.StatusCode, null, "Downstream service request failed.", "Failed to retrieve the permission list.");
             }
 
             var roleJson = await roleResponse.Content.ReadAsStringAsync();
@@ -95,7 +95,7 @@ public class RolePageAggregatorService : IRolePageAggregatorService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to aggregate role page data.");
-            return (500, null, ex.Message, "A system error occurred while retrieving data.");
+            return (500, null, "Internal Server Error", "A system error occurred while retrieving data.");
         }
     }
 }

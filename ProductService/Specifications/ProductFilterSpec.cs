@@ -6,9 +6,9 @@ using ProductService.Utils.Enum;
 namespace ProductService.Specifications;
 
 /// <summary>
-/// Specification để filter + sort + phân trang danh sách sản phẩm.
-/// Tìm kiếm theo: Tên, Mã SKU
-/// Lọc theo: Loại hàng hóa, Trạng thái
+/// Specification to filter + sort + paginate the product list.
+/// Search by: Name, SKU code
+/// Filter by: Product type, Status
 /// </summary>
 public class ProductFilterSpec : BaseSpecification<Product>
 {
@@ -33,7 +33,7 @@ public class ProductFilterSpec : BaseSpecification<Product>
             (!fromDate.HasValue || p.CreatedAt >= fromDate.Value) &&
             (!toDate.HasValue || p.CreatedAt <= toDate.Value.AddDays(1)))
     {
-        // Include Category để lấy tên danh mục
+  // Include Category to get the category name
         AddInclude(p => p.Category!);
 
         // Dynamic sorting
@@ -61,7 +61,7 @@ public class ProductFilterSpec : BaseSpecification<Product>
 }
 
 /// <summary>
-/// Chỉ đếm tổng số sản phẩm (không paging) — để tính số trang
+/// Only count the total number of products (no paging) — to calculate the number of pages
 /// </summary>
 public class ProductFilterCountSpec : BaseSpecification<Product>
 {
@@ -86,7 +86,7 @@ public class ProductFilterCountSpec : BaseSpecification<Product>
 }
 
 /// <summary>
-/// Specification để lấy 1 sản phẩm theo ID (kèm thông tin danh mục)
+/// Specification to get a product by ID (including category information)
 /// </summary>
 public class ProductByIdSpec : BaseSpecification<Product>
 {
@@ -98,7 +98,7 @@ public class ProductByIdSpec : BaseSpecification<Product>
 }
 
 /// <summary>
-/// Specification để kiểm tra SKU trùng
+/// Specification to check duplicate SKU
 /// </summary>
 public class ProductBySkuSpec : BaseSpecification<Product>
 {

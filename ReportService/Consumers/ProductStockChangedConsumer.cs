@@ -7,8 +7,8 @@ using CommonService.Events;
 namespace ReportService.Consumers;
 
 /// <summary>
-/// Hứng ProductStockChangedEvent từ ProductService mỗi khi tồn kho thay đổi.
-/// UPSERT vào bảng ProductStockSnapshots.
+/// Handle ProductStockChangedEvent from ProductService whenever the stock changes.
+/// UPSERT into the ProductStockSnapshots table.
 /// </summary>
 public class ProductStockChangedConsumer : IConsumer<ProductStockChangedEvent>
 {
@@ -28,7 +28,7 @@ public class ProductStockChangedConsumer : IConsumer<ProductStockChangedEvent>
 
         if (snapshot is null)
         {
-            // Sản phẩm mới → tạo snapshot lần đầu
+            // New product → create snapshot for the first time
             snapshot = new ProductStockSnapshot
             {
                 Id                = Guid.NewGuid(),
@@ -46,7 +46,7 @@ public class ProductStockChangedConsumer : IConsumer<ProductStockChangedEvent>
         }
         else
         {
-            // Cập nhật snapshot hiện tại
+            // Update current snapshot
             snapshot.ProductName       = msg.ProductName;
             snapshot.SKU               = msg.SKU;
             snapshot.CategoryName      = msg.CategoryName;

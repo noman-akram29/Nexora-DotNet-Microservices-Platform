@@ -20,6 +20,7 @@ public class AuthServiceImpl : IAuthService
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IPublishEndpoint _publishEndpoint;
     private readonly ICacheService _cache;
+    private readonly IPermissionCacheService _permissionCache;
 
     public AuthServiceImpl(
         IAppUserRepository userRepo,
@@ -28,7 +29,8 @@ public class AuthServiceImpl : IAuthService
         IConfiguration configuration,
         IHttpContextAccessor httpContextAccessor,
         IPublishEndpoint publishEndpoint,
-        ICacheService cache)
+        ICacheService cache,
+        IPermissionCacheService permissionCache)
     {
         _userRepo = userRepo;
         _roleRepo = roleRepo;
@@ -37,6 +39,7 @@ public class AuthServiceImpl : IAuthService
         _httpContextAccessor = httpContextAccessor;
         _publishEndpoint = publishEndpoint;
         _cache = cache;
+        _permissionCache = permissionCache;
     }
 
     // ── Login ────────────────────────────────────────────────────────────────
@@ -48,6 +51,9 @@ public class AuthServiceImpl : IAuthService
 
         if (!user.IsActive)
             throw new BadRequestException("Your account has been locked.");
+
+        if (user.Role == null || !user.Role.IsActive)
+            throw new BadRequestException("Your assigned role is inactive or unavailable.");
 
         if (!user.IsEmailVerified)
             throw new BadRequestException($"Your email address has not been verified. Please check your inbox and verify your email.|{user.Email}");
@@ -64,7 +70,7 @@ public class AuthServiceImpl : IAuthService
         await _userRepo.SaveChangesAsync();
 
         SetRefreshTokenCookie(refreshToken);
-        await PushPermissionsToCacheAsync(user); // ← lưu permissions vào Redis
+        await PushPermissionsToCacheAsync(user); // ← Store permissions in Redis
 
         return BuildLoginResponse(accessToken, user);
     }
@@ -79,7 +85,7 @@ public class AuthServiceImpl : IAuthService
         if (await _userRepo.UsernameExistsAsync(request.Username))
             throw new BadRequestException($"Username '{request.Username}' is already taken.");
 
-        // Gán Role mặc định = "USER" cho tài khoản mới
+        // Assign the default "USER" Role to the new account
         var defaultRole = await _roleRepo.GetByNameAsync("USER")
             ?? throw new BadRequestException("The 'USER' role does not exist. Please seed the required data first.");
 
@@ -90,18 +96,18 @@ public class AuthServiceImpl : IAuthService
             Email = request.Email,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
             IsActive = true,
-            IsEmailVerified = false, // Chờ xác thực OTP
+            IsEmailVerified = false, // Await OTP verification
             RoleId = defaultRole.Id,
             CreatedAt = DateTime.UtcNow,
         };
 
         await _userRepo.AddAsync(user);
 
-        // Sinh OTP và lưu Redis TTL 5 phút
+        // Generate OTP and store it in Redis with a TTL of 5 minutes
         var otp = GenerateOtp();
         await _cache.SetAsync($"otp:register:{request.Email}", otp, TimeSpan.FromMinutes(5));
 
-        // Publish event UserRegistered (CustomerService tạo profile)
+        // Publish UserRegistered event (CustomerService creates the profile)
         await _publishEndpoint.Publish(new UserRegisteredEvent
         {
             UserId = user.Id,
@@ -110,7 +116,7 @@ public class AuthServiceImpl : IAuthService
             RegisteredAt = user.CreatedAt
         });
 
-        // Publish event gửi OTP email qua NotificationService
+        // Publish an event to send the OTP email via NotificationService
         await _publishEndpoint.Publish(new OtpRequestedEvent
         {
             Email = user.Email,
@@ -118,7 +124,7 @@ public class AuthServiceImpl : IAuthService
             OtpType = "REGISTER"
         });
 
-        // 1 lần SaveChanges duy nhất: lưu AppUser + OutboxMessages cùng lúc
+        // A single SaveChanges call: save AppUser + OutboxMessages together
         await _userRepo.SaveChangesAsync();
 
         return new RegisterResponseDTO
@@ -157,6 +163,15 @@ public class AuthServiceImpl : IAuthService
         if (user.Email != email)
             throw new BadRequestException("The refresh token is invalid.");
 
+        if (!user.IsActive)
+            throw new BadRequestException("Your account has been locked.");
+
+        if (!user.IsEmailVerified)
+            throw new BadRequestException("Your email address has not been verified.");
+
+        if (user.Role == null || !user.Role.IsActive)
+            throw new BadRequestException("Your assigned role is inactive or unavailable.");
+
         var newAccessToken = _tokenService.GenerateAccessToken(user);
         var newRefreshToken = _tokenService.GenerateRefreshToken(user);
 
@@ -166,7 +181,7 @@ public class AuthServiceImpl : IAuthService
         await _userRepo.SaveChangesAsync();
 
         SetRefreshTokenCookie(newRefreshToken);
-        await PushPermissionsToCacheAsync(user); // ← cập nhật lại Redis
+        await PushPermissionsToCacheAsync(user); // ← Update Redis
 
         return BuildLoginResponse(newAccessToken, user);
     }
@@ -183,11 +198,11 @@ public class AuthServiceImpl : IAuthService
         _userRepo.Update(user);
         await _userRepo.SaveChangesAsync();
 
-        // Xóa cookie
+        // Clear cookies
         _httpContextAccessor.HttpContext?.Response.Cookies.Delete("refresh_token");
 
-        // Xóa Redis permission cache
-        await _cache.RemoveAsync($"perm:{email}");
+        // Clear the Redis permission cache
+        await _permissionCache.RemoveAsync(email);
     }
 
     // ── Update Email ────────────────────────────────────────────────────────
@@ -197,11 +212,11 @@ public class AuthServiceImpl : IAuthService
         var user = await _userRepo.GetByIdAsync(userId)
             ?? throw new NotFoundException("The account does not exist.");
 
-        // Nếu email mới giống email cũ thì bỏ qua
+        // If the new email is the same as the current email, skip the update.
         if (user.Email.Equals(request.Email, StringComparison.OrdinalIgnoreCase))
             return;
 
-        // Nếu muốn đổi pass (optional)
+        // If you want to change the password (optional)
         if (!string.IsNullOrEmpty(request.CurrentPassword) && !string.IsNullOrEmpty(request.NewPassword))
         {
             if (!BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash))
@@ -210,16 +225,17 @@ public class AuthServiceImpl : IAuthService
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
         }
 
-        // Kiểm tra trung email
+        // Check for duplicate email
         if (await _userRepo.EmailExistsAsync(request.Email))
             throw new BadRequestException($"Email '{request.Email}' is already in use by another user.");
 
+        var previousEmail = user.Email;
         user.Email = request.Email;
         user.UpdatedAt = DateTime.UtcNow;
 
         _userRepo.Update(user);
 
-        // Đã cập nhật xong trong bộ nhớ. Publish TRƯỚC SaveChanges để Outbox bắt được
+        // Updated in memory. Publish BEFORE SaveChanges so the Outbox can capture the event.
         await _publishEndpoint.Publish(new UserEmailUpdatedEvent
         {
             UserId = user.Id,
@@ -228,9 +244,12 @@ public class AuthServiceImpl : IAuthService
         });
 
         await _userRepo.SaveChangesAsync();
+
+        await _permissionCache.RemoveAsync(previousEmail);
+        await _permissionCache.RemoveAsync(user.Email);
     }
 
-    // ── Change Password (user tự đổi) ────────────────────────────────────────
+    // ── Change Password (user changes themselves) ────────────────────────────────────────
 
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request)
     {
@@ -255,16 +274,16 @@ public class AuthServiceImpl : IAuthService
         _httpContextAccessor.HttpContext!.Response.Cookies.Append("refresh_token", refreshToken, new CookieOptions
         {
             HttpOnly = true,
-            Secure = false,              // true khi deploy HTTPS
+            Secure = false,              // true when deploying HTTPS
             SameSite = SameSiteMode.Lax,
             MaxAge = TimeSpan.FromSeconds(expireSeconds)
         });
     }
 
     /// <summary>
-    /// Push danh sách Permissions của User vào Redis Cache.
-    /// Key: "perm:{email}", TTL = thời gian sống của AccessToken.
-    /// Được gọi sau Login và RefreshToken để đảm bảo cache luôn fresh.
+    /// Push the User's list of Permissions into Redis Cache.
+    /// Key: "perm:{email}", TTL = AccessToken expiration time.
+    /// Called after Login and RefreshToken to ensure the cache is always up to date.
     /// </summary>
     private async Task PushPermissionsToCacheAsync(AppUser user)
     {
@@ -276,10 +295,10 @@ public class AuthServiceImpl : IAuthService
         }).ToList() ?? new List<PermissionCacheDto>();
 
         var expireSeconds = int.Parse(
-            _configuration["Jwt:AccessTokenExpireSeconds"] ?? "900"); // 15 phút default
+            _configuration["Jwt:AccessTokenExpireSeconds"] ?? "900"); // 15 minutes default
 
-        await _cache.SetAsync(
-            $"perm:{user.Email}",
+        await _permissionCache.SetAsync(
+            user.Email,
             permissions,
             TimeSpan.FromSeconds(expireSeconds));
     }
@@ -311,11 +330,11 @@ public class AuthServiceImpl : IAuthService
     // ── OTP ──────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Xác minh OTP để kích hoạt tài khoản.
+    /// Verify OTP to activate the account.
     /// </summary>
     public async Task VerifyEmailAsync(VerifyEmailRequest request)
     {
-        // Lấy OTP từ Redis (Normalize lowercase để khớp với key lúc gửi)
+        // Retrieve the OTP from Redis (normalize to lowercase to match the key used when sending it).
         var cachedOtp = await _cache.GetAsync<string>($"otp:register:{request.Email.ToLowerInvariant()}");
 
         if (string.IsNullOrEmpty(cachedOtp))
@@ -324,25 +343,25 @@ public class AuthServiceImpl : IAuthService
         if (cachedOtp != request.OtpCode)
             throw new BadRequestException("The OTP is incorrect.");
 
-        // Tìm user đang pending (IsEmailVerified = false)
+        // Find the user with a pending status (`IsEmailVerified = false`).
         var user = await _userRepo.GetByEmailAsync(request.Email)
             ?? throw new NotFoundException("No account awaiting verification was found.");
 
         if (user.IsEmailVerified)
             throw new BadRequestException("This account has already been verified.");
 
-        // Kích hoạt tài khoản
+        // Activate the account
         user.IsEmailVerified = true;
         user.UpdatedAt = DateTime.UtcNow;
         _userRepo.Update(user);
         await _userRepo.SaveChangesAsync();
 
-        // Xóa OTP đã dùng
+        // Delete the used OTP.
         await _cache.RemoveAsync($"otp:register:{request.Email.ToLowerInvariant()}");
     }
 
     /// <summary>
-    /// Gửi OTP để đặt lại mật khẩu (Forgot Password).
+    /// Send an OTP to reset the password (Forgot Password).
     /// </summary>
     public async Task SendOtpResetPasswordAsync(SendOtpRequest request)
     {
@@ -365,7 +384,7 @@ public class AuthServiceImpl : IAuthService
     }
 
     /// <summary>
-    /// Đặt lại mật khẩu sau khi xác minh OTP.
+    /// Reset the password after OTP verification.
     /// </summary>
     public async Task ResetPasswordAsync(ResetPasswordRequest request)
     {
@@ -385,14 +404,14 @@ public class AuthServiceImpl : IAuthService
         _userRepo.Update(user);
         await _userRepo.SaveChangesAsync();
 
-        // Xóa OTP đã dùng
+        // Delete the used OTP
         await _cache.RemoveAsync($"otp:reset:{request.Email.ToLowerInvariant()}");
     }
 
     /// <summary>
-    /// Gửi lại OTP.
-    /// Nếu mã cũ vẫn còn hiệu lực trong Redis → gửi lại mã cũ (không tạo mới).
-    /// Nếu đã hết hạn → tạo mã mới → lưu Redis → gửi email.
+    /// Resend OTP.
+    /// If the old code is still valid in Redis → resend the existing code (do not generate a new one).
+    /// If it has expired → generate a new code → store it in Redis → send the email.
     /// </summary>
     public async Task ResendOtpAsync(SendOtpRequest request, string otpType)
     {
@@ -400,23 +419,23 @@ public class AuthServiceImpl : IAuthService
             ? $"otp:register:{request.Email}"
             : $"otp:reset:{request.Email}";
 
-        // Kiểm tra OTP còn tồn tại trong Redis không
+        // Check whether the OTP still exists in Redis.
         var existingOtp = await _cache.GetAsync<string>(redisKey);
 
         string otp;
         if (!string.IsNullOrEmpty(existingOtp))
         {
-            // Mã cũ còn hạn → gửi lại đúng mã đó
+            // If the old OTP is still valid → resend the same code.
             otp = existingOtp;
         }
         else
         {
-            // Mã đã hết hạn → tạo mã mới + lưu Redis TTL 5 phút
+            // If the OTP has expired → generate a new OTP and store it in Redis with a TTL of 5 minutes.
             otp = GenerateOtp();
             await _cache.SetAsync(redisKey, otp, TimeSpan.FromMinutes(5));
         }
 
-        // Publish event gửi email (dù mã cũ hay mới)
+        // Publish an event to send the email (whether the OTP is old or newly generated).
         await _publishEndpoint.Publish(new OtpRequestedEvent
         {
             Email = request.Email,
@@ -424,8 +443,8 @@ public class AuthServiceImpl : IAuthService
             OtpType = otpType
         });
 
-        // Cần SaveChanges để MassTransit Outbox flush message ra RabbitMQ
-        // (Register flow hoạt động vì có SaveChanges sau Publish)
+        // SaveChanges is required for the MassTransit Outbox to flush messages to RabbitMQ.
+        // (The Register flow works because SaveChanges is called after Publish.)
         await _userRepo.SaveChangesAsync();
     }
 

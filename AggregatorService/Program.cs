@@ -8,17 +8,19 @@ using CommonService.Filters;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddCommonApiServices();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<IProfileAggregatorService, ProfileAggregatorService>();
 builder.Services.AddScoped<IProductPageAggregatorService, ProductPageAggregatorService>();
 builder.Services.AddScoped<IAccountPageAggregatorService, AccountPageAggregatorService>();
 builder.Services.AddScoped<IRolePageAggregatorService, RolePageAggregatorService>();
 
-// ── Redis Cache (dùng ICacheService trong RequiresPermissionFilter) ────────────
-// Instance name phải khớp với AuthService để đọc đúng key "perm:{email}"
+// Redis Cache (use ICacheService in RequiresPermissionFilter)
+// The instance name must match AuthService to read the correct "perm:{email}" key.
 builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Auth_");
+builder.Services.AddPermissionCache(builder.Configuration);
 
-// ── Controllers + Filters ─────────────────────────────────────────────────────
+// â”€â”€ Controllers + Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<RequiresPermissionFilter>();
@@ -26,7 +28,21 @@ builder.Services.AddControllers(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-var key = Encoding.UTF8.GetBytes(builder.Configuration["JwtSetting:securityKey"]!);
+var secretKey = builder.Configuration["Jwt:SecretKey"];
+var issuer = builder.Configuration["Jwt:Issuer"];
+var audience = builder.Configuration["Jwt:Audience"];
+
+if (string.IsNullOrWhiteSpace(secretKey))
+    throw new InvalidOperationException("JWT signing key is not configured.");
+
+if (string.IsNullOrWhiteSpace(issuer))
+    throw new InvalidOperationException("JWT issuer is not configured.");
+
+if (string.IsNullOrWhiteSpace(audience))
+    throw new InvalidOperationException("JWT audience is not configured.");
+
+var key = Encoding.UTF8.GetBytes(secretKey);
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -34,9 +50,27 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(key),
-            ValidateIssuer = false,
-            ValidateAudience = false,
+            ValidateIssuer = true,
+            ValidIssuer = issuer,
+            ValidateAudience = true,
+            ValidAudience = audience,
+            ClockSkew = TimeSpan.Zero
         };
+               options.Events = new JwtBearerEvents
+               {
+                   OnTokenValidated = context =>
+                   {
+                       if (!string.Equals(
+                           context.Principal?.FindFirst("token_type")?.Value,
+                           "access",
+                           StringComparison.Ordinal))
+                       {
+                           context.Fail("Invalid token type.");
+                       }
+
+                       return Task.CompletedTask;
+                   }
+               };
     });
 
 var app = builder.Build();
@@ -47,9 +81,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseCommonErrorHandling("AggregatorService");
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 app.Run();
-

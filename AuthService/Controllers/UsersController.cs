@@ -10,7 +10,7 @@ namespace AuthService.Controllers;
 
 [ApiController]
 [Route("api/v1/users")]
-[Authorize]
+[Authorize(Roles = "ADMIN")]
 public class UsersController : ControllerBase
 {
     private readonly IUserService _userService;

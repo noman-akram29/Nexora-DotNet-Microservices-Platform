@@ -1,18 +1,23 @@
+using System.ComponentModel.DataAnnotations;
 using CommonService.Common;
 using OrderService.Utils.Enum;
 
 namespace OrderService.Models.Request;
 
 /// <summary>
-/// DTO chứa tham số filter + phân trang cho GET /api/orders.
-/// Được gắn vào query string: ?pageNumber=1&pageSize=10&status=Processing
+/// DTO contains filter parameters + pagination for GET /api/orders.
+/// Attached to the query string: ?pageNumber=1&pageSize=10&status=Processing
 /// </summary>
-public class OrderFilterRequest
+public class OrderFilterRequest : IValidatableObject
 {
     private int _pageSize = 10;
     private const int MaxPageSize = 100;
 
+    [Range(1, int.MaxValue)]
+
     public int PageNumber { get; set; } = 1;
+
+    [Range(1, int.MaxValue)]
 
     public int PageSize
     {
@@ -20,14 +25,50 @@ public class OrderFilterRequest
         set => _pageSize = (value > MaxPageSize) ? MaxPageSize : value;
     }
 
-    // Các điều kiện lọc đặc thù của Order
+   // Specific filter conditions of Order
     public Guid? CustomerId { get; set; }
     public OrderStatus? Status { get; set; }
-    public DateTime? FromDate { get; set; }
-    public DateTime? ToDate { get; set; }
+    private DateTime? _fromDate;
+    private DateTime? _toDate;
+
+    public DateTime? FromDate
+    {
+        get => _fromDate;
+        set => _fromDate = NormalizeDateToUtc(value);
+    }
+
+    public DateTime? ToDate
+    {
+        get => _toDate;
+        set => _toDate = NormalizeDateToUtc(value);
+    }
+
+    private static DateTime? NormalizeDateToUtc(DateTime? value)
+    {
+        if (!value.HasValue)
+            return null;
+
+        var date = value.Value;
+
+        return date.Kind switch
+        {
+            DateTimeKind.Utc => date,
+            DateTimeKind.Local => date.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(date, DateTimeKind.Utc)
+        };
+    }
     public string? SearchTerm { get; set; }
 
     // Sorting
     public string? SortBy { get; set; }
     public bool IsDescending { get; set; } = true;
-}
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (FromDate.HasValue && ToDate.HasValue && FromDate.Value > ToDate.Value)
+        {
+            yield return new ValidationResult(
+                "FromDate must be earlier than or equal to ToDate.",
+                new[] { nameof(FromDate), nameof(ToDate) });
+        }
+    }}

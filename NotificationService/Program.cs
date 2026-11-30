@@ -5,13 +5,13 @@ using NotificationService.Services.Interface;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── Email Service ─────────────────────────────────────────────────────────────
+// â”€â”€ Email Service â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 builder.Services.AddScoped<IEmailService, EmailService>();
 
-// ── MassTransit & RabbitMQ ────────────────────────────────────────────────────
+// â”€â”€ MassTransit & RabbitMQ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 builder.Services.AddMassTransit(x =>
 {
-    // Đăng ký Consumer
+   // Register Consumer
     x.AddConsumer<OtpRequestedConsumer>();
 
     x.SetKebabCaseEndpointNameFormatter();
@@ -28,12 +28,13 @@ builder.Services.AddMassTransit(x =>
                 h.Password(builder.Configuration["RabbitMQ:Password"] ?? "guest");
             });
 
-        // Tự động cấu hình queue cho tất cả consumer
+       // Automatically configure the queue for all consumers
+        cfg.UseMessageRetry(r => r.Interval(3, TimeSpan.FromSeconds(5)));
         cfg.ConfigureEndpoints(context);
     });
 });
 
-// ── Swagger (tuỳ chọn, chỉ dùng để xem thông tin) ───────────────────────────
+// â”€â”€ Swagger (optional, only used to view information) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -46,4 +47,3 @@ if (app.Environment.IsDevelopment())
 }
 
 app.Run();
-

@@ -8,8 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CommonService.Extensions;
 
 /// <summary>
-/// Extension methods dùng chung cho mọi microservice.
-/// Tập trung cấu hình Error Handling vào 1 chỗ — không lặp code ở từng Program.cs.
+/// Extension methods used commonly for all microservices.
+/// Focus on configuring Error Handling in one place — avoid repeating code in each Program.cs.
 /// </summary>
 public static class WebAppExtensions
 {
@@ -18,10 +18,10 @@ public static class WebAppExtensions
     // =========================================================================
 
     /// <summary>
-    /// Đăng ký GlobalExceptionHandler + ProblemDetails.
-    /// Thay thế 2 dòng lặp lại ở mỗi service:
-    ///   builder.Services.AddExceptionHandler&lt;GlobalExceptionHandler&gt;();
-    ///   builder.Services.AddProblemDetails();
+    /// Register GlobalExceptionHandler + ProblemDetails.
+/// Replace the 2 repeated lines in each service:
+///   builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+///   builder.Services.AddProblemDetails();
     /// </summary>
     public static IServiceCollection AddCommonApiServices(this IServiceCollection services)
     {
@@ -35,26 +35,26 @@ public static class WebAppExtensions
     // =========================================================================
 
     /// <summary>
-    /// Đăng ký UseExceptionHandler + 404 fallback middleware.
-    /// Thay thế ~15 dòng lặp lại ở mỗi service Program.cs.
-    ///
-    /// Cách dùng:
-    ///   app.UseCommonErrorHandling("ProductService");
-    ///
-    /// Phải đặt TRƯỚC UseAuthorization và MapControllers.
+    /// Register UseExceptionHandler + 404 fallback middleware.
+/// Replaces ~15 lines repeated in each service Program.cs.
+///
+/// How to use:
+///   app.UseCommonErrorHandling("ProductService");
+///
+/// Must be placed BEFORE UseAuthorization and MapControllers.
     /// </summary>
     public static WebApplication UseCommonErrorHandling(
         this WebApplication app,
         string serviceName = "")
     {
-        // Bắt mọi exception bị throw (NotFoundException, BadRequestException, ...)
-        // → GlobalExceptionHandler xử lý và trả ApiResponse chuẩn
+        // Catch all thrown exceptions (NotFoundException, BadRequestException, ...)
+// → GlobalExceptionHandler handles them and returns a standard ApiResponse
         app.UseExceptionHandler();
 
-        // Bắt 404 từ routing (route không tồn tại)
-        // FormatResponseFilter và GlobalExceptionHandler đều bỏ qua case này vì:
-        //   - Không có exception nào được throw
-        //   - Không có controller action nào được chọn
+        // Catch 404 from routing (non-existent route)
+// FormatResponseFilter and GlobalExceptionHandler both skip this case because:
+//   - No exception is thrown
+//   - No controller action is selected
         app.Use(async (context, next) =>
         {
             await next();

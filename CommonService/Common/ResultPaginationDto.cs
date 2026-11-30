@@ -1,8 +1,8 @@
 namespace CommonService.Common;
 
 /// <summary>
-/// DTO chuẩn cho response phân trang — Generic để type-safe.
-/// Dùng chung cho tất cả microservices.
+/// Standard DTO for paginated responses — Generic for type-safety.
+/// Used commonly across all microservices.
 /// </summary>
 public class ResultPaginationDto<T>
 {

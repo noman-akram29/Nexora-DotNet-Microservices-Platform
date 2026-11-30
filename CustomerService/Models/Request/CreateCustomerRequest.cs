@@ -20,7 +20,7 @@ public class CreateCustomerRequest
     [MaxLength(255)]
     public string Address { get; set; } = string.Empty;
 
-    /// <summary>URL ảnh đại diện (lấy từ kết quả upload MinIO). Không bắt buộc.</summary>
+    /// <summary>Avatar image URL (taken from MinIO upload result). Optional.</summary>
     [MaxLength(500)]
     public string? AvatarUrl { get; set; }
 }

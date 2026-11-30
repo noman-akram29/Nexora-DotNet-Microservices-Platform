@@ -45,9 +45,11 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-// Global Exception Handler + 404 Fallback (tập trung trong CommonService)
+//Global Exception Handler + 404 Fallback (focused in CommonService)
 builder.Services.AddCommonApiServices();
 
+builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Report_");
+builder.Services.AddPermissionCache(builder.Configuration);
 builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 
 // Controllers + FormatResponseFilter
@@ -78,7 +80,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// Tự động apply Migration khi khởi chạy
+// Automatically apply Migration on startup
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<ReportService.Data.ReportDbContext>();

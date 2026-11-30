@@ -6,7 +6,7 @@ using PaymentService.Utils.Enum;
 namespace PaymentService.Specifications;
 
 /// <summary>
-/// Filter + sort + phân trang danh sách PaymentTransaction.
+/// Filter + sort + paginate the PaymentTransaction list.
 /// </summary>
 public class PaymentFilterSpec : BaseSpecification<PaymentTransaction>
 {
@@ -49,7 +49,7 @@ public class PaymentFilterSpec : BaseSpecification<PaymentTransaction>
 }
 
 /// <summary>
-/// Chỉ đếm tổng số giao dịch — không paging (để tính số trang).
+/// Only count the total number of transactions — no paging (for calculating the number of pages).
 /// </summary>
 public class PaymentFilterCountSpec : BaseSpecification<PaymentTransaction>
 {
@@ -70,13 +70,13 @@ public class PaymentFilterCountSpec : BaseSpecification<PaymentTransaction>
     { }
 }
 
-/// <summary>Lấy 1 transaction theo ID.</summary>
+/// <summary>Get a transaction by ID.</summary>
 public class PaymentByIdSpec : BaseSpecification<PaymentTransaction>
 {
     public PaymentByIdSpec(Guid id) : base(t => t.Id == id) { }
 }
 
-/// <summary>Lấy transaction mới nhất theo OrderId — để kiểm tra trạng thái.</summary>
+/// <summary>Get the latest transaction by OrderId — to check the status.</summary>
 public class PaymentByOrderIdSpec : BaseSpecification<PaymentTransaction>
 {
     public PaymentByOrderIdSpec(Guid orderId) : base(t => t.OrderId == orderId)

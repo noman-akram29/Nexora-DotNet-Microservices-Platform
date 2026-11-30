@@ -6,8 +6,8 @@ using CustomerService.Utils.Enum;
 namespace CustomerService.Specifications;
 
 /// <summary>
-/// Specification để filter + sort + phân trang danh sách khách hàng.
-/// Tìm kiếm theo: Tên, SĐT, Email
+/// Specification for filtering + sorting + paginating the customer list.
+/// Search by: Name, Phone Number, Email
 /// </summary>
 public class CustomerFilterSpec : BaseSpecification<Customer>
 {
@@ -55,7 +55,7 @@ public class CustomerFilterSpec : BaseSpecification<Customer>
 }
 
 /// <summary>
-/// Chỉ đếm tổng số khách hàng (không paging) — để tính số trang
+/// Only count the total number of customers (no paging) — to calculate the number of pages
 /// </summary>
 public class CustomerFilterCountSpec : BaseSpecification<Customer>
 {
@@ -79,7 +79,7 @@ public class CustomerFilterCountSpec : BaseSpecification<Customer>
 }
 
 /// <summary>
-/// Specification để lấy 1 khách hàng theo ID
+/// Specification to get a customer by ID
 /// </summary>
 public class CustomerByIdSpec : BaseSpecification<Customer>
 {

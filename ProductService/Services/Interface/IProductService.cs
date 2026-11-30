@@ -7,24 +7,24 @@ namespace ProductService.Services.Interface;
 
 public interface IProductService
 {
-    /// <summary>Lấy danh sách sản phẩm có filter + phân trang</summary>
+    /// <summary>Get the product list with filter + pagination</summary>
     Task<ResultPaginationDto<ProductResponse>> GetPagedProductsAsync(ProductFilterRequest filter);
 
-    /// <summary>Lấy chi tiết 1 sản phẩm theo ID</summary>
+    /// <summary>Get the details of a product by ID</summary>
     Task<ProductResponse> GetProductByIdAsync(Guid id);
 
-    /// <summary>Tạo mới sản phẩm (SKU tự động nếu không nhập)</summary>
+    /// <summary>Create new product (SKU auto-generated if not entered)</summary>
     Task<ProductResponse> CreateProductAsync(CreateProductRequest request);
 
-    /// <summary>Cập nhật thông tin sản phẩm</summary>
+   /// <summary>Update product information</summary>
     Task<ProductResponse> UpdateProductAsync(Guid id, UpdateProductRequest request);
 
-    /// <summary>Soft delete sản phẩm (theo Impl.md: giữ lịch sử bán hàng)</summary>
+    /// <summary>Soft delete product (according to Impl.md: retain sales history)</summary>
     Task DeleteProductAsync(Guid id);
 
-    /// <summary>Khôi phục sản phẩm đã soft delete</summary>
+    /// <summary>Restore a product that has been soft deleted</summary>
     Task RestoreProductAsync(Guid id);
 
-    /// <summary>Khóa / Mở khóa sản phẩm (chuyển trạng thái Ngừng bán / Đang bán)</summary>
+    /// <summary>Lock / Unlock product (change status to Discontinued / Available for sale)</summary>
     Task ToggleProductStatusAsync(Guid id, ProductStatus newStatus);
 }

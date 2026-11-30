@@ -1,7 +1,7 @@
 namespace CommonService.Models;
 
 /// <summary>
-/// Cấu hình kết nối MinIO — đọc từ section "MinioSettings" trong appsettings.json
+/// MinIO connection configuration — read from the "MinioSettings" section in appsettings.json
 /// </summary>
 public class MinioSettings
 {
@@ -9,7 +9,7 @@ public class MinioSettings
     public string AccessKey { get; set; } = string.Empty;
     public string SecretKey { get; set; } = string.Empty;
 
-    /// <summary>Tên bucket mặc định (ví dụ: "shop-media")</summary>
+    /// <summary>Default bucket name (e.g., "shop-media")</summary>
     public string BucketName { get; set; } = "shop-media";
 
     public bool UseSSL { get; set; } = false;

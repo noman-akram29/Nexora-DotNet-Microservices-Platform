@@ -62,12 +62,12 @@ public class CustomerServiceImpl : ICustomerService
         if (await _customerRepo.PhoneExistsAsync(request.Phone))
             throw new BadRequestException($"Phone number '{request.Phone}' already exists.");
 
-       // Check for duplicate Email (if entered)
+        // Check for duplicate Email (if entered)
         if (!string.IsNullOrWhiteSpace(request.Email) &&
             await _customerRepo.EmailExistsAsync(request.Email))
             throw new BadRequestException($"Email '{request.Email}' already exists.");
 
-       // Commit avatar from temp/ → customers/ (if any)
+        // Commit avatar from temp/ → customers/ (if any)
         var avatarUrl = string.IsNullOrWhiteSpace(request.AvatarUrl)
             ? null
             : await _mediaService.CommitFileAsync(request.AvatarUrl, "customers");
@@ -96,7 +96,7 @@ public class CustomerServiceImpl : ICustomerService
         var customer = await _customerRepo.GetEntityWithSpec(spec)
             ?? throw new NotFoundException($"Customer not found with ID: {id}");
 
-      // Check if the phone number duplicates with another customer
+       // Check if the phone number duplicates with another customer
         if (customer.Phone != request.Phone &&
             await _customerRepo.PhoneExistsAsync(request.Phone, excludeId: id))
             throw new BadRequestException($"Phone number '{request.Phone}' is already in use by another customer.");

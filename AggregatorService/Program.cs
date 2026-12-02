@@ -20,7 +20,7 @@ builder.Services.AddScoped<IRolePageAggregatorService, RolePageAggregatorService
 builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Auth_");
 builder.Services.AddPermissionCache(builder.Configuration);
 
-// â”€â”€ Controllers + Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Controllers + Filters
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<RequiresPermissionFilter>();

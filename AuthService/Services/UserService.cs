@@ -24,7 +24,7 @@ public class UserService : IUserService
         _permissionCache = permissionCache;
     }
 
-    // ── GET ALL ──────────────────────────────────────────────────────────────
+    // GET ALL
 
     public async Task<ResultPaginationDto<UserResponse>> GetAllUsersAsync(UserFilterRequest filter)
     {
@@ -43,7 +43,7 @@ public class UserService : IUserService
             filter.PageNumber, filter.PageSize, totalCount);
     }
 
-    // ── GET BY ID ────────────────────────────────────────────────────────────
+    // GET BY ID
 
     public async Task<UserResponse> GetUserByIdAsync(Guid id)
     {
@@ -53,7 +53,7 @@ public class UserService : IUserService
         return MapToResponse(user);
     }
 
-    // ── CREATE ───────────────────────────────────────────────────────────────
+    // CREATE
 
     public async Task<UserResponse> CreateUserAsync(CreateUserRequest request)
     {
@@ -87,7 +87,7 @@ public class UserService : IUserService
         return await GetUserByIdAsync(user.Id);
     }
 
-    // ── UPDATE ───────────────────────────────────────────────────────────────
+    // UPDATE
 
     public async Task<UserResponse> UpdateUserAsync(Guid id, UpdateUserRequest request)
     {
@@ -133,7 +133,7 @@ public class UserService : IUserService
         return MapToResponse(user);
     }
 
-    // ── DELETE ───────────────────────────────────────────────────────────────
+    // DELETE
 
     public async Task DeleteUserAsync(Guid id)
     {
@@ -145,7 +145,7 @@ public class UserService : IUserService
         await _permissionCache.RemoveAsync(user.Email);
     }
 
-    // ── RESET PASSWORD ───────────────────────────────────────────────────────
+    // RESET PASSWORD
 
     public async Task ResetPasswordAsync(Guid id, ResetPasswordRequest request)
     {
@@ -153,13 +153,14 @@ public class UserService : IUserService
             ?? throw new NotFoundException($"User not found with ID: {id}");
 
         user.PasswordHash = BC.HashPassword(request.NewPassword);
+        user.RefreshToken = null;
         user.UpdatedAt = DateTime.UtcNow;
 
         _userRepo.Update(user);
         await _userRepo.SaveChangesAsync();
     }
 
-    // ── MAP TO RESPONSE ──────────────────────────────────────────────────────
+    // MAP TO RESPONSE
 
     private static UserResponse MapToResponse(AppUser user) => new()
     {

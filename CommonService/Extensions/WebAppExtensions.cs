@@ -19,9 +19,9 @@ public static class WebAppExtensions
 
     /// <summary>
     /// Register GlobalExceptionHandler + ProblemDetails.
-/// Replace the 2 repeated lines in each service:
-///   builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-///   builder.Services.AddProblemDetails();
+    /// Replace the 2 repeated lines in each service:
+    ///   builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+    ///   builder.Services.AddProblemDetails();
     /// </summary>
     public static IServiceCollection AddCommonApiServices(this IServiceCollection services)
     {
@@ -36,25 +36,25 @@ public static class WebAppExtensions
 
     /// <summary>
     /// Register UseExceptionHandler + 404 fallback middleware.
-/// Replaces ~15 lines repeated in each service Program.cs.
-///
-/// How to use:
-///   app.UseCommonErrorHandling("ProductService");
-///
-/// Must be placed BEFORE UseAuthorization and MapControllers.
+    /// Replaces ~15 lines repeated in each service Program.cs.
+    ///
+    /// How to use:
+    ///   app.UseCommonErrorHandling("ProductService");
+    ///
+    /// Must be placed BEFORE UseAuthorization and MapControllers.
     /// </summary>
     public static WebApplication UseCommonErrorHandling(
         this WebApplication app,
         string serviceName = "")
     {
         // Catch all thrown exceptions (NotFoundException, BadRequestException, ...)
-// → GlobalExceptionHandler handles them and returns a standard ApiResponse
+        // → GlobalExceptionHandler handles them and returns a standard ApiResponse
         app.UseExceptionHandler();
 
         // Catch 404 from routing (non-existent route)
-// FormatResponseFilter and GlobalExceptionHandler both skip this case because:
-//   - No exception is thrown
-//   - No controller action is selected
+        // FormatResponseFilter and GlobalExceptionHandler both skip this case because:
+        //   - No exception is thrown
+        //   - No controller action is selected
         app.Use(async (context, next) =>
         {
             await next();

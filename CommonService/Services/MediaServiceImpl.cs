@@ -37,12 +37,12 @@ public class MediaServiceImpl : IMediaService
     }
 
     // =====================================================================
-  // Upload to temp/
+    // Upload to temp/
     // =====================================================================
 
     /// <summary>
     /// Upload file to the "temp/" folder — it will be automatically deleted by MinIO Lifecycle after 24 hours if not committed.
-/// The <paramref name="folder"/> parameter is ignored — always uploads to temp/.
+    /// The <paramref name="folder"/> parameter is ignored — always uploads to temp/.
     /// </summary>
     public async Task<string> UploadFileAsync(IFormFile file, string? folder = null)
     {
@@ -75,15 +75,15 @@ public class MediaServiceImpl : IMediaService
     }
 
     // =====================================================================
-// Commit: temp/ → actual folder
-// =====================================================================
+    // Commit: temp/ → actual folder
+    // =====================================================================
 
-/// <summary>
-/// Copy file from temp/ to <paramref name="targetFolder"/>, delete the temp version.
-/// Returns the new URL to save in the DB.
-///
-/// If the URL is not temp (e.g., an old image has been committed) → return the original URL to
-/// support the case where the user updates without changing the image.
+    /// <summary>
+    /// Copy file from temp/ to <paramref name="targetFolder"/>, delete the temp version.
+    /// Returns the new URL to save in the DB.
+    ///
+    /// If the URL is not temp (e.g., an old image has been committed) → return the original URL to
+    /// support the case where the user updates without changing the image.
     /// </summary>
     public async Task<string> CommitFileAsync(string tempUrl, string targetFolder)
     {
@@ -129,7 +129,7 @@ public class MediaServiceImpl : IMediaService
     }
 
     // =====================================================================
-  // Delete file by URL
+    // Delete file by URL
     // =====================================================================
 
     public async Task DeleteFileAsync(string fileUrl)
@@ -163,19 +163,21 @@ public class MediaServiceImpl : IMediaService
     private string BuildPublicUrl(string objectKey)
     {
         var scheme = _settings.UseSSL ? "https" : "http";
-        return $"{scheme}://{_settings.Endpoint}/{_settings.BucketName}/{objectKey}";
+        var endpoint = string.IsNullOrWhiteSpace(_settings.PublicEndpoint) ? _settings.Endpoint : _settings.PublicEndpoint;
+        return $"{scheme}://{endpoint}/{_settings.BucketName}/{objectKey}";
     }
 
     /// <summary>Get the object key (path on MinIO) from the public URL.</summary>
     private string ExtractObjectKey(string fileUrl)
     {
-        var prefix = $"{(_settings.UseSSL ? "https" : "http")}://{_settings.Endpoint}/{_settings.BucketName}/";
+        var endpoint = string.IsNullOrWhiteSpace(_settings.PublicEndpoint) ? _settings.Endpoint : _settings.PublicEndpoint;
+        var prefix = $"{(_settings.UseSSL ? "https" : "http")}://{endpoint}/{_settings.BucketName}/";
         return fileUrl.StartsWith(prefix) ? fileUrl[prefix.Length..] : string.Empty;
     }
 
     /// <summary>
-   /// Check if the bucket exists, if not, create a new one, set public-read policy, and
-/// configure MinIO Lifecycle to automatically delete the temp/ folder after 24 hours.
+    /// Check if the bucket exists, if not, create a new one, set public-read policy, and
+    /// configure MinIO Lifecycle to automatically delete the temp/ folder after 24 hours.
     /// </summary>
     private async Task EnsureBucketExistsAsync(string bucketName)
     {
@@ -207,8 +209,8 @@ public class MediaServiceImpl : IMediaService
     }
 
     /// <summary>
-   /// Set MinIO Lifecycle Policy: automatically delete all objects in the "temp/" folder after 1 day.
-/// Use the Minio SDK Object Model instead of an XML string.
+    /// Set MinIO Lifecycle Policy: automatically delete all objects in the "temp/" folder after 1 day.
+    /// Use the Minio SDK Object Model instead of an XML string.
     /// </summary>
     private async Task SetTempLifecyclePolicyAsync(string bucketName)
     {

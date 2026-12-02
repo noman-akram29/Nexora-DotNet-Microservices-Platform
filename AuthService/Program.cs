@@ -17,16 +17,16 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── Database ─────────────────────────────────────────────────────────────────
+// Database
 builder.Services.AddDbContext<AuthDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AuthDb")));
 
-// ── Repositories ─────────────────────────────────────────────────────────────
+// Repositories
 builder.Services.AddScoped<IAppUserRepository, AppUserRepository>();
 builder.Services.AddScoped<IRoleRepository, RoleRepository>();
 builder.Services.AddScoped<IPermissionRepository, PermissionRepository>();
 
-// ── Services ──────────────────────────────────────────────────────────────────
+// Services
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthServiceImpl>();
@@ -34,16 +34,16 @@ builder.Services.AddScoped<IRoleService, RoleService>();
 builder.Services.AddScoped<IPermissionService, PermissionService>();
 builder.Services.AddScoped<IUserService, UserService>();
 
-// ── Caching (Redis) ────────────────────────────────────────────────────────
+// Caching (Redis)
 builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Auth_");
 builder.Services.AddPermissionCache(builder.Configuration);
 
-// ── MassTransit & RabbitMQ ───────────────────────────────────────────────────
+// MassTransit & RabbitMQ
 builder.Services.AddMassTransit(x =>
 {
     x.SetKebabCaseEndpointNameFormatter();
 
-    // ── Transactional Outbox Pattern ────────────────────────────────────────
+    // Transactional Outbox Pattern
     // TInstead of sending directly to RabbitMQ, the Event will be saved in the OutboxMessages table
     // in the same Transaction with the DB update → The Event will never be lost!
     x.AddEntityFrameworkOutbox<AuthDbContext>(o =>
@@ -68,7 +68,7 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-// ── Exception & Formatting (focus in CommonService) ──────────────────
+// Exception & Formatting (focus in CommonService)
 builder.Services.AddCommonApiServices();
 builder.Services.AddControllers(options =>
 {
@@ -76,7 +76,7 @@ builder.Services.AddControllers(options =>
     options.Filters.Add<PermissionInterceptor>();
 });
 
-// ── JWT Authentication ────────────────────────────────────────────────────────
+// JWT Authentication
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -93,7 +93,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ClockSkew = TimeSpan.Zero  // The default is 5 minutes — you have to set it to Zero when testing short durations
         };
 
-        // ── Return standard ApiResponse JSON when JWT 401/403 ────────────────────
+        // Return standard ApiResponse JSON when JWT 401/403
         options.Events = new JwtBearerEvents
         {
             OnTokenValidated = context =>
@@ -156,7 +156,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// ── Pipeline ──────────────────────────────────────────────────────────────────
+// Pipeline
 var app = builder.Build();
 
 app.UseCommonErrorHandling("AuthService");

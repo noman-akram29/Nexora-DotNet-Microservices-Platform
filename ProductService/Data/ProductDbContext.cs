@@ -48,7 +48,7 @@ public class ProductDbContext : DbContext
                             c => c.ToList()));
 
                  // Do not use HasQueryFilter — ProductFilterSpec handles filtering includeDeleted
-// Admin sends includeDeleted=true → see all, User defaults to false → only see active
+                 // Admin sends includeDeleted=true → see all, User defaults to false → only see active
 
                 // Product → Category relationship
                   entity.HasOne(e => e.Category)
@@ -94,8 +94,8 @@ public class ProductDbContext : DbContext
                   entity.HasKey(e => e.Id);
 
                   // Global query filter: consistent with Product's filter
-// → Normally does not show transactions of Products that have been soft deleted
-// → Use .IgnoreQueryFilters() when a full admin report is needed
+                  // → Normally does not show transactions of Products that have been soft deleted
+                  // → Use .IgnoreQueryFilters() when a full admin report is needed
                   entity.HasQueryFilter(e => !e.Product!.IsDeleted);
 
                   // FK → Product (Deleting Product does not delete inventory history)

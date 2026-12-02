@@ -13,7 +13,7 @@ public class AuthDbContext : DbContext
     public DbSet<Role> Roles { get; set; }
     public DbSet<Permission> Permissions { get; set; }
 
-    // ── MassTransit Outbox Tables ──────────────────────────────────────────────
+    // MassTransit Outbox Tables
     // Table for temporarily storing events that cannot be published to RabbitMQ (Outbox)
     public DbSet<OutboxMessage> OutboxMessages { get; set; }
     // Table for tracking the Outbox status of each task
@@ -60,7 +60,7 @@ public class AuthDbContext : DbContext
                   .HasDatabaseName("IX_Permissions_Path_Method");
         });
 
-        // ── Map MassTransit Outbox Tables ──────────────────────────────────────
+        // Map MassTransit Outbox Tables
         modelBuilder.AddInboxStateEntity();
         modelBuilder.AddOutboxMessageEntity();
         modelBuilder.AddOutboxStateEntity();

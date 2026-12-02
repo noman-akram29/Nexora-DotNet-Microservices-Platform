@@ -13,8 +13,8 @@ namespace OrderService.Data
             public DbSet<OrderItem> OrderItems { get; set; }
             public DbSet<CustomerProfile> CustomerProfiles { get; set; }
 
-            // ── MassTransit Outbox Tables ────────────────────────────────────────
-// Temporarily store events that could not be sent to RabbitMQ (Transactional Outbox Pattern)
+            // MassTransit Outbox Tables
+            // Temporarily store events that could not be sent to RabbitMQ (Transactional Outbox Pattern)
             public DbSet<OutboxMessage> OutboxMessages { get; set; }
             public DbSet<OutboxState> OutboxStates { get; set; }
             public DbSet<InboxState> InboxStates { get; set; }
@@ -52,7 +52,7 @@ namespace OrderService.Data
                         .HasDatabaseName("IX_Orders_PaymentMethod");
 
                         // Composite index — optimal for queries combining the most common filters:
-// WHERE CustomerId = ? AND Status = ? ORDER BY CreatedAt DESC
+                        // WHERE CustomerId = ? AND Status = ? ORDER BY CreatedAt DESC
                         entity.HasIndex(e => new { e.CustomerId, e.Status, e.CreatedAt })
                         .HasDatabaseName("IX_Orders_CustomerId_Status_CreatedAt");
                   });
@@ -76,7 +76,7 @@ namespace OrderService.Data
                       .HasDatabaseName("IX_OrderItems_ProductId");
             });
 
-                  // ── Map MassTransit Outbox Tables ────────────────────────────────
+                  // Map MassTransit Outbox Tables
                   modelBuilder.AddInboxStateEntity();
                   modelBuilder.AddOutboxMessageEntity();
                   modelBuilder.AddOutboxStateEntity();

@@ -114,7 +114,7 @@ public class AuthController : ControllerBase
         return Ok(new { message = "Password changed successfully." });
     }
 
-    // ── OTP Endpoints ─────────────────────────────────────────────────────────
+    // OTP Endpoints
 
     // POST /api/v1/auth/verify-email
     [HttpPost("verify-email")]

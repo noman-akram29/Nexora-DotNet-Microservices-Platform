@@ -15,8 +15,8 @@ namespace OrderService.Models
         public decimal UnitPrice { get; set; }
 
         /// <summary>
-       /// Purchase price (cost price) at the time of ordering.
-/// Locked from Product.CostPrice when creating the order — serves accurate profit reporting.
+        /// Purchase price (cost price) at the time of ordering.
+        /// Locked from Product.CostPrice when creating the order — serves accurate profit reporting.
         /// </summary>
         public decimal UnitCost { get; set; }
 

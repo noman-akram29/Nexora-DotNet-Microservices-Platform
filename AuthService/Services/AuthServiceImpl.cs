@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using AuthService.Models;
 using AuthService.Models.Request;
 using AuthService.Models.Response;
@@ -42,8 +43,7 @@ public class AuthServiceImpl : IAuthService
         _permissionCache = permissionCache;
     }
 
-    // ── Login ────────────────────────────────────────────────────────────────
-
+    // Login
     public async Task<LoginResponseDTO> LoginAsync(LoginRequestDTO request)
     {
         var user = await _userRepo.GetByEmailAsync(request.Username)
@@ -75,8 +75,7 @@ public class AuthServiceImpl : IAuthService
         return BuildLoginResponse(accessToken, user);
     }
 
-    // ── Register ─────────────────────────────────────────────────────────────
-
+    // Register
     public async Task<RegisterResponseDTO> RegisterAsync(RegisterRequestDTO request)
     {
         if (await _userRepo.EmailExistsAsync(request.Email))
@@ -136,7 +135,7 @@ public class AuthServiceImpl : IAuthService
         };
     }
 
-    // ── Get Account ───────────────────────────────────────────────────────────
+    // Get Account
 
     public async Task<LoginResponseDTO> GetAccountAsync(string email)
     {
@@ -146,8 +145,7 @@ public class AuthServiceImpl : IAuthService
         return BuildLoginResponse(null, user);
     }
 
-    // ── Refresh Token ─────────────────────────────────────────────────────────
-
+    // Refresh Token
     public async Task<LoginResponseDTO> RefreshTokenAsync(string refreshToken)
     {
         var principal = _tokenService.ValidateRefreshToken(refreshToken)
@@ -186,8 +184,7 @@ public class AuthServiceImpl : IAuthService
         return BuildLoginResponse(newAccessToken, user);
     }
 
-    // ── Logout ────────────────────────────────────────────────────────────────
-
+    // Logout
     public async Task LogoutAsync(string email)
     {
         var user = await _userRepo.GetByEmailAsync(email);
@@ -205,8 +202,7 @@ public class AuthServiceImpl : IAuthService
         await _permissionCache.RemoveAsync(email);
     }
 
-    // ── Update Email ────────────────────────────────────────────────────────
-
+    // Update Email
     public async Task UpdateEmailAsync(Guid userId, UpdateEmailRequestDTO request)
     {
         var user = await _userRepo.GetByIdAsync(userId)
@@ -223,7 +219,8 @@ public class AuthServiceImpl : IAuthService
                 throw new BadRequestException("The current password is incorrect.");
 
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
-        }
+            user.RefreshToken = null;
+}
 
         // Check for duplicate email
         if (await _userRepo.EmailExistsAsync(request.Email))
@@ -249,8 +246,7 @@ public class AuthServiceImpl : IAuthService
         await _permissionCache.RemoveAsync(user.Email);
     }
 
-    // ── Change Password (user changes themselves) ────────────────────────────────────────
-
+    // Change Password (user changes themselves)
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request)
     {
         var user = await _userRepo.GetByIdAsync(userId)
@@ -260,21 +256,21 @@ public class AuthServiceImpl : IAuthService
             throw new BadRequestException("The current password is incorrect.");
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        user.RefreshToken = null;
         user.UpdatedAt = DateTime.UtcNow;
 
         _userRepo.Update(user);
         await _userRepo.SaveChangesAsync();
     }
 
-    // ── Private ───────────────────────────────────────────────────────────────
-
+    // Private
     private void SetRefreshTokenCookie(string refreshToken)
     {
         var expireSeconds = int.Parse(_configuration["Jwt:RefreshTokenExpireSeconds"] ?? "604800");
         _httpContextAccessor.HttpContext!.Response.Cookies.Append("refresh_token", refreshToken, new CookieOptions
         {
             HttpOnly = true,
-            Secure = false,              // true when deploying HTTPS
+            Secure = _httpContextAccessor.HttpContext!.Request.IsHttps,
             SameSite = SameSiteMode.Lax,
             MaxAge = TimeSpan.FromSeconds(expireSeconds)
         });
@@ -327,8 +323,7 @@ public class AuthServiceImpl : IAuthService
         }
     };
 
-    // ── OTP ──────────────────────────────────────────────────────────────────
-
+    // OTP
     /// <summary>
     /// Verify OTP to activate the account.
     /// </summary>
@@ -381,6 +376,9 @@ public class AuthServiceImpl : IAuthService
             OtpCode = otp,
             OtpType = "RESET_PASSWORD"
         });
+
+
+        await _userRepo.SaveChangesAsync();
     }
 
     /// <summary>
@@ -388,7 +386,7 @@ public class AuthServiceImpl : IAuthService
     /// </summary>
     public async Task ResetPasswordAsync(ResetPasswordRequest request)
     {
-        var cachedOtp = await _cache.GetAsync<string>($"otp:reset:{request.Email}");
+        var cachedOtp = await _cache.GetAsync<string>($"otp:reset:{request.Email.ToLowerInvariant()}");
 
         if (string.IsNullOrEmpty(cachedOtp))
             throw new BadRequestException("The OTP has expired or does not exist. Please request a new one.");
@@ -400,6 +398,7 @@ public class AuthServiceImpl : IAuthService
             ?? throw new NotFoundException("Account not found.");
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        user.RefreshToken = null;
         user.UpdatedAt = DateTime.UtcNow;
         _userRepo.Update(user);
         await _userRepo.SaveChangesAsync();
@@ -417,7 +416,7 @@ public class AuthServiceImpl : IAuthService
     {
         var redisKey = otpType == "REGISTER"
             ? $"otp:register:{request.Email}"
-            : $"otp:reset:{request.Email}";
+            : $"otp:reset:{request.Email.ToLowerInvariant()}";
 
         // Check whether the OTP still exists in Redis.
         var existingOtp = await _cache.GetAsync<string>(redisKey);
@@ -450,6 +449,6 @@ public class AuthServiceImpl : IAuthService
 
     private static string GenerateOtp()
     {
-        return Random.Shared.Next(100000, 999999).ToString();
+        return RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
     }
 }

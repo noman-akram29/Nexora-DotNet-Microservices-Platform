@@ -153,6 +153,7 @@ services:
       Jwt__Issuer: ${JWT_ISSUER}
       Jwt__Audience: ${JWT_AUDIENCE}
       MinioSettings__Endpoint: minio:9000
+      MinioSettings__PublicEndpoint: localhost:9000
       MinioSettings__AccessKey: ${MINIO_ROOT_USER}
       MinioSettings__SecretKey: ${MINIO_ROOT_PASSWORD}
       MinioSettings__BucketName: ${MINIO_BUCKET_NAME}
@@ -180,6 +181,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=order_db;Username=order_service;Password=${ORDER_DB_PASSWORD}"
+      ProductService__BaseUrl: "http://productservice:8080"
       ConnectionStrings__Redis: "redis:6379,password=${REDIS_PASSWORD}"
       RabbitMQ__Host: rabbitmq
       RabbitMQ__Port: "5672"
@@ -247,6 +249,7 @@ services:
       RabbitMQ__Username: ${RABBITMQ_DEFAULT_USER}
       RabbitMQ__Password: ${RABBITMQ_DEFAULT_PASS}
       MinioSettings__Endpoint: minio:9000
+      MinioSettings__PublicEndpoint: localhost:9000
       MinioSettings__AccessKey: ${MINIO_ROOT_USER}
       MinioSettings__SecretKey: ${MINIO_ROOT_PASSWORD}
       MinioSettings__BucketName: ${MINIO_BUCKET_NAME}

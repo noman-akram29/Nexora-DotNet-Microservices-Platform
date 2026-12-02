@@ -18,7 +18,7 @@ public class TokenService : ITokenService
         _httpContextAccessor = httpContextAccessor;
     }
 
-    // ── Access Token ────────────────────────────────────────────────────────
+    // Access Token
 
     public string GenerateAccessToken(AppUser user)
     {
@@ -51,11 +51,11 @@ public class TokenService : ITokenService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    // ── Refresh Token ───────────────────────────────────────────────────────
+    // Refresh Token
 
     public string GenerateRefreshToken(AppUser user)
     {
-        var secretKey = _configuration["Jwt:SecretKey"] ?? throw new Exception("Jwt:SecretKey is not configured.");
+        var secretKey = _configuration["Jwt:RefreshSecretKey"] ?? throw new InvalidOperationException("Jwt:RefreshSecretKey is not configured.");
         var expireSeconds = int.Parse(_configuration["Jwt:RefreshTokenExpireSeconds"] ?? "604800");
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
@@ -80,13 +80,13 @@ public class TokenService : ITokenService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    // ── Validate Refresh Token ──────────────────────────────────────────────
+    // Validate Refresh Token
 
     public ClaimsPrincipal? ValidateRefreshToken(string token)
     {
         try
         {
-            var secretKey = _configuration["Jwt:SecretKey"] ?? throw new Exception("Jwt:SecretKey is not configured.");
+            var secretKey = _configuration["Jwt:RefreshSecretKey"] ?? throw new InvalidOperationException("Jwt:RefreshSecretKey is not configured.");
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
 
             var validationParams = new TokenValidationParameters
@@ -115,7 +115,7 @@ public class TokenService : ITokenService
         }
     }
 
-    // ── Current User ────────────────────────────────────────────────────────
+    // Current User
 
     public string? GetCurrentUserEmail()
         => _httpContextAccessor.HttpContext?.User?.FindFirst(ClaimTypes.Email)?.Value;

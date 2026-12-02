@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 namespace AuthService.Models.Request;
 
-/// <summary>Filter + phÃ¢n trang cho GET /api/v1/permissions</summary>
+/// <summary>Filter + pagination for GET /api/v1/permissions</summary>
 public class PermissionFilterRequest
 {
     private int _pageSize = 20;

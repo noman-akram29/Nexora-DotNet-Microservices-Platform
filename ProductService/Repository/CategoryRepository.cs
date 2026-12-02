@@ -14,7 +14,7 @@ public class CategoryRepository : GenericRepository<ProductDbContext, Category>,
 
     public async Task<bool> NameExistsAsync(string name, Guid? excludeId = null)
     {
-     // IgnoreQueryFilters() to also check records that have been soft deleted
+        // IgnoreQueryFilters() to also check records that have been soft deleted
         var query = _context.Categories.IgnoreQueryFilters()
             .Where(c => c.Name.ToLower() == name.ToLower());
 

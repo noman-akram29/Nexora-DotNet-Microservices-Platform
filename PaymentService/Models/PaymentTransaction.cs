@@ -11,7 +11,7 @@ public class PaymentTransaction
     public Guid Id { get; set; } = Guid.NewGuid();
 
     // ---------- Reference to other services (no hard FK) ----------
-/// <summary>Order code from OrderService</summary>
+    /// <summary>Order code from OrderService</summary>
     public Guid OrderId { get; set; }
 
     /// <summary>Customer code from CustomerService (nullable — COD not required)</summary>
@@ -27,8 +27,8 @@ public class PaymentTransaction
     /// <summary>Amount to be paid</summary>
     public decimal Amount { get; set; }
 
-   // ---------- Payment gateway information (VNPay/Momo) ----------
-/// <summary>Transaction code returned by the payment gateway (for reconciliation)</summary>
+    // ---------- Payment gateway information (VNPay/Momo) ----------
+    /// <summary>Transaction code returned by the payment gateway (for reconciliation)</summary>
     public string? GatewayTransactionId { get; set; }
 
     /// <summary>Payment URL (VNPay/Momo deep link)</summary>

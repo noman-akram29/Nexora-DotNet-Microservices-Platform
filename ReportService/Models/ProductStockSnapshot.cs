@@ -12,7 +12,7 @@ public class ProductStockSnapshot
     /// <summary>Unique — points to Product in ProductService (not a hard FK).</summary>
     public Guid ProductId { get; set; }
 
-    // ---------- Thông tin sản phẩm (cache để tránh gọi HTTP) ----------
+    // ---------- Product information (cached to avoid HTTP calls) ----------
     public string ProductName  { get; set; } = string.Empty;
     public string SKU          { get; set; } = string.Empty;
     public string CategoryName { get; set; } = string.Empty;

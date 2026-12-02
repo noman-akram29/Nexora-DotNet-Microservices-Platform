@@ -18,7 +18,7 @@ public class PaymentDbContext : DbContext
             entity.HasKey(e => e.Id);
 
            // Indexes for fast queries by OrderId and Status
-            entity.HasIndex(e => e.OrderId);
+            entity.HasIndex(e => e.OrderId).IsUnique().HasDatabaseName("UX_PaymentTransactions_OrderId");
             entity.HasIndex(e => e.CustomerId);
             entity.HasIndex(e => e.Status);
             entity.HasIndex(e => e.Method);
@@ -33,7 +33,7 @@ public class PaymentDbContext : DbContext
             entity.Property(e => e.Amount).HasPrecision(18, 2);
             entity.Property(e => e.RefundedAmount).HasPrecision(18, 2);
 
-            // Enum → smallint to save storage
+            // Enum â†’ smallint to save storage
             entity.Property(e => e.Method).HasConversion<short>();
             entity.Property(e => e.Status).HasConversion<short>();
         });

@@ -8,6 +8,6 @@ public interface ICacheService
     /// <summary>Save data to Cache, automatically serialize Object to Json</summary>
     Task SetAsync<T>(string key, T data, TimeSpan? absoluteExpireTime = null, TimeSpan? slidingExpireTime = null);
     
-   /// <summary>Delete Cache by Key</summary>
+    /// <summary>Delete Cache by Key</summary>
     Task RemoveAsync(string key);
 }

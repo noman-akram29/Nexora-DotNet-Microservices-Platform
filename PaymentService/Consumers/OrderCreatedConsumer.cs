@@ -1,15 +1,12 @@
+﻿using CommonService.Events;
 using MassTransit;
+using Microsoft.EntityFrameworkCore;
 using PaymentService.Data;
 using PaymentService.Models;
 using PaymentService.Utils.Enum;
-using CommonService.Events;
 
 namespace PaymentService.Consumers;
 
-/// <summary>
-/// Listen to the OrderCreatedEvent from OrderService.
-/// Create a PaymentTransaction record with Pending status for the new order.
-/// </summary>
 public class OrderCreatedConsumer : IConsumer<OrderCreatedEvent>
 {
     private readonly PaymentDbContext _dbContext;
@@ -23,28 +20,48 @@ public class OrderCreatedConsumer : IConsumer<OrderCreatedEvent>
     {
         var msg = context.Message;
 
-        // Idempotency: avoid creating duplicates if the Consumer receives the Event twice
-        var alreadyExists = _dbContext.PaymentTransactions
-            .Any(t => t.OrderId == msg.OrderId);
+        if (msg.OrderId == Guid.Empty)
+            throw new InvalidOperationException("OrderCreatedEvent has an empty OrderId.");
 
-        if (alreadyExists) return;
+        if (msg.TotalAmount < 0)
+            throw new InvalidOperationException($"Order {msg.OrderId} has a negative payment amount.");
 
-       // PaymentMethod in Event is a string ("COD", "BankTransfer", "VNPay", "Momo")
-        Enum.TryParse<PaymentMethod>(msg.PaymentMethod, ignoreCase: true, out var method);
-
-        var transaction = new PaymentTransaction
+        if (!Enum.TryParse<PaymentMethod>(
+                msg.PaymentMethod, true, out var method) ||
+            !Enum.IsDefined(typeof(PaymentMethod), method))
         {
-            Id         = Guid.NewGuid(),
-            OrderId    = msg.OrderId,
+            throw new InvalidOperationException(
+                $"Invalid payment method received for order {msg.OrderId}.");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync();
+
+        await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({msg.OrderId.ToString()}, 0))");
+
+        var alreadyExists = await _dbContext.PaymentTransactions
+            .AnyAsync(t => t.OrderId == msg.OrderId);
+
+        if (alreadyExists)
+        {
+            await transaction.CommitAsync();
+            return;
+        }
+
+        var payment = new PaymentTransaction
+        {
+            Id = Guid.NewGuid(),
+            OrderId = msg.OrderId,
             CustomerId = msg.CustomerId,
-            Amount     = msg.TotalAmount,
-            Method     = method,
-            Status     = PaymentStatus.Pending,
-            CreatedAt  = DateTime.UtcNow,
+            Amount = msg.TotalAmount,
+            Method = method,
+            Status = PaymentStatus.Pending,
+            CreatedAt = DateTime.UtcNow
         };
 
-        _dbContext.PaymentTransactions.Add(transaction);
+        _dbContext.PaymentTransactions.Add(payment);
         await _dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 }
-

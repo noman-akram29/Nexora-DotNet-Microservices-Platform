@@ -223,7 +223,7 @@ public class ProductServiceImpl : IProductService
 
     // ======================================================
     // HELPER: Auto-generate SKU from product name
-// Example: "Men's Shirt" → "ASM-XXXXXXXX"
+    // Example: "Men's Shirt" → "ASM-XXXXXXXX"
     // ======================================================
     private static string GenerateSku(string productName)
     {

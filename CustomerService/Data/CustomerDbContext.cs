@@ -9,6 +9,7 @@ public class CustomerDbContext : DbContext
 
     public DbSet<Customer> Customers { get; set; }
     public DbSet<DebtTransaction> DebtTransactions { get; set; }
+    public DbSet<CustomerOrderSpend> CustomerOrderSpends { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -53,7 +54,7 @@ public class CustomerDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Amount).HasColumnType("decimal(18,2)");
 
-            // FK → Customer (Deleting Customer does not delete transaction history)
+            // FK â†’ Customer (Deleting Customer does not delete transaction history)
             entity.HasOne(e => e.Customer)
                   .WithMany(c => c.DebtTransactions)
                   .HasForeignKey(e => e.CustomerId)
@@ -71,6 +72,14 @@ public class CustomerDbContext : DbContext
             // Supporting index: Find the original transaction from the order
             entity.HasIndex(e => e.ReferenceOrderId)
                   .HasDatabaseName("IX_DebtTransactions_ReferenceOrderId");
+        });
+        modelBuilder.Entity<CustomerOrderSpend>(entity =>
+        {
+            entity.HasKey(e => e.OrderId);
+            entity.Property(e => e.Amount).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.UpdatedAt).IsRequired();
+            entity.HasIndex(e => e.CustomerId)
+                  .HasDatabaseName("IX_CustomerOrderSpends_CustomerId");
         });
     }
 }

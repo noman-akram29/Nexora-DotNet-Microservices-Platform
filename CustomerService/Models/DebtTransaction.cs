@@ -10,30 +10,30 @@ public class DebtTransaction
 {
     public Guid Id { get; set; }
 
-   // ─── Link ─────────────────────────────────────────────
+   // Link
     public Guid CustomerId { get; set; }
     public Customer? Customer { get; set; }
 
     /// <summary>
     /// If the debt transaction arises from a specific order (e.g., COD not yet collected),
-/// record the OrderId to trace the origin of the debt.
-/// </summary>
+    /// record the OrderId to trace the origin of the debt.
+    /// </summary>
     public Guid? ReferenceOrderId { get; set; }
 
-    // ─── Operations ────────────────────────────────────────────
+    // Operations
     /// <summary>Transaction type: New debt (NewDebt) or Payment.</summary>
     public DebtTransactionType Type { get; set; }
 
     /// <summary>
     /// The transaction amount (always a POSITIVE number).
-/// The system will automatically ± to the Customer's DebtAmount depending on the Type.
+    /// The system will automatically ± to the Customer's DebtAmount depending on the Type.
     /// </summary>
     public decimal Amount { get; set; }
 
     /// <summary>Note entered by Admin when creating a receipt (e.g., "Customer pays 500k in cash").</summary>
     public string Note { get; set; } = string.Empty;
 
-    // ─── Audit ────────────────────────────────────────────────
+    // Audit
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     /// <summary>The Admin account ID that performed this transaction (for accountability).</summary>

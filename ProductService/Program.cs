@@ -27,7 +27,7 @@ builder.Services.AddScoped<IProductService, ProductServiceImpl>();
 builder.Services.AddScoped<ICategoryService, CategoryServiceImpl>();
 
 // =========================================================
-// MINIO — Upload ảnh/file (dùng IMediaService)
+// MINIO — Upload an image/file (using IMediaService)
 // =========================================================
 builder.Services.AddCommonMediaService(builder.Configuration);
 

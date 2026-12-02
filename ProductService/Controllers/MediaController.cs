@@ -33,7 +33,7 @@ public class MediaController : ControllerBase
         if (file == null || file.Length == 0)
             return BadRequest("File cannot be empty.");
 
-        // Kiểm tra định dạng file được phép
+        // Check allowed file formats
         var allowedTypes = new[] { "image/jpeg", "image/png", "image/webp", "image/gif" };
         if (!allowedTypes.Contains(file.ContentType.ToLower()))
             return BadRequest("Only image files (jpg, png, webp, gif) are accepted.");

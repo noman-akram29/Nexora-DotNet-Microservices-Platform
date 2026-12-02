@@ -16,6 +16,12 @@ builder.Services.AddDbContext<OrderDbContext>(options =>
 
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderService, OrderServiceImpl>();
+builder.Services.AddHttpClient("ProductService", client =>
+{
+var baseUrl = builder.Configuration["ProductService:BaseUrl"] ?? "http://productservice:8080";
+client.BaseAddress = new Uri(baseUrl);
+client.Timeout = TimeSpan.FromSeconds(10);
+});
 
 // 3. Configure MassTransit & RabbitMQ
 builder.Services.AddMassTransit(x =>
@@ -25,9 +31,9 @@ builder.Services.AddMassTransit(x =>
     x.AddConsumer<OrderService.Consumers.OrderUserEmailUpdatedConsumer>();
     x.AddConsumer<OrderService.Consumers.OrderPaymentSucceededConsumer>();
 
-    // ── Transactional Outbox Pattern ──────────────────────────────────────────
-// Event is saved in the DB within the same Transaction as Order → never losing an Event
-// Background Worker automatically moves the Event from the DB to RabbitMQ afterwards
+    // Transactional Outbox Pattern
+    // Event is saved in the DB within the same Transaction as Order â†’ never losing an Event
+    // Background Worker automatically moves the Event from the DB to RabbitMQ afterwards
     x.AddEntityFrameworkOutbox<OrderDbContext>(o =>
     {
         o.UsePostgres();
@@ -64,7 +70,7 @@ builder.Services.AddControllers(options =>
 .AddJsonOptions(options =>
 {
     // Allows enum serialization/deserialization by string name ("New", "Processing"...)
-// instead of the default integer (0, 1, 2...) of System.Text.Json
+    // instead of the default integer (0, 1, 2...) of System.Text.Json
     options.JsonSerializerOptions.Converters.Add(
         new System.Text.Json.Serialization.JsonStringEnumConverter()
     );

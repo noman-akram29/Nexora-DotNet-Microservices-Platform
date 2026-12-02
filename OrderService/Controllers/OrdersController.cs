@@ -28,20 +28,26 @@ public class OrdersController : ControllerBase
     [ApiMessage("Orders retrieved successfully.")]
     public async Task<ActionResult<ResultPaginationDto<OrderResponse>>> GetAllOrders([FromQuery] OrderFilterRequest filter)
     {
-        var result = await _orderService.GetPagedOrdersAsync(filter);
+        var isAdmin = User.IsInRole("ADMIN");
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!isAdmin && !Guid.TryParse(userId, out _)) return Unauthorized();
+        Guid? customerId = isAdmin ? null : Guid.Parse(userId!);
+        var result = await _orderService.GetPagedOrdersAsync(filter, customerId);
         return Ok(result);
     }
 
-    // GET: /api/orders/{id}
     [HttpGet("{id}")]
     [RequiresPermission("GET", "/api/v1/orders/{id}")]
     [ApiMessage("Order retrieved successfully.")]
     public async Task<ActionResult<OrderResponse>> GetOrderById(Guid id)
     {
-        var order = await _orderService.GetOrderByIdAsync(id);
+        var isAdmin = User.IsInRole("ADMIN");
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!isAdmin && !Guid.TryParse(userId, out _)) return Unauthorized();
+        Guid? customerId = isAdmin ? null : Guid.Parse(userId!);
+        var order = await _orderService.GetOrderByIdAsync(id, customerId);
         return Ok(order);
     }
-
     // POST: /api/orders
     [HttpPost]
     [RequiresPermission("POST", "/api/v1/orders")]

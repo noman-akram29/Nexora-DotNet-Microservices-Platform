@@ -10,5 +10,5 @@ namespace OrderService.Repository.Interface;
 public interface IOrderRepository : IGenericRepository<Order>
 {
     // Add any specific methods for Order if needed in the future
-// For example: Task<IEnumerable<Order>> GetOverdueOrdersAsync();
+    // For example: Task<IEnumerable<Order>> GetOverdueOrdersAsync();
 }

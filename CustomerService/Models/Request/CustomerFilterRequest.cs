@@ -24,7 +24,7 @@ public class CustomerFilterRequest : IValidatableObject
         set => _pageSize = (value > MaxPageSize) ? MaxPageSize : value;
     }
 
-   /// <summary>Search by Name, Phone Number, or Email (according to Impl.md)</summary>
+    /// <summary>Search by Name, Phone Number, or Email (according to Impl.md)</summary>
     public string? SearchTerm { get; set; }
 
     /// <summary>Filter by status (Active/Blocked)</summary>

@@ -53,7 +53,7 @@ public class RevenueReportCountSpec : BaseSpecification<RevenueReport>
 // Stock Snapshot Specifications
 // ======================================================
 
-/// <summary>Filter + sort + phân trang snapshot tồn kho.</summary>
+/// <summary>Filter + sort + paginate inventory snapshots.</summary>
 public class StockSnapshotFilterSpec : BaseSpecification<ProductStockSnapshot>
 {
     public StockSnapshotFilterSpec(

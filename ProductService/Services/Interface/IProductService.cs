@@ -16,7 +16,7 @@ public interface IProductService
     /// <summary>Create new product (SKU auto-generated if not entered)</summary>
     Task<ProductResponse> CreateProductAsync(CreateProductRequest request);
 
-   /// <summary>Update product information</summary>
+    /// <summary>Update product information</summary>
     Task<ProductResponse> UpdateProductAsync(Guid id, UpdateProductRequest request);
 
     /// <summary>Soft delete product (according to Impl.md: retain sales history)</summary>

@@ -25,7 +25,7 @@ public class PermissionService : IPermissionService
         _permissionCache = permissionCache;
     }
 
-    // ── GET ALL ──────────────────────────────────────────────────────────────
+    // GET ALL
 
     public async Task<ResultPaginationDto<PermissionResponse>> GetAllPermissionsAsync(PermissionFilterRequest filter)
     {
@@ -40,7 +40,7 @@ public class PermissionService : IPermissionService
             filter.PageNumber, filter.PageSize, totalCount);
     }
 
-    // ── GET BY ID ────────────────────────────────────────────────────────────
+    // GET BY ID
 
     public async Task<PermissionResponse> GetPermissionByIdAsync(Guid id)
     {
@@ -51,7 +51,7 @@ public class PermissionService : IPermissionService
         return MapToResponse(perm);
     }
 
-    // ── CREATE ───────────────────────────────────────────────────────────────
+    // CREATE
 
     public async Task<PermissionResponse> CreatePermissionAsync(CreatePermissionRequest request)
     {
@@ -77,7 +77,7 @@ public class PermissionService : IPermissionService
         return MapToResponse(permission);
     }
 
-    // ── UPDATE ───────────────────────────────────────────────────────────────
+    // UPDATE
 
     public async Task<PermissionResponse> UpdatePermissionAsync(Guid id, UpdatePermissionRequest request)
     {
@@ -110,7 +110,7 @@ public class PermissionService : IPermissionService
         return MapToResponse(perm);
     }
 
-    // ── DELETE ───────────────────────────────────────────────────────────────
+    // DELETE
 
     public async Task DeletePermissionAsync(Guid id)
     {
@@ -131,7 +131,7 @@ public class PermissionService : IPermissionService
         }
     }
 
-    // ── DROPDOWN ─────────────────────────────────────────────────────────────
+    // DROPDOWN
 
     public async Task<List<PermissionResponse>> GetDropdownAsync()
     {
@@ -152,7 +152,7 @@ public class PermissionService : IPermissionService
         return response;
     }
 
-    // ── Mapping ──────────────────────────────────────────────────────────────
+    // Mapping
 
     private static PermissionResponse MapToResponse(Permission p) => new()
     {

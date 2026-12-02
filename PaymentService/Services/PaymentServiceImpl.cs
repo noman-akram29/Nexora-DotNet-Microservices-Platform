@@ -109,9 +109,11 @@ public class PaymentServiceImpl : IPaymentService
             throw new BadRequestException($"The refund amount is invalid. Maximum refundable amount: {transaction.Amount - transaction.RefundedAmount:N0} VND.");
 
         transaction.RefundedAmount += refundAmount;
-        transaction.RefundedAt      = DateTime.UtcNow;
-        transaction.UpdatedAt       = DateTime.UtcNow;
-        transaction.Status          = PaymentStatus.Refunded;
+        transaction.RefundedAt = DateTime.UtcNow;
+        transaction.UpdatedAt = DateTime.UtcNow;
+        transaction.Status = transaction.RefundedAmount >= transaction.Amount
+            ? PaymentStatus.Refunded
+            : PaymentStatus.Success;
         if (!string.IsNullOrEmpty(note))
             transaction.FailureReason = note; // Reuse FailureReason column for refund notes
 

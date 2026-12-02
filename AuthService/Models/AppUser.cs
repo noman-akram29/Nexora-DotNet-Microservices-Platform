@@ -16,7 +16,7 @@ public class AppUser
 
     public string? RefreshToken { get; set; }
 
-    // N-1 với Role
+    // N-1 with Role
     public Guid? RoleId { get; set; }
     public Role? Role { get; set; }
 }

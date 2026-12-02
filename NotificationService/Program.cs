@@ -5,10 +5,10 @@ using NotificationService.Services.Interface;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// â”€â”€ Email Service â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Email Service
 builder.Services.AddScoped<IEmailService, EmailService>();
 
-// â”€â”€ MassTransit & RabbitMQ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// MassTransit & RabbitMQ
 builder.Services.AddMassTransit(x =>
 {
    // Register Consumer
@@ -34,7 +34,7 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-// â”€â”€ Swagger (optional, only used to view information) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Swagger (optional, only used to view information)
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 

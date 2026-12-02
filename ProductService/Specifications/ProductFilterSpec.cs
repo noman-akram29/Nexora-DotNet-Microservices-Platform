@@ -33,7 +33,7 @@ public class ProductFilterSpec : BaseSpecification<Product>
             (!fromDate.HasValue || p.CreatedAt >= fromDate.Value) &&
             (!toDate.HasValue || p.CreatedAt <= toDate.Value.AddDays(1)))
     {
-  // Include Category to get the category name
+        // Include Category to get the category name
         AddInclude(p => p.Category!);
 
         // Dynamic sorting

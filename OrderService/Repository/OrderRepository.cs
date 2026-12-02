@@ -16,9 +16,9 @@ public class OrderRepository : GenericRepository<OrderDbContext, Order>, IOrderR
     }
 
     // If any special method is needed specifically for Order, add it here
-// For example:
-// public async Task<IEnumerable<Order>> GetOverdueOrdersAsync()
-// {
-//     return await _dbSet.Where(o => o.Status == OrderStatus.New && o.CreatedAt < DateTime.UtcNow.AddDays(-3)).ToListAsync();
-// }
+    // For example:
+    // public async Task<IEnumerable<Order>> GetOverdueOrdersAsync()
+    // {
+    //     return await _dbSet.Where(o => o.Status == OrderStatus.New && o.CreatedAt < DateTime.UtcNow.AddDays(-3)).ToListAsync();
+    // }
 }

@@ -57,7 +57,7 @@ public class Product
     /// <summary>Soft delete — do not physically delete to retain sales history (Impl.md)</summary>
     public bool IsDeleted { get; set; } = false;
 
-    // ─── Navigation ───────────────────────────────────────────
+    // Navigation
     /// <summary>The entire inventory fluctuation history of this product.</summary>
     public ICollection<InventoryTransaction> InventoryTransactions { get; set; } = new List<InventoryTransaction>();
 }

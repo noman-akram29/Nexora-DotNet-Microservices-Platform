@@ -17,7 +17,7 @@ namespace CustomerService.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.23")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -89,6 +89,35 @@ namespace CustomerService.Migrations
                         .HasDatabaseName("IX_Customers_Status_CreatedAt");
 
                     b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("CustomerService.Models.CustomerOrderSpend", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsCancelled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("OrderId");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("IX_CustomerOrderSpends_CustomerId");
+
+                    b.ToTable("CustomerOrderSpends");
                 });
 
             modelBuilder.Entity("CustomerService.Models.DebtTransaction", b =>

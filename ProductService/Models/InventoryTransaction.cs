@@ -10,17 +10,17 @@ public class InventoryTransaction
 {
     public Guid Id { get; set; }
 
-    // ─── Link ─────────────────────────────────────────────
+    // Link
     public Guid ProductId { get; set; }
     public Product? Product { get; set; }
 
-   // ─── Business ────────────────────────────────────────────
-/// <summary>Type of warehouse movement.</summary>
+    // Business
+    /// <summary>Type of warehouse movement.</summary>
     public InventoryTransactionType Type { get; set; }
 
     /// <summary>
-   /// Quantity change (always POSITIVE).
-/// The system will automatically ± to Product.StockQuantity depending on Type.
+    /// Quantity change (always POSITIVE).
+    /// The system will automatically ± to Product.StockQuantity depending on Type.
     /// </summary>
     public int Quantity { get; set; }
 
@@ -31,14 +31,14 @@ public class InventoryTransaction
 
     /// <summary>
     /// Order ID causing this transaction (if any).
-/// Example: SaleOut → OrderId; ReturnIn → Cancelled OrderId.
+    /// Example: SaleOut → OrderId; ReturnIn → Cancelled OrderId.
     /// </summary>
     public Guid? ReferenceOrderId { get; set; }
 
     /// <summary>Note the reason for the adjustment (applies when Type = Adjustment).</summary>
     public string Note { get; set; } = string.Empty;
 
-    // ─── Audit ────────────────────────────────────────────────
+    // Audit
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     /// <summary>ID of the Admin performing the transaction (for Adjustment & StockIn).</summary>

@@ -17,7 +17,7 @@ public interface IAuthService
     // Users can change their own password (requires confirmation of the old password)
     Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request);
 
-    // ── OTP ──────────────────────────────────────────────────────────────────
+    // OTP
     /// <summary>Verify OTP to activate the account after registration.</summary>
     Task VerifyEmailAsync(VerifyEmailRequest request);
 

@@ -27,7 +27,7 @@ public class Customer
     /// <summary>Soft delete flag</summary>
     public bool IsDeleted { get; set; } = false;
 
-    // ─── Navigation ───────────────────────────────────────────
+    // Navigation
     /// <summary>The complete debt transaction history of this customer.</summary>
     public ICollection<DebtTransaction> DebtTransactions { get; set; } = new List<DebtTransaction>();
 }

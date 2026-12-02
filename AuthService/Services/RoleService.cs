@@ -27,7 +27,7 @@ public class RoleService : IRoleService
         _permissionCache = permissionCache;
     }
 
-    // ── GET ALL ──────────────────────────────────────────────────────────────
+    // GET ALL
 
     public async Task<ResultPaginationDto<RoleResponse>> GetAllRolesAsync(RoleFilterRequest filter)
     {
@@ -42,7 +42,7 @@ public class RoleService : IRoleService
             filter.PageNumber, filter.PageSize, totalCount);
     }
 
-    // ── GET BY ID ────────────────────────────────────────────────────────────
+    // GET BY ID
 
     public async Task<RoleResponse> GetRoleByIdAsync(Guid id)
     {
@@ -53,7 +53,7 @@ public class RoleService : IRoleService
         return MapToResponse(role);
     }
 
-    // ── CREATE ───────────────────────────────────────────────────────────────
+    // CREATE
 
     public async Task<RoleResponse> CreateRoleAsync(CreateRoleRequest request)
     {
@@ -85,7 +85,7 @@ public class RoleService : IRoleService
         return MapToResponse(role);
     }
 
-    // ── UPDATE ───────────────────────────────────────────────────────────────
+    // UPDATE
 
     public async Task<RoleResponse> UpdateRoleAsync(Guid id, UpdateRoleRequest request)
     {
@@ -140,7 +140,7 @@ public class RoleService : IRoleService
         return MapToResponse(role);
     }
 
-    // ── DELETE ───────────────────────────────────────────────────────────────
+    // DELETE
 
     public async Task DeleteRoleAsync(Guid id)
     {
@@ -159,7 +159,7 @@ public class RoleService : IRoleService
         await _cacheService.RemoveAsync(CACHE_KEY_DROPDOWN);
     }
 
-    // ── DROPDOWN ─────────────────────────────────────────────────────────────
+    // DROPDOWN
 
     public async Task<List<RoleDropdownDto>> GetDropdownAsync()
     {
@@ -180,7 +180,7 @@ public class RoleService : IRoleService
         return response;
     }
 
-    // ── Mapping ──────────────────────────────────────────────────────────────
+    // Mapping
 
     private static RoleResponse MapToResponse(Role r) => new()
     {
@@ -203,18 +203,18 @@ public class RoleService : IRoleService
         UpdatedAt = r.UpdatedAt,
     };
 
-    // ── Private Helpers ───────────────────────────────────────────────────────
+    // Private Helpers
 
     /// <summary>
-    /// Xóa Redis permission cache ("perm:{email}") của tất cả users thuộc Role.
-    /// Gọi sau khi admin thay đổi permissions của Role → hiệu lực ngay lập tức.
+    /// Delete the Redis permission cache ("perm:{email}") for all users belonging to the role.
+    /// Called after an admin changes a role's permissions → takes effect immediately.
     /// </summary>
     private async Task InvalidatePermissionCacheForRoleAsync(Guid roleId)
     {
         var emails = await _roleRepo.GetUserEmailsByRoleIdAsync(roleId);
         if (emails.Count == 0) return;
 
-        // Xóa song song tất cả key Redis cho nhanh
+        // Delete all Redis keys in parallel for faster execution
         var deleteTasks = emails.Select(email => _permissionCache.RemoveAsync(email));
         await Task.WhenAll(deleteTasks);
     }

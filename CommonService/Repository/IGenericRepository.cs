@@ -17,7 +17,7 @@ public interface IGenericRepository<T> where T : class
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     // ---- Specification Pattern ----
-/// <summary>Get a single entity according to the Specification</summary>
+    /// <summary>Get a single entity according to the Specification</summary>
     Task<T?> GetEntityWithSpec(ISpecification<T> spec, CancellationToken cancellationToken = default);
 
     /// <summary>Get the list of entities according to Specification (with filter, sort, paging)</summary>

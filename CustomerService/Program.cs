@@ -48,14 +48,14 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-// Global Exception Handler + 404 Fallback (tập trung trong CommonService)
+// Global Exception Handler + 404 Fallback (centralized within CommonService)
 builder.Services.AddCommonApiServices();
 
 builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Customer_");
 builder.Services.AddPermissionCache(builder.Configuration);
 builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 
-// Controllers + GlobalFilter tự động bọc response vào ApiResponse<T>
+// Controllers + GlobalFilter automatically wraps the response in an ApiResponse.<T>
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<CommonService.Filters.FormatResponseFilter>();

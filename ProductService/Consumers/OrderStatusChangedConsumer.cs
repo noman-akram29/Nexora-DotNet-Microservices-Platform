@@ -1,76 +1,163 @@
-using CommonService.Events;
+﻿using CommonService.Events;
 using MassTransit;
-using ProductService.Repository.Interface;
+using Microsoft.EntityFrameworkCore;
+using ProductService.Data;
+using ProductService.Models;
+using ProductService.Utils.Enum;
 
 namespace ProductService.Consumers;
 
-/// <summary>
-/// Consumer receives the OrderStatusChangedEvent from OrderService.
-/// When the order is confirmed (Processing/Completed) → deduct inventory.
-/// When the order is cancelled (Cancelled) → return inventory.
-/// </summary>
 public class OrderStatusChangedConsumer : IConsumer<OrderStatusChangedEvent>
 {
-    private readonly IProductRepository _productRepo;
+    private readonly ProductDbContext _db;
     private readonly ILogger<OrderStatusChangedConsumer> _logger;
 
-    public OrderStatusChangedConsumer(IProductRepository productRepo, ILogger<OrderStatusChangedConsumer> logger)
+    public OrderStatusChangedConsumer(
+        ProductDbContext db,
+        ILogger<OrderStatusChangedConsumer> logger)
     {
-        _productRepo = productRepo;
+        _db = db;
         _logger = logger;
     }
 
     public async Task Consume(ConsumeContext<OrderStatusChangedEvent> context)
     {
         var msg = context.Message;
+
+        if (msg.OrderId == Guid.Empty)
+            throw new InvalidOperationException("OrderStatusChangedEvent has an empty OrderId.");
+
+        if (msg.Items == null || msg.Items.Count == 0)
+            throw new InvalidOperationException($"Order {msg.OrderId} has no inventory items.");
+
+        var isSale = msg.OldStatus == "New" &&
+                     (msg.NewStatus == "Processing" || msg.NewStatus == "Completed");
+
+        var isCancellation = msg.NewStatus == "Cancelled";
+
+        if (!isSale && !isCancellation)
+            return;
+
+        var quantities = msg.Items
+            .GroupBy(x => x.ProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                Quantity = g.Sum(x => x.Quantity)
+            })
+            .ToList();
+
+        if (quantities.Any(x => x.ProductId == Guid.Empty || x.Quantity <= 0))
+            throw new InvalidOperationException($"Order {msg.OrderId} contains invalid inventory quantities.");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
+        // Serialize all inventory processing for this order.
+        await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({msg.OrderId.ToString()}, 0))");
+
+        if (isSale)
+        {
+            var alreadyProcessed = await _db.InventoryTransactions.AnyAsync(
+                x => x.ReferenceOrderId == msg.OrderId &&
+                     x.Type == InventoryTransactionType.SaleOut);
+
+            if (alreadyProcessed)
+            {
+                await transaction.CommitAsync();
+                _logger.LogInformation(
+                    "Inventory sale already processed for OrderId={OrderId}", msg.OrderId);
+                return;
+            }
+
+            foreach (var item in quantities)
+            {
+                var product = await _db.Products
+                    .SingleOrDefaultAsync(x => x.Id == item.ProductId && !x.IsDeleted)
+                    ?? throw new InvalidOperationException(
+                        $"Product {item.ProductId} not found for OrderId {msg.OrderId}.");
+
+                if (product.StockQuantity < item.Quantity)
+                    throw new InvalidOperationException(
+                        $"Insufficient stock for '{product.Name}'. Available: {product.StockQuantity}, required: {item.Quantity}.");
+
+                product.StockQuantity -= item.Quantity;
+                product.UpdatedAt = DateTime.UtcNow;
+
+                if (product.StockQuantity == 0)
+                    product.Status = ProductStatus.OutOfStock;
+
+                _db.InventoryTransactions.Add(new InventoryTransaction
+                {
+                    Id = Guid.NewGuid(),
+                    ProductId = product.Id,
+                    Type = InventoryTransactionType.SaleOut,
+                    Quantity = item.Quantity,
+                    StockAfter = product.StockQuantity,
+                    ReferenceOrderId = msg.OrderId,
+                    Note = $"Order {msg.OrderId} stock deduction",
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+        }
+        else
+        {
+            // Restore only products that were actually deducted for this order.
+            foreach (var item in quantities)
+            {
+                var saleExists = await _db.InventoryTransactions.AnyAsync(
+                    x => x.ReferenceOrderId == msg.OrderId &&
+                         x.ProductId == item.ProductId &&
+                         x.Type == InventoryTransactionType.SaleOut);
+
+                if (!saleExists)
+                    continue;
+
+                var returnExists = await _db.InventoryTransactions.AnyAsync(
+                    x => x.ReferenceOrderId == msg.OrderId &&
+                         x.ProductId == item.ProductId &&
+                         x.Type == InventoryTransactionType.ReturnIn);
+
+                if (returnExists)
+                    continue;
+
+                var sale = await _db.InventoryTransactions
+                    .FirstAsync(x => x.ReferenceOrderId == msg.OrderId &&
+                                     x.ProductId == item.ProductId &&
+                                     x.Type == InventoryTransactionType.SaleOut);
+
+                var product = await _db.Products
+                    .SingleOrDefaultAsync(x => x.Id == item.ProductId)
+                    ?? throw new InvalidOperationException(
+                        $"Product {item.ProductId} not found while cancelling OrderId {msg.OrderId}.");
+
+                var returnQuantity = sale.Quantity;
+
+                product.StockQuantity = checked(product.StockQuantity + returnQuantity);
+                product.UpdatedAt = DateTime.UtcNow;
+
+                if (product.Status == ProductStatus.OutOfStock && product.StockQuantity > 0)
+                    product.Status = ProductStatus.Active;
+
+                _db.InventoryTransactions.Add(new InventoryTransaction
+                {
+                    Id = Guid.NewGuid(),
+                    ProductId = product.Id,
+                    Type = InventoryTransactionType.ReturnIn,
+                    Quantity = returnQuantity,
+                    StockAfter = product.StockQuantity,
+                    ReferenceOrderId = msg.OrderId,
+                    Note = $"Order {msg.OrderId} cancellation restock",
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+        }
+
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
         _logger.LogInformation(
-            "[ProductService] Nhận OrderStatusChangedEvent — OrderId: {OrderId}, {OldStatus} → {NewStatus}",
+            "Inventory transaction completed for OrderId={OrderId}, OldStatus={OldStatus}, NewStatus={NewStatus}",
             msg.OrderId, msg.OldStatus, msg.NewStatus);
-
-        // When the order changes to "Processing" or "Completed" → deduct from inventory
-        if (msg.NewStatus == "Processing" || msg.NewStatus == "Completed")
-        {
-            if (msg.OldStatus == "New")
-            {
-                foreach (var item in msg.Items)
-                {
-                    try
-                    {
-                        await _productRepo.DecreaseStockAsync(item.ProductId, item.Quantity);
-                        _logger.LogInformation(
-                            "[ProductService] Subtract {Qty} from inventory ProductId={ProductId}",
-                            item.Quantity, item.ProductId);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex,
-                            "[ProductService] Error when deducting inventory ProductId={ProductId}", item.ProductId);
-                    }
-                }
-            }
-        }
-
-        // When the order is cancelled → restock inventory
-        // Only restock if the previous status was "Processing" (at that time inventory was deducted)
-        // If OldStatus is "New" then inventory was NOT deducted → no need to restock
-        if (msg.NewStatus == "Cancelled" &&
-            msg.OldStatus == "Processing")
-        {
-            foreach (var item in msg.Items)
-            {
-                try
-                {
-                    await _productRepo.IncreaseStockAsync(item.ProductId, item.Quantity);
-                    _logger.LogInformation(
-                        "[ProductService] Return {Qty} to stock ProductId={ProductId}",
-                        item.Quantity, item.ProductId);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex,
-                        "[ProductService] Error when returning inventory ProductId={ProductId}", item.ProductId);
-                }
-            }
-        }
     }
 }

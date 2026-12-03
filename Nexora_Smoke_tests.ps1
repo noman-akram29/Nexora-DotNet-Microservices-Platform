@@ -1,13 +1,14 @@
-<#
+﻿<#
 .SYNOPSIS
-  Safe, read-only smoke tests for the Nexora .NET microservices platform.
+  Non-destructive smoke tests for the Nexora .NET microservices platform.
 
 .DESCRIPTION
   Tests Docker container state, frontend reachability, API Gateway reachability,
   authentication, and selected read-only protected API routes.
 
-  This script does NOT create, update, or delete application records.
-  Credentials are requested securely at runtime and are not written to the report.
+  This script does NOT create, update, or delete business records.
+  Login POST requests may create or refresh authentication-session state.
+  Credentials are requested securely at runtime; passwords and tokens are not written to the report.
 
 .NOTES
   Run from the repository root in PowerShell.
@@ -42,8 +43,6 @@ New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
 $script:Results = [System.Collections.Generic.List[object]]::new()
 $script:AdminToken = $null
 $script:UserToken = $null
-$script:AdminLoginSucceeded = $false
-$script:UserLoginSucceeded = $false
 
 function Add-TestResult {
     param(
@@ -207,13 +206,23 @@ function Invoke-Login {
         return $null
     }
 
-    $body = New-LoginBody -Email $Email -Password $securePassword
-    $response = Invoke-Api -Method "POST" -Path "/api/v1/auth/login" -Body $body
-
-    # Clear the plaintext password reference as soon as the request is complete.
-    $body.password = $null
     $body = $null
-    $securePassword = $null
+    $response = $null
+    try {
+        $body = New-LoginBody -Email $Email -Password $securePassword
+        $response = Invoke-Api -Method "POST" -Path "/api/v1/auth/login" -Body $body
+    }
+    catch {
+        Add-TestResult "AUTH-$RoleLabel-LOGIN" "$RoleLabel login" "FAIL" $_.Exception.Message
+        return $null
+    }
+    finally {
+        # Drop references promptly. Immutable plaintext strings are reclaimed by the runtime.
+        if ($null -ne $body) { $body.password = $null }
+        $body = $null
+        if ($null -ne $securePassword) { $securePassword.Dispose() }
+        $securePassword = $null
+    }
 
     if ($response.StatusCode -eq 200) {
         $token = Get-AccessToken $response.Data
@@ -228,6 +237,34 @@ function Invoke-Login {
 
     Add-TestResult "AUTH-$RoleLabel-LOGIN" "$RoleLabel login" "FAIL" ("HTTP {0}; {1}" -f $response.StatusCode, $response.Error)
     return $null
+}
+
+function Test-FrontendRoute {
+    param(
+        [string]$Id,
+        [string]$Name,
+        [string]$Path
+    )
+
+    $uri = $FrontendUrl.TrimEnd("/") + $Path
+    try {
+        $response = Invoke-WebRequest -Uri $uri -Method GET -TimeoutSec 15 -UseBasicParsing
+        if ([int]$response.StatusCode -ge 200 -and [int]$response.StatusCode -lt 400) {
+            Add-TestResult $Id $Name "PASS" ("HTTP {0}" -f [int]$response.StatusCode)
+        }
+        else {
+            Add-TestResult $Id $Name "FAIL" ("HTTP {0}" -f [int]$response.StatusCode)
+        }
+    }
+    catch {
+        $status = Get-HttpStatusCode $_
+        if ($status -ge 200 -and $status -lt 400) {
+            Add-TestResult $Id $Name "PASS" ("HTTP {0}" -f $status)
+        }
+        else {
+            Add-TestResult $Id $Name "FAIL" ("HTTP {0}; {1}" -f $status, $_.Exception.Message)
+        }
+    }
 }
 
 function Test-ExpectedStatus {
@@ -250,11 +287,11 @@ function Test-ExpectedStatus {
     }
 }
 
-Write-Host "`n=== NEXORA SAFE SMOKE TEST ===" -ForegroundColor Cyan
+Write-Host "`n=== NEXORA NON-DESTRUCTIVE SMOKE TEST ===" -ForegroundColor Cyan
 Write-Host "API:      $BaseUrl"
 Write-Host "Frontend: $FrontendUrl"
 Write-Host "Report:   $reportPath"
-Write-Host "Mode:     READ-ONLY (GET checks + login POST only)"
+Write-Host "Mode:     NON-DESTRUCTIVE (GET checks + optional login POST)"
 Write-Host ""
 
 # 1. Docker container state
@@ -270,24 +307,9 @@ else {
         $composeOutput = & docker compose ps --format json 2>&1
         if ($LASTEXITCODE -eq 0) {
             $containers = @()
-            $composeText = ($composeOutput | Out-String).Trim()
-
-            if ($composeText) {
-                try {
-                    $parsedContainers = ConvertFrom-Json -InputObject $composeText -ErrorAction Stop
-                    $containers = @($parsedContainers)
-                }
-                catch {
-                    # Docker Compose may also emit one JSON object per line.
-                    foreach ($line in ($composeText -split "`r?`n")) {
-                        $trimmedLine = $line.Trim()
-                        if ($trimmedLine.StartsWith("{")) {
-                            try {
-                                $containers += (ConvertFrom-Json -InputObject $trimmedLine -ErrorAction Stop)
-                            }
-                            catch {}
-                        }
-                    }
+            foreach ($line in $composeOutput) {
+                if ($line -is [string] -and $line.Trim().StartsWith("{")) {
+                    try { $containers += ($line | ConvertFrom-Json) } catch {}
                 }
             }
 
@@ -331,6 +353,20 @@ else {
     }
     catch {
         Add-TestResult "UI-HOME" "Frontend home page" "FAIL" $_.Exception.Message
+    }
+}
+
+# 2b. Public Angular SSR route availability
+if (-not $SkipFrontend) {
+    $publicFrontendRoutes = @(
+        @{ Id = "UI-LOGIN"; Name = "Login route is served"; Path = "/auth/login" },
+        @{ Id = "UI-REGISTER"; Name = "Registration route is served"; Path = "/auth/register" },
+        @{ Id = "UI-VERIFY"; Name = "Email verification route is served"; Path = "/auth/verify-email" },
+        @{ Id = "UI-FORGOT"; Name = "Forgot-password route is served"; Path = "/auth/forgot-password" }
+    )
+
+    foreach ($route in $publicFrontendRoutes) {
+        Test-FrontendRoute -Id $route.Id -Name $route.Name -Path $route.Path
     }
 }
 
@@ -412,11 +448,11 @@ $skipCount = @($script:Results | Where-Object Status -eq "SKIP").Count
 $warnCount = @($script:Results | Where-Object Status -eq "WARN").Count
 
 $report = @()
-$report += "NEXORA SAFE SMOKE TEST"
+$report += "NEXORA NON-DESTRUCTIVE SMOKE TEST"
 $report += "Date: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
 $report += "API: $BaseUrl"
 $report += "Frontend: $FrontendUrl"
-$report += "Mode: READ-ONLY (login POST + GET checks; no application records modified)"
+$report += "Mode: NON-DESTRUCTIVE (login POST may update auth-session state; no business records modified)"
 $report += ""
 $report += ($script:Results | Format-Table -AutoSize | Out-String -Width 220)
 $report += ""

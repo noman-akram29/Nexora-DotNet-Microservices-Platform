@@ -1,10 +1,10 @@
-# 🛒 MicroserviceShop
+# Nexora .NET Microservices Platform
 
-A **microservices-based E-commerce platform** built with **.NET 10 (LTS)**. It demonstrates independent business services, API gateway routing, asynchronous messaging, persistence, caching, and containerized local deployment. Production readiness requires environment-specific security, resilience, observability, capacity, and operational validation.
+A containerized e-commerce platform built with **.NET 10**, **Angular 21**, and independently deployable backend services. This repository includes the Angular frontend, API gateway, business microservices, shared infrastructure, Docker Compose configuration, and application smoke tests.
 
----
+> The checked-in Compose configuration is intended for local development. Review secrets, environment settings, network exposure, storage, TLS, scaling, observability, and operational controls before deploying to production.
 
-## 📐 System Architecture
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -44,274 +44,249 @@ A **microservices-based E-commerce platform** built with **.NET 10 (LTS)**. It d
          └──────────────┘   └───────┘   └───────┘   └───────┘
 ```
 
----
+## Services
 
-## 🚀 Services Overview
+| Component | Responsibility |
+|---|---|
+| ApiGateway | Ocelot routing and JWT-protected API entry point |
+| AuthService | Registration, login, JWT access tokens, refresh sessions, roles, and permissions |
+| ProductService | Product catalog, categories, product media, and product-related events |
+| CustomerService | Customer profiles, customer media, and customer-related operations |
+| OrderService | Order creation, retrieval, lifecycle, and order events |
+| PaymentService | Payment records, payment status, and supported payment operations |
+| ReportService | Dashboard, revenue, and stock snapshot reporting |
+| NotificationService | Email notifications consumed from RabbitMQ |
+| AggregatorService | Aggregated profile and dashboard data |
+| CommonService | Shared data access, API response, validation, caching, media, and security components |
 
-| Service | Responsibility | Key Technologies |
-|---|---|---|
-| **ApiGateway** | Single entry point — request routing, JWT enforcement | Ocelot, ASP.NET Core |
-| **AggregatorService** | Aggregates data from multiple services into one response | HttpClient, ASP.NET Core |
-| **AuthService** | Registration, login, JWT issuing, roles & permissions | JWT, BCrypt, EF Core, MassTransit Outbox |
-| **ProductService** | Product catalog, categories, image upload | EF Core, S3-compatible object storage, MassTransit |
-| **OrderService** | Order lifecycle management, order events | EF Core, MassTransit, JWT Auth |
-| **PaymentService** | Payment processing and status tracking | EF Core, MassTransit |
-| **CustomerService** | Customer profile management | EF Core |
-| **NotificationService** | Email notifications triggered by domain events | MailKit, MimeKit, MassTransit |
-| **ReportService** | Business reporting and statistics | EF Core |
-| **CommonService** | Shared library: base repository, caching, exceptions, filters, events | Redis, EF Core, S3-compatible storage, JWT |
+## Technology stack
 
----
+| Area | Technology |
+|---|---|
+| Backend | .NET 10 / ASP.NET Core |
+| Data access | Entity Framework Core 10 |
+| API gateway | Ocelot |
+| Database | PostgreSQL |
+| Messaging | RabbitMQ + MassTransit |
+| Cache | Redis |
+| Object storage | MinIO (S3-compatible) |
+| Authentication | JWT Bearer, BCrypt |
+| Email | MailKit / MimeKit; Mailpit for local development |
+| Frontend | Angular 21.2.x, TypeScript |
+| Frontend state | NgRx 21.1.x |
+| UI | NG-ZORRO 21.3.x |
+| Rendering | Angular SSR |
+| Containers | Docker and Docker Compose |
 
-## 🏗️ Key Architectural Patterns
+## Repository layout
 
-### ✅ Transactional Outbox Pattern
-**AuthService** implements the **Outbox Pattern** via `MassTransit.EntityFrameworkCore`:
-
-```csharp
-x.AddEntityFrameworkOutbox<AuthDbContext>(o =>
-{
-    o.UsePostgres();  // Store events in DB — same transaction as domain write
-    o.UseBusOutbox(); // Background worker reliably forwards events to RabbitMQ
-});
+```text
+.
+├── ApiGateway/
+├── AggregatorService/
+├── AuthService/
+├── CommonService/
+├── CustomerService/
+├── NotificationService/
+├── OrderService/
+├── PaymentService/
+├── ProductService/
+├── ReportService/
+├── nexora-frontend/
+│   ├── src/
+│   ├── Dockerfile
+│   ├── package.json
+│   └── server.ts
+├── Nexora_Smoke_tests.md
+├── Nexora_Smoke_tests.ps1
+├── docker-compose.yml
+├── .env.example
+└── README.md
 ```
-> Events are **never lost** — even if RabbitMQ is temporarily unavailable at the moment of publishing.
 
-### ✅ Repository & Specification Pattern
-Each service uses a consistent data access layer with **Generic Repository** and **Specification Pattern** (defined in `CommonService`) to encapsulate complex query logic and keep controllers clean.
+## Prerequisites
 
-### ✅ Event-Driven Communication
-Services communicate asynchronously via **RabbitMQ** using **MassTransit**. Domain events (e.g., `OrderPlaced`, `PaymentCompleted`) are published and consumed by the appropriate services (e.g., `NotificationService`, `ReportService`) without tight coupling.
+- Docker Desktop with Docker Compose v2
+- .NET 10 SDK (for local backend builds)
+- Node.js 20.19+ and npm (for local frontend development; the frontend image uses Node 24)
+- PowerShell 7 recommended for the smoke-test script
 
-### ✅ Distributed Caching
-**Redis** (via `StackExchange.Redis`) is integrated through `CommonService` as a shared distributed cache layer, reducing database load for frequently accessed data.
+## Configure local environment
 
-### ✅ Centralized Shared Library
-`CommonService` acts as a shared kernel, providing:
-- `BaseRepository<T>` — generic CRUD operations
-- `ISpecification<T>` — query specification contracts
-- `ApiResponse<T>` — standardized API response wrapper
-- `FormatResponseFilter` — global response formatter
-- `PermissionInterceptor` — global permission enforcement filter
-- `IPermissionCacheService` — shared Redis-backed permission cache
-- JWT validation — required issuer, audience, signing key, and access-token purpose validation
-- Request validation — required fields, ranges, pagination, and date-range validation
-- Notification resilience — bounded message-consumer retry policy
-- `UseCommonErrorHandling()` — centralized exception middleware
+1. Copy the example environment file:
 
----
+   **PowerShell**
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-## 🛠️ Tech Stack
+   **Bash**
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Edit .env and replace every change_me placeholder with strong, unique local values. Configure the PostgreSQL/service database passwords, RabbitMQ credentials, Redis password, MinIO password, JWT secrets, and initial administrator password.
+3. Keep .env private. It is ignored by Git; never commit real credentials.
+4. The initial administrator settings are NEXORA_ADMIN_EMAIL and NEXORA_ADMIN_PASSWORD. The AuthService bootstrapper creates the initial ADMIN account when one does not already exist. Protect the configured password and change it from the example value.
+5. The Compose services currently use ASPNETCORE_ENVIRONMENT=Development. Product category and demo-product bootstrap data is gated to Development. Do not carry the development environment setting into a production deployment.
+
+.env.example documents the supported variable names and safe placeholders. The local SMTP configuration uses Mailpit at mailpit:1025; its web inbox is available at the endpoint below.
+
+## Run the complete stack
+
+Run these commands from the repository root:
+
+```powershell
+docker compose config -q
+docker compose up -d --build
+docker compose ps
+```
+
+The first build can take several minutes because Docker builds the backend services and the Angular SSR frontend.
+
+### Local endpoints
+
+| Component | Endpoint |
+|---|---|
+| Angular frontend | http://localhost:4200 |
+| API Gateway | http://localhost:5000 |
+| PostgreSQL | localhost:5555 |
+| RabbitMQ AMQP | localhost:5600 |
+| RabbitMQ Management UI | http://localhost:15673 |
+| Redis | localhost:6379 |
+| MinIO API | http://localhost:9000 |
+| MinIO Console | http://localhost:9001 |
+| Mailpit inbox | http://localhost:8025 |
+
+Credentials for PostgreSQL, RabbitMQ, Redis, and MinIO are configured through .env. Mailpit is intended for local email testing.
+
+### Useful Docker commands
+
+```powershell
+# Check service state
+docker compose ps
+
+# Follow all service logs
+docker compose logs -f
+
+# Follow selected application logs
+docker compose logs -f apigateway authservice productservice
+
+# Restart the stack
+docker compose restart
+
+# Stop containers without deleting persistent volumes
+docker compose down
+```
+
+Do not add -v to docker compose down unless you intentionally want to delete the persistent database, Redis, and MinIO volumes.
+
+## Build and run locally
 
 ### Backend
-| Category | Technology |
-|---|---|
-| Runtime | .NET 10 (LTS), C# |
-| Web Framework | ASP.NET Core Web API |
-| API Gateway | Ocelot |
-| ORM | Entity Framework Core 10 |
-| Database | PostgreSQL (per-service database) |
-| Message Broker | RabbitMQ + MassTransit 8 |
-| Distributed Cache | Redis (StackExchange.Redis) |
-| Object Storage | MinIO (S3-compatible object storage) |
-| Authentication | JWT Bearer + BCrypt password hashing |
-| Email | MailKit + MimeKit |
-| API Documentation | Swagger / Swashbuckle |
-| Containerization | Docker + Docker Compose |
 
-### Frontend (Separate Repository)
-| Category | Technology |
-|---|---|
-| Framework | Angular 18 |
-| Rendering | Angular SSR (Server-Side Rendering) |
-| State Management | NgRx (Store, Effects, DevTools) |
-| UI Library | NG-ZORRO (Ant Design for Angular) |
-| Rich Text | ngx-quill |
-| HTTP | Angular HttpClient + Interceptors |
-| Language | TypeScript |
+From the repository root:
 
----
-
-## 🗂️ Project Structure
-
-```
-MicroserviceShop/
-│
-├── ApiGateway/                 # Ocelot API Gateway
-│   ├── ocelot.json             # Route definitions for all services
-│   └── Program.cs
-│
-├── AggregatorService/          # Data aggregation across services
-│
-├── AuthService/                # Authentication & authorization
-│   ├── Config/                 # JWT & app configuration
-│   ├── Controllers/            # Auth, Role, Permission, User endpoints
-│   ├── Data/                   # AuthDbContext
-│   ├── Repository/             # User, Role, Permission repositories
-│   └── Services/               # Business logic (AuthService, TokenService...)
-│
-├── ProductService/             # Product catalog & media management
-│   ├── Consumers/              # RabbitMQ event consumers
-│   ├── Utils/                  # MinIO helpers
-│   └── Specifications/         # Query specification objects
-│
-├── OrderService/               # Order management & processing
-│   └── Consumers/              # Handles events from other services
-│
-├── PaymentService/             # Payment processing
-│   └── Consumers/
-│
-├── CustomerService/            # Customer profile management
-│
-├── NotificationService/        # Email notification via events
-│   ├── Consumers/              # Subscribes to domain events
-│   ├── Services/               # Email sending logic
-│   └── Templates/              # HTML email templates
-│
-├── ReportService/              # Business analytics & reporting
-│
-├── CommonService/              # Shared library (NuGet-style project reference)
-│   ├── Annotations/            # Custom data annotations
-│   ├── Caching/                # Redis cache abstraction
-│   ├── Events/                 # Shared domain event contracts
-│   ├── Exceptions/             # Custom exception types & middleware
-│   ├── Filters/                # Action filters (response formatter, permission)
-│   ├── Interface/              # Shared interfaces
-│   ├── Models/                 # ApiResponse<T>, pagination models
-│   ├── Repository/             # Generic base repository
-│   └── Specifications/         # ISpecification<T> base types
-│
-└── docker-compose.yml          # Application and infrastructure services
+```powershell
+dotnet restore
+dotnet build
 ```
 
----
+To run a service directly, use a separate terminal for each service and ensure its dependencies and connection strings are configured for host access. For example:
 
-## ⚙️ Getting Started
-
-### Prerequisites
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- [Node.js 20+](https://nodejs.org/) *(for frontend)*
-
-### 1. Start Infrastructure
-
-Start the application and supporting infrastructure services (PostgreSQL, RabbitMQ, Redis, MinIO object storage, and Mailpit) with one command:
-
-```bash
-docker compose up -d
+```powershell
+dotnet run --project ApiGateway
+dotnet run --project AuthService
+dotnet run --project ProductService
 ```
 
-| Component | Local endpoint | Credentials |
-|---|---|---|
-| API Gateway | `http://localhost:5000` | JWT authentication |
-| PostgreSQL | `localhost:5555` | Configure through `.env` |
-| RabbitMQ AMQP | `localhost:5600` | Configure through `.env` |
-| RabbitMQ Management UI | `http://localhost:15673` | Configure through `.env` |
-| Redis | `localhost:6379` | Configure through `.env` |
-| MinIO API | `http://localhost:9000` | Configure through `.env` |
-| MinIO Console | `http://localhost:9001` | Configure through `.env` |
-| Mailpit UI | `http://localhost:8025` | Local development email testing |
+The Compose network uses container DNS names such as postgres, rabbitmq, redis, and minio; those names are not automatically resolvable from a process running directly on the host. Use the corresponding published localhost ports and host-compatible settings for local processes.
 
-### 1b. Configure Local Secrets
+### Angular frontend
 
-Secrets are **not** stored in `appsettings.json`. Set them once with .NET user-secrets
-(stored outside the repo):
-
-```bash
-./scripts/set-dev-secrets.sh          # Linux/macOS/Git Bash
-.\scripts\set-dev-secrets.ps1         # Windows PowerShell
+```powershell
+Set-Location .\nexora-frontend
+npm ci
+npm start
 ```
 
-For Docker Compose, copy `.env.example` to `.env` and configure strong, unique values
-for the database passwords, RabbitMQ, Redis, MinIO, and JWT secrets. Configure SMTP
-credentials when using an external mail provider. The default local setup uses Mailpit.
+The Angular development server normally listens on http://localhost:4200. The frontend API base URL is configured in src/environments/environment.ts and src/environments/environment.prod.ts.
 
-Never commit `.env` or real credentials. `.env.example` contains the required variable
-names and development placeholders. Replace them before using the stack outside a
-local development environment.
+Build the production/SSR bundles:
 
-### 2. Apply Database Migrations
-
-For services running directly on your machine (outside Docker Compose), apply migrations
-for each database-backed service. When using Docker Compose, six one-shot migration
-services run before their dependent applications:
-
-- `migrate-auth`
-- `migrate-customer`
-- `migrate-product`
-- `migrate-order`
-- `migrate-payment`
-- `migrate-report`
-
-The corresponding application services wait for their migration jobs to complete
-successfully before starting.
-
-```bash
-# AuthService
-dotnet ef database update --project AuthService
-
-# ProductService
-dotnet ef database update --project ProductService
-
-# OrderService
-dotnet ef database update --project OrderService
-
-# PaymentService
-dotnet ef database update --project PaymentService
-
-# CustomerService
-dotnet ef database update --project CustomerService
-
-# ReportService
-dotnet ef database update --project ReportService
+```powershell
+npm run build
 ```
 
-### 3. Run the Services
+The Docker Compose frontend is served by the included Node/Express SSR server on container port 4000, published locally as port 4200.
 
-Open a terminal for each service and run:
+Before deploying the frontend outside the local Compose setup, configure its production API URL for the target environment. The checked-in local configuration points to the local API Gateway; a production browser must not depend on localhost:5000.
 
-```bash
-cd ApiGateway && dotnet run
-cd AuthService && dotnet run
-cd ProductService && dotnet run
-cd OrderService && dotnet run
-cd PaymentService && dotnet run
-cd CustomerService && dotnet run
-cd NotificationService && dotnet run
-cd ReportService && dotnet run
-cd AggregatorService && dotnet run
+## Authentication and API
+
+The local API base URL is:
+
+```text
+http://localhost:5000/api/v1
 ```
 
-> 💡 Use the included `.http` files (e.g., `ProductService.http`) in VS Code with the REST Client extension for quick API testing.
+Known authentication routes include:
 
----
+- POST /api/v1/auth/login
+- GET /api/v1/auth/account
 
-## 📬 API Testing
+The login response exposes the access token in the API response envelope. Authenticated API calls use the Authorization: Bearer access-token header. Refresh-session handling uses the configured refresh-token cookie. Use the current API contracts for registration, OTP verification, refresh, logout, password reset, and email update.
 
-A full **Postman collection** is included at the root of the project:
+JWT issuer and audience defaults are documented in .env.example as Nexora.Identity and Nexora.Api; use unique signing secrets outside local development.
 
+## Application smoke tests
+
+The repository includes:
+
+- Nexora_Smoke_tests.ps1 — PowerShell checks for Compose container state, frontend and gateway reachability, unauthenticated API protection, and optional ADMIN/USER authenticated API access.
+- Nexora_Smoke_tests.md — manual verification checklist for builds, authentication, frontend navigation, service behavior, messaging, infrastructure, and security.
+
+Run from the repository root:
+
+```powershell
+# Run Docker, frontend, gateway, and unauthenticated API checks;
+# prompts for the configured ADMIN password for authenticated checks.
+.\Nexora_Smoke_tests.ps1
+
+# Include USER-versus-ADMIN authorization checks.
+.\Nexora_Smoke_tests.ps1 -UserEmail "user@example.com"
+
+# Skip credential prompts and run non-authenticated checks only.
+.\Nexora_Smoke_tests.ps1 -SkipLogin
+
+# Skip individual dependency checks when needed.
+.\Nexora_Smoke_tests.ps1 -SkipDocker -SkipFrontend
 ```
-MicroserviceShop.postman_collection.json
-```
 
-Import it into [Postman](https://www.postman.com/) to test all available endpoints across all services.
+The script does not create, update, or delete business records. If login checks are enabled, it sends a login POST; this can create or refresh authentication-session state. Passwords and access tokens are not written to the report. Generated reports are written under test-results/, which is ignored by Git.
 
----
+Review Nexora_Smoke_tests.md before treating a smoke-test run as a release sign-off. A successful script run does not replace browser-based USER/ADMIN checks or end-to-end business workflow testing.
 
-## 🔐 Authentication Flow
+## Development notes
 
-```
-1. POST /api/auth/login  →  Returns Access Token (JWT) + Refresh Token
-2. Client stores tokens  →  Sends Authorization: Bearer <token> on every request
-3. API Gateway validates JWT  →  Forwards authenticated request to target service
-4. Access Token expires  →  Client calls POST /api/auth/refresh to get a new token
-5. Refresh Token expires →  User must log in again
-```
+- Product categories and demo products are seeded only when the application runs in the Development environment.
+- The initial ADMIN bootstrap uses the configured environment credentials only when an ADMIN account needs to be created.
+- MinIO stores product/customer media. Public media URLs must use the endpoint reachable by the intended client.
+- Docker Compose named volumes preserve PostgreSQL, Redis, and MinIO data when containers are stopped or recreated.
 
-> The **Transactional Outbox Pattern** in `AuthService` stores events alongside database changes and supports reliable asynchronous publishing to RabbitMQ, including recovery from transient failures.
+## Production-readiness considerations
 
----
+The included Compose setup is a local development baseline, not a production deployment specification. Before production use:
 
-## 📄 License
+- Replace all sample secrets and rotate any credentials used during development.
+- Set ASPNETCORE_ENVIRONMENT=Production and review bootstrap behavior.
+- Configure the Angular production API URL for the deployed gateway.
+- Terminate TLS and restrict service/database/object-storage ports.
+- Use managed or properly backed-up persistent storage.
+- Configure health monitoring, centralized logs, metrics, tracing, alerting, and resource limits.
+- Review authorization, CORS, cookie settings, rate limiting, image upload validation, and secret management.
+- Run dependency, container-image, and application security scans.
+
+## License
 
 This project is intended for educational and portfolio purposes.

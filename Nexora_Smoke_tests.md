@@ -1,11 +1,11 @@
 # Nexora Platform — Application Smoke Test & Verification Checklist
 
-**Project:** Nexora .NET Microservices Platform
-**Frontend:** Angular 18.2
-**Backend:** .NET 10 microservices
-**API Gateway:** `http://localhost:5000`
-**Frontend:** `http://localhost:4200`
-**Last documented verification:** 2026-12-03
+**Project:** Nexora .NET Microservices Platform  
+**Frontend:** Angular 18.2.1 (NgRx 18.1.1; NG-ZORRO 18.2.1)  
+**Backend:** .NET 10 microservices  
+**API Gateway:** `http://localhost:5000`  
+**Frontend URL:** `http://localhost:4200`  
+**Checklist updated:** 2026-12-03
 
 > Purpose: Run this checklist after code changes, builds, container restarts, or before an application release. Mark each item PASS, FAIL, or BLOCKED and record the date, tester, and evidence.
 
@@ -38,7 +38,7 @@
 | ID | Test | Expected result | Status |
 |---|---|---|---|
 | PRE-01 | Run `dotnet build` from the solution root | All application projects build successfully | |
-| PRE-02 | Run `npm run build` from `nexora-frontend` | Angular production build completes without warnings or errors | |
+| PRE-02 | Run `npm run build` from `nexora-frontend` | Angular 18.2 production/SSR build completes successfully | |
 | PRE-03 | Run `npm audit --audit-level=high` in `nexora-frontend` | No high or critical vulnerabilities | |
 | PRE-04 | Run `npm audit --omit=dev --audit-level=high` | No high or critical production dependency vulnerabilities | |
 | PRE-05 | Run `docker compose config -q` | Compose configuration validates successfully | |
@@ -52,15 +52,43 @@
 # Backend — solution root
 dotnet build
 
-# Frontend — nexora-frontend
+# Frontend — run from the repository root
+Push-Location .\nexora-frontend
+npm ci
 npm run build
 npm audit --audit-level=high
 npm audit --omit=dev --audit-level=high
+Pop-Location
 
 # Solution root
 docker compose config -q
 docker compose ps
 ```
+
+---
+
+### Automated PowerShell smoke test
+
+Run these commands from the repository root:
+
+```powershell
+# Infrastructure, frontend, gateway, and unauthenticated API checks.
+# Prompts for the ADMIN password unless -SkipLogin is supplied.
+.\Nexora_Smoke_tests.ps1
+
+# Also verify that a normal USER is denied ADMIN API routes.
+.\Nexora_Smoke_tests.ps1 -UserEmail "user@example.com"
+
+# Run checks that do not require credentials.
+.\Nexora_Smoke_tests.ps1 -SkipLogin
+
+# Skip optional infrastructure/frontend checks when unavailable.
+.\Nexora_Smoke_tests.ps1 -SkipDocker -SkipFrontend
+```
+
+Optional parameters: `-BaseUrl`, `-FrontendUrl`, `-AdminEmail`, `-UserEmail`, `-SkipDocker`, `-SkipFrontend`, and `-SkipLogin`. A timestamped report is written to `test-results/`.
+
+The script does not create, update, or delete business records. When login checks are enabled, it sends a login `POST`, which may create or refresh authentication-session state. Passwords and access tokens are not written to the report.
 
 ---
 
@@ -339,10 +367,10 @@ Frontend guards improve navigation and user experience; backend authorization re
 
 ## 13. Verification history (previously reported results)
 
-These are historical results reported during development, not a substitute for rerunning the checklist against the current build.
+These are historical results reported during development, not a substitute for rerunning the checklist against the current build. The frontend stack documented here is Angular 18.2.1, NgRx 18.1.1, and NG-ZORRO 18.2.1.
 
 - .NET solution build: passed.
-- Angular 18.2 production build: passed; 13 static routes prerendered.
+- Angular 18.2 production build: passed; 13 static routes prerendered (historical result; rerun against the current commit).
 - Angular warning `NG8107` in the order-management template: fixed by replacing `order.items?.length || 0` with `order.items.length`; subsequent build completed without that warning.
 - `npm audit --audit-level=high`: reported zero vulnerabilities.
 - `npm audit --omit=dev --audit-level=high`: reported zero vulnerabilities.

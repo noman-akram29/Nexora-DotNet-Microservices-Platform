@@ -170,9 +170,30 @@ public class MediaServiceImpl : IMediaService
     /// <summary>Get the object key (path on MinIO) from the public URL.</summary>
     private string ExtractObjectKey(string fileUrl)
     {
-        var endpoint = string.IsNullOrWhiteSpace(_settings.PublicEndpoint) ? _settings.Endpoint : _settings.PublicEndpoint;
-        var prefix = $"{(_settings.UseSSL ? "https" : "http")}://{endpoint}/{_settings.BucketName}/";
-        return fileUrl.StartsWith(prefix) ? fileUrl[prefix.Length..] : string.Empty;
+        if (!Uri.TryCreate(fileUrl, UriKind.Absolute, out var uri))
+            return string.Empty;
+
+        var scheme = _settings.UseSSL ? "https" : "http";
+        var allowedEndpoints = new[]
+        {
+            _settings.PublicEndpoint,
+            _settings.Endpoint
+        };
+
+        if (!string.Equals(uri.Scheme, scheme, StringComparison.OrdinalIgnoreCase))
+            return string.Empty;
+
+        if (!allowedEndpoints.Any(endpoint =>
+            !string.IsNullOrWhiteSpace(endpoint) &&
+            string.Equals(uri.Authority, endpoint, StringComparison.OrdinalIgnoreCase)))
+            return string.Empty;
+
+        var expectedPrefix = $"/{_settings.BucketName}/";
+
+        if (!uri.AbsolutePath.StartsWith(expectedPrefix, StringComparison.Ordinal))
+            return string.Empty;
+
+        return Uri.UnescapeDataString(uri.AbsolutePath[expectedPrefix.Length..]);
     }
 
     /// <summary>

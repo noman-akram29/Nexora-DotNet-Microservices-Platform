@@ -70,7 +70,7 @@ public class AuthServiceImpl : IAuthService
         await _userRepo.SaveChangesAsync();
 
         SetRefreshTokenCookie(refreshToken);
-        await PushPermissionsToCacheAsync(user); // ← Store permissions in Redis
+        await PushPermissionsToCacheAsync(user); // Update Redis
 
         return BuildLoginResponse(accessToken, user);
     }
@@ -104,7 +104,7 @@ public class AuthServiceImpl : IAuthService
 
         // Generate OTP and store it in Redis with a TTL of 5 minutes
         var otp = GenerateOtp();
-        await _cache.SetAsync($"otp:register:{request.Email}", otp, TimeSpan.FromMinutes(5));
+        await _cache.SetAsync($"otp:register:{request.Email.ToLowerInvariant()}", otp, TimeSpan.FromMinutes(5));
 
         // Publish UserRegistered event (CustomerService creates the profile)
         await _publishEndpoint.Publish(new UserRegisteredEvent
@@ -179,7 +179,7 @@ public class AuthServiceImpl : IAuthService
         await _userRepo.SaveChangesAsync();
 
         SetRefreshTokenCookie(newRefreshToken);
-        await PushPermissionsToCacheAsync(user); // ← Update Redis
+        await PushPermissionsToCacheAsync(user); // Update Redis
 
         return BuildLoginResponse(newAccessToken, user);
     }
@@ -207,6 +207,13 @@ public class AuthServiceImpl : IAuthService
     {
         var user = await _userRepo.GetByIdAsync(userId)
             ?? throw new NotFoundException("The account does not exist.");
+
+        // Password fields must be supplied together.
+        bool hasCurrentPassword = !string.IsNullOrWhiteSpace(request.CurrentPassword);
+        bool hasNewPassword = !string.IsNullOrWhiteSpace(request.NewPassword);
+
+        if (hasCurrentPassword != hasNewPassword)
+            throw new BadRequestException("Current password and new password must be provided together.");
 
         // If the new email is the same as the current email, skip the update.
         if (user.Email.Equals(request.Email, StringComparison.OrdinalIgnoreCase))
@@ -242,6 +249,9 @@ public class AuthServiceImpl : IAuthService
 
         await _userRepo.SaveChangesAsync();
 
+        if (hasCurrentPassword && hasNewPassword)
+            _httpContextAccessor.HttpContext?.Response.Cookies.Delete("refresh_token");
+
         await _permissionCache.RemoveAsync(previousEmail);
         await _permissionCache.RemoveAsync(user.Email);
     }
@@ -261,6 +271,8 @@ public class AuthServiceImpl : IAuthService
 
         _userRepo.Update(user);
         await _userRepo.SaveChangesAsync();
+
+        _httpContextAccessor.HttpContext?.Response.Cookies.Delete("refresh_token");
     }
 
     // Private
@@ -403,19 +415,21 @@ public class AuthServiceImpl : IAuthService
         _userRepo.Update(user);
         await _userRepo.SaveChangesAsync();
 
+        _httpContextAccessor.HttpContext?.Response.Cookies.Delete("refresh_token");
+
         // Delete the used OTP
         await _cache.RemoveAsync($"otp:reset:{request.Email.ToLowerInvariant()}");
     }
 
     /// <summary>
     /// Resend OTP.
-    /// If the old code is still valid in Redis → resend the existing code (do not generate a new one).
-    /// If it has expired → generate a new code → store it in Redis → send the email.
+    /// If the old code is still valid in Redis (resend the existing code without generating a new one).
+    /// If it has expired (generate and store a new code, then send the email).
     /// </summary>
     public async Task ResendOtpAsync(SendOtpRequest request, string otpType)
     {
         var redisKey = otpType == "REGISTER"
-            ? $"otp:register:{request.Email}"
+            ? $"otp:register:{request.Email.ToLowerInvariant()}"
             : $"otp:reset:{request.Email.ToLowerInvariant()}";
 
         // Check whether the OTP still exists in Redis.
@@ -424,12 +438,12 @@ public class AuthServiceImpl : IAuthService
         string otp;
         if (!string.IsNullOrEmpty(existingOtp))
         {
-            // If the old OTP is still valid → resend the same code.
+            // If the old OTP is still valid (resend the same code).
             otp = existingOtp;
         }
         else
         {
-            // If the OTP has expired → generate a new OTP and store it in Redis with a TTL of 5 minutes.
+            // If the OTP has expired (generate and store a new OTP).
             otp = GenerateOtp();
             await _cache.SetAsync(redisKey, otp, TimeSpan.FromMinutes(5));
         }

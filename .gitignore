@@ -26,3 +26,17 @@ secrets.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Local backups and diagnostic artifacts
+*.backup*
+*.bak
+*.diagnostic.bak
+*.log
+
+# Local smoke-test output
+/test-results/
+
+# Additional local backup and audit artifacts
+*.pre-password-session-fix
+*.bak-*
+/application-final-audit-*.txt

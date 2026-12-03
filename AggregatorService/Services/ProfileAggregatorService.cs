@@ -19,6 +19,43 @@ public class ProfileAggregatorService : IProfileAggregatorService
         _logger = logger;
     }
 
+    public async Task<(bool IsSuccess, int StatusCode, object? Data, string? Error, string Message)> GetProfileAsync(
+        string token, string userId)
+    {
+        try
+        {
+            var client = _httpClientFactory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = AuthenticationHeaderValue.Parse(token);
+
+            var customerBase = _configuration["Services:Customer"] ?? "http://localhost:5123";
+            var url = $"{customerBase}/api/v1/customers/{userId}/profile";
+
+            var response = await client.GetAsync(url);
+            var raw = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Customer profile GET failed: {Status}. {Response}",
+                    (int)response.StatusCode, raw);
+
+                return (false, (int)response.StatusCode, null, raw,
+                    "Failed to retrieve customer profile.");
+            }
+
+            using var document = JsonDocument.Parse(raw);
+            var root = document.RootElement;
+            var data = root.TryGetProperty("data", out var property)
+                ? property.Clone()
+                : root.Clone();
+
+            return (true, 200, data, null, "Profile retrieved successfully.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to retrieve profile.");
+            return (false, 500, null, ex.Message, "A system error occurred.");
+        }
+    }
     public async Task<(bool IsSuccess, int StatusCode, object? Data, string? Error, string Message)> UpdateProfileAsync(
         UpdateProfileAggregatedRequest request, string token, string userId)
     {
@@ -29,7 +66,7 @@ public class ProfileAggregatorService : IProfileAggregatorService
         var customerBase = _configuration["Services:Customer"] ?? "http://localhost:5123";
 
         var authServiceUrl = $"{authBase}/api/v1/auth/email";
-        var customerServiceUrl = $"{customerBase}/api/v1/customers/{userId}";
+        var customerServiceUrl = $"{customerBase}/api/v1/customers/{userId}/profile";
 
         var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 

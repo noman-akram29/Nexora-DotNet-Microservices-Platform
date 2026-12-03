@@ -1,4 +1,4 @@
-﻿using CommonService.Events;
+using CommonService.Events;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using ProductService.Data;
@@ -11,13 +11,16 @@ public class OrderStatusChangedConsumer : IConsumer<OrderStatusChangedEvent>
 {
     private readonly ProductDbContext _db;
     private readonly ILogger<OrderStatusChangedConsumer> _logger;
+    private readonly IPublishEndpoint _publishEndpoint;
 
     public OrderStatusChangedConsumer(
         ProductDbContext db,
-        ILogger<OrderStatusChangedConsumer> logger)
+        ILogger<OrderStatusChangedConsumer> logger,
+        IPublishEndpoint publishEndpoint)
     {
         _db = db;
         _logger = logger;
+        _publishEndpoint = publishEndpoint;
     }
 
     public async Task Consume(ConsumeContext<OrderStatusChangedEvent> context)
@@ -65,6 +68,9 @@ public class OrderStatusChangedConsumer : IConsumer<OrderStatusChangedEvent>
             if (alreadyProcessed)
             {
                 await transaction.CommitAsync();
+                foreach (var item in quantities)
+                    await PublishStockSnapshotAsync(item.ProductId);
+
                 _logger.LogInformation(
                     "Inventory sale already processed for OrderId={OrderId}", msg.OrderId);
                 return;
@@ -156,8 +162,40 @@ public class OrderStatusChangedConsumer : IConsumer<OrderStatusChangedEvent>
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
 
+        foreach (var item in quantities)
+            await PublishStockSnapshotAsync(item.ProductId);
+
         _logger.LogInformation(
             "Inventory transaction completed for OrderId={OrderId}, OldStatus={OldStatus}, NewStatus={NewStatus}",
             msg.OrderId, msg.OldStatus, msg.NewStatus);
+    }
+    private async Task PublishStockSnapshotAsync(Guid productId)
+    {
+        var product = await _db.Products
+            .Include(x => x.Category)
+            .SingleOrDefaultAsync(x => x.Id == productId)
+            ?? throw new InvalidOperationException(
+                $"Product {productId} not found while publishing stock snapshot.");
+
+        var cutoff = DateTime.UtcNow.AddDays(-30);
+
+        var sales = await _db.InventoryTransactions
+            .Where(x => x.ProductId == productId &&
+                        x.Type == InventoryTransactionType.SaleOut &&
+                        x.CreatedAt >= cutoff)
+            .ToListAsync();
+
+        await _publishEndpoint.Publish(new ProductStockChangedEvent
+        {
+            ProductId = product.Id,
+            ProductName = product.Name,
+            SKU = product.SKU,
+            CategoryName = product.Category?.Name ?? string.Empty,
+            StockQuantity = product.StockQuantity,
+            LowStockThreshold = product.LowStockThreshold,
+            SoldLast30Days = sales.Sum(x => x.Quantity),
+            LastSoldAt = sales.Count > 0 ? sales.Max(x => x.CreatedAt) : null,
+            ProcessedAt = DateTime.UtcNow
+        });
     }
 }

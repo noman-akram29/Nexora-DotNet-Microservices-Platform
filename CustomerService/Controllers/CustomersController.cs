@@ -5,6 +5,8 @@ using CustomerService.Models.Response;
 using CustomerService.Services.Interface;
 using CustomerService.Utils.Enum;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 using CommonService.Filters;
 
 namespace CustomerService.Controllers;
@@ -52,7 +54,43 @@ public class CustomersController : ControllerBase
         return StatusCode(201, customer);
     }
 
+    // GET: authenticated customer's own profile
+    [Authorize]
+    [HttpGet("{id}/profile")]
+    [ApiMessage("Profile retrieved successfully.")]
+    public async Task<ActionResult<CustomerResponse>> GetOwnProfile(Guid id)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (!Guid.TryParse(userId, out var authenticatedUserId) ||
+            authenticatedUserId != id)
+        {
+            return Forbid();
+        }
+
+        var customer = await _customerService.GetCustomerByIdAsync(id);
+        return Ok(customer);
+    }
     // PUT: /api/customers/{id}
+    [Authorize]
+    [HttpPut("{id}/profile")]
+    [ApiMessage("Profile information updated successfully.")]
+    public async Task<ActionResult<CustomerResponse>> UpdateOwnProfile(
+        Guid id, [FromBody] UpdateCustomerRequest request)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (!Guid.TryParse(userId, out var authenticatedUserId) ||
+            authenticatedUserId != id)
+        {
+            return Forbid();
+        }
+
+        var customer = await _customerService.UpdateCustomerAsync(id, request);
+        return Ok(customer);
+    }
+
+    // Admin-only customer update
     [HttpPut("{id}")]
     [RequiresPermission("PUT", "/api/v1/customers/{id}")]
     [ApiMessage("Customer information updated successfully.")]

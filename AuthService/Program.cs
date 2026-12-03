@@ -45,7 +45,7 @@ builder.Services.AddMassTransit(x =>
 
     // Transactional Outbox Pattern
     // TInstead of sending directly to RabbitMQ, the Event will be saved in the OutboxMessages table
-    // in the same Transaction with the DB update → The Event will never be lost!
+    // in the same Transaction with the DB update â†’ The Event will never be lost!
     x.AddEntityFrameworkOutbox<AuthDbContext>(o =>
     {
         o.UsePostgres();   // Use PostgreSQL
@@ -90,7 +90,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(builder.Configuration["Jwt:SecretKey"]!)),
-            ClockSkew = TimeSpan.Zero  // The default is 5 minutes — you have to set it to Zero when testing short durations
+            ClockSkew = TimeSpan.Zero  // The default is 5 minutes â€” you have to set it to Zero when testing short durations
         };
 
         // Return standard ApiResponse JSON when JWT 401/403
@@ -109,7 +109,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 return Task.CompletedTask;
             },
 
-            // 401 — Not logged in / Token expired / Invalid token
+            // 401 â€” Not logged in / Token expired / Invalid token
             OnChallenge = async context =>
             {
                 // Block the default response of the JWT middleware
@@ -133,7 +133,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 await context.Response.WriteAsJsonAsync(response);
             },
 
-            // 403 — Valid token but insufficient permissions (role-based [Authorize])
+            // 403 â€” Valid token but insufficient permissions (role-based [Authorize])
             OnForbidden = async context =>
             {
                 context.Response.StatusCode = 403;
@@ -158,6 +158,12 @@ builder.Services.AddSwaggerGen();
 
 // Pipeline
 var app = builder.Build();
+
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var authDb = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+    await AuthBootstrapper.SeedAsync(authDb, builder.Configuration);
+}
 
 app.UseCommonErrorHandling("AuthService");
 

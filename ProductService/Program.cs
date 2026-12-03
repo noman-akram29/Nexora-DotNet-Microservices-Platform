@@ -11,7 +11,7 @@ using ProductService.Services.Interface;
 var builder = WebApplication.CreateBuilder(args);
 
 // =========================================================
-// DATABASE — PostgreSQL + EF Core
+// DATABASE â€” PostgreSQL + EF Core
 // =========================================================
 builder.Services.AddDbContext<ProductDbContext>(options =>
 {
@@ -27,7 +27,7 @@ builder.Services.AddScoped<IProductService, ProductServiceImpl>();
 builder.Services.AddScoped<ICategoryService, CategoryServiceImpl>();
 
 // =========================================================
-// MINIO — Upload an image/file (using IMediaService)
+// MINIO â€” Upload an image/file (using IMediaService)
 // =========================================================
 builder.Services.AddCommonMediaService(builder.Configuration);
 
@@ -85,6 +85,31 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    await using var scope = app.Services.CreateAsyncScope();
+
+    var categoryRepository = scope.ServiceProvider
+        .GetRequiredService<ICategoryRepository>();
+
+    var categoryService = scope.ServiceProvider
+        .GetRequiredService<ICategoryService>();
+
+    await ProductCategoryBootstrapper.SeedAsync(
+        categoryRepository,
+        categoryService);
+
+    var productDb = scope.ServiceProvider
+        .GetRequiredService<ProductDbContext>();
+
+    var productService = scope.ServiceProvider
+        .GetRequiredService<IProductService>();
+
+    await ProductDemoDataBootstrapper.SeedAsync(
+        productDb,
+        productService);
+}
 
 if (app.Environment.IsDevelopment())
 {

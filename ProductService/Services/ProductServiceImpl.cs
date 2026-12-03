@@ -1,5 +1,9 @@
 using CommonService.Common;
 using CommonService.Exceptions;
+using CommonService.Events;
+using MassTransit;
+using Microsoft.EntityFrameworkCore;
+using ProductService.Data;
 using CommonService.Interface;
 using ProductService.Models;
 using ProductService.Models.Request;
@@ -16,15 +20,21 @@ public class ProductServiceImpl : IProductService
     private readonly IProductRepository _productRepo;
     private readonly ICategoryRepository _categoryRepo;
     private readonly IMediaService _mediaService;
+    private readonly ProductDbContext _db;
+    private readonly IPublishEndpoint _publishEndpoint;
 
     public ProductServiceImpl(
         IProductRepository productRepo,
         ICategoryRepository categoryRepo,
-        IMediaService mediaService)
+        IMediaService mediaService,
+        ProductDbContext db,
+        IPublishEndpoint publishEndpoint)
     {
         _productRepo = productRepo;
         _categoryRepo = categoryRepo;
         _mediaService = mediaService;
+        _db = db;
+        _publishEndpoint = publishEndpoint;
     }
 
     public async Task<ResultPaginationDto<ProductResponse>> GetPagedProductsAsync(ProductFilterRequest filter)
@@ -73,7 +83,7 @@ public class ProductServiceImpl : IProductService
         var category = await _categoryRepo.GetEntityWithSpec(categorySpec)
             ?? throw new NotFoundException($"Category not found with ID: {request.CategoryId}");
 
-        // Handle SKU — automatically generate if not entered
+        // Handle SKU â€” automatically generate if not entered
         var sku = string.IsNullOrWhiteSpace(request.SKU)
             ? GenerateSku(request.Name)
             : request.SKU.Trim().ToUpper();
@@ -115,6 +125,8 @@ public class ProductServiceImpl : IProductService
         // Attach Category to map response
         product.Category = category;
 
+        await PublishStockSnapshotAsync(product);
+
         return MapToResponse(product);
     }
 
@@ -144,7 +156,7 @@ public class ProductServiceImpl : IProductService
         product.Price = request.Price;
         product.Unit = request.Unit;
         product.LowStockThreshold = request.LowStockThreshold;
-        // Commit image from temp/ → products/ (if the URL is already products/, then CommitFileAsync returns it as is)
+        // Commit image from temp/ â†’ products/ (if the URL is already products/, then CommitFileAsync returns it as is)
         product.ThumbnailUrl = string.IsNullOrWhiteSpace(request.ThumbnailUrl)
             ? string.Empty
             : await _mediaService.CommitFileAsync(request.ThumbnailUrl, "products");
@@ -165,6 +177,8 @@ public class ProductServiceImpl : IProductService
         _productRepo.Update(product);
         await _productRepo.SaveChangesAsync();
 
+        await PublishStockSnapshotAsync(product);
+
         return MapToResponse(product);
     }
 
@@ -174,7 +188,7 @@ public class ProductServiceImpl : IProductService
         var product = await _productRepo.GetEntityWithSpec(spec)
             ?? throw new NotFoundException($"Product not found with ID: {id}");
 
-        // Soft delete — do not physically delete (according to Impl.md: keep sales history)
+        // Soft delete â€” do not physically delete (according to Impl.md: keep sales history)
         product.IsDeleted = true;
         product.UpdatedAt = DateTime.UtcNow;
 
@@ -223,8 +237,31 @@ public class ProductServiceImpl : IProductService
 
     // ======================================================
     // HELPER: Auto-generate SKU from product name
-    // Example: "Men's Shirt" → "ASM-XXXXXXXX"
+    // Example: "Men's Shirt" â†’ "ASM-XXXXXXXX"
     // ======================================================
+    private async Task PublishStockSnapshotAsync(Product product)
+    {
+        var cutoff = DateTime.UtcNow.AddDays(-30);
+
+        var sales = await _db.InventoryTransactions
+            .Where(x => x.ProductId == product.Id &&
+                        x.Type == InventoryTransactionType.SaleOut &&
+                        x.CreatedAt >= cutoff)
+            .ToListAsync();
+
+        await _publishEndpoint.Publish(new ProductStockChangedEvent
+        {
+            ProductId = product.Id,
+            ProductName = product.Name,
+            SKU = product.SKU,
+            CategoryName = product.Category?.Name ?? string.Empty,
+            StockQuantity = product.StockQuantity,
+            LowStockThreshold = product.LowStockThreshold,
+            SoldLast30Days = sales.Sum(x => x.Quantity),
+            LastSoldAt = sales.Count > 0 ? sales.Max(x => x.CreatedAt) : null,
+            ProcessedAt = DateTime.UtcNow
+        });
+    }
     private static string GenerateSku(string productName)
     {
         var words = productName
@@ -241,7 +278,7 @@ public class ProductServiceImpl : IProductService
     }
 
     // ======================================================
-    // HELPER: Map Product entity → ProductResponse
+    // HELPER: Map Product entity â†’ ProductResponse
     // ======================================================
     private static ProductResponse MapToResponse(Product p) => new()
     {

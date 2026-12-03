@@ -152,6 +152,8 @@ CreatedAt = DateTime.UtcNow,
 Items = orderItems
 };
 
+await _orderRepo.AddAsync(newOrder);
+
 await _publishEndpoint.Publish(new OrderCreatedEvent
 {
 OrderId = newOrder.Id,

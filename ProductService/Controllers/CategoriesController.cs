@@ -31,7 +31,6 @@ public class CategoriesController : ControllerBase
 
     // GET: /api/v1/categories/dropdown
     [HttpGet("dropdown")]
-    [RequiresPermission("GET", "/api/v1/categories/dropdown")]
     [ApiMessage("Categories for the dropdown retrieved successfully.")]
     public async Task<ActionResult<List<CategoryDropdownResponse>>> GetCategoryDropdown()
     {
@@ -81,7 +80,7 @@ public class CategoriesController : ControllerBase
         return Ok(null);
     }
 
-    // PATCH: /api/v1/categories/{id}/restore — Restore a category that has been soft deleted
+    // PATCH: /api/v1/categories/{id}/restore - Restore a category that has been soft deleted
     [HttpPatch("{id}/restore")]
     [RequiresPermission("PATCH", "/api/v1/categories/{id}/restore")]
     [ApiMessage("Product category restored successfully.")]

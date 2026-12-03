@@ -28,6 +28,15 @@ public class ProductsController : ControllerBase
     public async Task<ActionResult<ResultPaginationDto<ProductResponse>>> GetAllProducts(
         [FromQuery] ProductFilterRequest filter)
     {
+        if (filter.IncludeDeleted)
+        {
+            if (User.Identity?.IsAuthenticated != true)
+                return Unauthorized();
+
+            if (!User.IsInRole("ADMIN"))
+                return Forbid();
+        }
+
         var result = await _productService.GetPagedProductsAsync(filter);
         return Ok(result);
     }

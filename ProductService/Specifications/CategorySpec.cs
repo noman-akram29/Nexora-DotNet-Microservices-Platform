@@ -8,10 +8,9 @@ namespace ProductService.Specifications;
 /// </summary>
 public class CategoryByIdSpec : BaseSpecification<Category>
 {
-    public CategoryByIdSpec(Guid id, bool includeDeleted = false) 
+    public CategoryByIdSpec(Guid id, bool includeDeleted = false)
         : base(c => c.Id == id && (includeDeleted || !c.IsDeleted))
     {
-        AddInclude(c => c.Products);
     }
 }
 
@@ -26,11 +25,11 @@ public class CategoryByNameSpec : BaseSpecification<Category>
 }
 
 /// <summary>
-/// Get all categories (no pagination — list is usually small)
+/// Get all categories (no pagination â€” list is usually small)
 /// </summary>
 public class AllCategoriesSpec : BaseSpecification<Category>
 {
-    public AllCategoriesSpec(bool includeDeleted = false) 
+    public AllCategoriesSpec(bool includeDeleted = false)
         : base(c => includeDeleted || !c.IsDeleted)
     {
         AddInclude(c => c.Products);
@@ -80,7 +79,7 @@ public class CategoryFilterSpec : BaseSpecification<Category>
 }
 
 /// <summary>
-/// Only count the total number of categories (no paging) — to calculate the number of pages
+/// Only count the total number of categories (no paging) â€” to calculate the number of pages
 /// </summary>
 public class CategoryFilterCountSpec : BaseSpecification<Category>
 {
@@ -101,7 +100,7 @@ public class CategoryFilterCountSpec : BaseSpecification<Category>
 /// </summary>
 public class CategoryDropdownSpec : BaseSpecification<Category>
 {
-    public CategoryDropdownSpec() 
+    public CategoryDropdownSpec()
         : base(c => !c.IsDeleted)
     {
         AddOrderBy(c => c.Name);

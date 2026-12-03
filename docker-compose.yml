@@ -113,6 +113,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
+      NEXORA_ADMIN_EMAIL: ${NEXORA_ADMIN_EMAIL}
+      NEXORA_ADMIN_PASSWORD: ${NEXORA_ADMIN_PASSWORD}
       ConnectionStrings__AuthDb: "Host=postgres;Port=5432;Database=auth_db;Username=auth_service;Password=${AUTH_DB_PASSWORD}"
       ConnectionStrings__Redis: "redis:6379,password=${REDIS_PASSWORD}"
       RabbitMQ__Host: rabbitmq
@@ -385,5 +387,23 @@ services:
         condition: service_started
       reportservice:
         condition: service_started
+    networks:
+      - microservice_network
+
+  frontend:
+    build:
+      context: ./nexora-frontend
+      dockerfile: Dockerfile
+    image: nexora/frontend:local
+    container_name: nexora-frontend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+    ports:
+      - "127.0.0.1:4200:4000"
+    depends_on:
+      apigateway:
+        condition: service_healthy
     networks:
       - microservice_network

@@ -19,6 +19,25 @@ public class ProfileController : ControllerBase
         _profileService = profileService;
     }
 
+    [HttpGet]
+    public async Task<IActionResult> GetProfile()
+    {
+        var authHeader = Request.Headers["Authorization"].ToString();
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(authHeader) || string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var result = await _profileService.GetProfileAsync(authHeader, userId);
+
+        return StatusCode(result.StatusCode, new ApiResponse<object>
+        {
+            StatusCode = result.StatusCode,
+            Error = result.Error,
+            Message = result.Message,
+            Data = result.Data
+        });
+    }
     [HttpPut]
     public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileAggregatedRequest request)
     {

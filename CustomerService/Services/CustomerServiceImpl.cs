@@ -39,8 +39,8 @@ public class CustomerServiceImpl : ICustomerService
 
         var countSpec = new CustomerFilterCountSpec(filter.SearchTerm, filter.Status, filter.FromDate, filter.ToDate, filter.IncludeDeleted);
 
-        var customers = await _customerRepo.ListAsync(spec);
-        var totalCount = await _customerRepo.CountAsync(countSpec);
+        var customers = await _customerRepo.ListAsync(spec, filter.IncludeDeleted);
+        var totalCount = await _customerRepo.CountAsync(countSpec, filter.IncludeDeleted);
 
         var items = customers.Select(MapToResponse).ToList();
 
@@ -67,7 +67,7 @@ public class CustomerServiceImpl : ICustomerService
             await _customerRepo.EmailExistsAsync(request.Email))
             throw new BadRequestException($"Email '{request.Email}' already exists.");
 
-        // Commit avatar from temp/ → customers/ (if any)
+        // Commit avatar from temp/ â†’ customers/ (if any)
         var avatarUrl = string.IsNullOrWhiteSpace(request.AvatarUrl)
             ? null
             : await _mediaService.CommitFileAsync(request.AvatarUrl, "customers");
@@ -109,13 +109,17 @@ public class CustomerServiceImpl : ICustomerService
 
         customer.FullName = request.FullName;
         customer.Phone = request.Phone;
-        customer.Email = request.Email;
+        if (!string.IsNullOrWhiteSpace(request.Email))
+            customer.Email = request.Email;
         customer.Address = request.Address;
 
        // Commit a new avatar if available (if the URL is already "customers/", then CommitFileAsync returns it as is)
-        customer.AvatarUrl = string.IsNullOrWhiteSpace(request.AvatarUrl)
-            ? null
-            : await _mediaService.CommitFileAsync(request.AvatarUrl, "customers");
+        if (!string.IsNullOrWhiteSpace(request.AvatarUrl))
+        {
+            customer.AvatarUrl = await _mediaService.CommitFileAsync(
+                request.AvatarUrl,
+                "customers");
+        }
 
         customer.UpdatedAt = DateTime.UtcNow;
 
@@ -131,7 +135,7 @@ public class CustomerServiceImpl : ICustomerService
         var customer = await _customerRepo.GetEntityWithSpec(spec)
             ?? throw new NotFoundException($"Customer not found with ID: {id}");
 
-        // Soft delete — do not physically delete (according to Impl.md)
+        // Soft delete â€” do not physically delete (according to Impl.md)
         customer.IsDeleted = true;
         customer.UpdatedAt = DateTime.UtcNow;
 

@@ -9,6 +9,13 @@ namespace CustomerService.Repository.Interface;
 /// </summary>
 public interface ICustomerRepository : IGenericRepository<Customer>
 {
+    Task<IReadOnlyList<Customer>> ListAsync(
+        CommonService.Specifications.ISpecification<Customer> spec,
+        bool includeDeleted);
+
+    Task<int> CountAsync(
+        CommonService.Specifications.ISpecification<Customer> spec,
+        bool includeDeleted);
     /// <summary>Check if the phone number already exists (to avoid duplicates)</summary>
     Task<bool> PhoneExistsAsync(string phone, Guid? excludeId = null);
 

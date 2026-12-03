@@ -11,6 +11,32 @@ public class CustomerRepository : GenericRepository<CustomerDbContext, Customer>
     public CustomerRepository(CustomerDbContext context) : base(context)
     {
     }
+    public async Task<IReadOnlyList<Customer>> ListAsync(
+        CommonService.Specifications.ISpecification<Customer> spec,
+        bool includeDeleted)
+    {
+        IQueryable<Customer> query = includeDeleted
+            ? _context.Customers.IgnoreQueryFilters().AsNoTracking()
+            : _context.Customers.AsNoTracking();
+
+        return await CommonService.Specifications.SpecificationEvaluator<Customer>
+            .GetQuery(query, spec)
+            .ToListAsync();
+    }
+
+    public async Task<int> CountAsync(
+        CommonService.Specifications.ISpecification<Customer> spec,
+        bool includeDeleted)
+    {
+        IQueryable<Customer> query = includeDeleted
+            ? _context.Customers.IgnoreQueryFilters().AsNoTracking()
+            : _context.Customers.AsNoTracking();
+
+        if (spec.Criteria != null)
+            query = query.Where(spec.Criteria);
+
+        return await query.CountAsync();
+    }
 
     public async Task<bool> PhoneExistsAsync(string phone, Guid? excludeId = null)
     {

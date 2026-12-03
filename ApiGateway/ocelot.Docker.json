@@ -1,8 +1,24 @@
-﻿{
+{
     "Routes":  [
+                   {
+                       "UpstreamPathTemplate":  "/api/v1/categories/dropdown",
+                       "UpstreamHttpMethod":  [
+                                                  "GET"
+                                              ],
+                       "DownstreamPathTemplate":  "/api/v1/categories/dropdown",
+                       "DownstreamScheme":  "http",
+                       "DownstreamHostAndPorts":  [
+                                                      {
+                                                          "Host":  "productservice",
+                                                          "Port":  8080
+                                                      }
+                                                  ],
+                       "Priority":  100
+                   },
                    {
                        "UpstreamPathTemplate":  "/api/v1/profile",
                        "UpstreamHttpMethod":  [
+                                                  "GET",
                                                   "PUT"
                                               ],
                        "DownstreamPathTemplate":  "/api/v1/profile",

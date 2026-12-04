@@ -23,6 +23,14 @@ builder.Services.AddOcelot();
 
 var app = builder.Build();
 
+// Health endpoints are answered BEFORE Ocelot, which would otherwise try to route /health/* downstream.
+app.MapWhen(ctx => ctx.Request.Path.StartsWithSegments("/health"), health =>
+    health.Run(async ctx =>
+    {
+        ctx.Response.StatusCode = StatusCodes.Status200OK;
+        await ctx.Response.WriteAsync("Healthy");
+    }));
+
 app.UseCors(CorsConfiguration.PolicyName);
 app.UseAuthentication();
 app.UseAuthorization();

@@ -1,7 +1,10 @@
+
+using CommonService.Extensions;
 using MassTransit;
 using NotificationService.Consumers;
 using NotificationService.Services;
 using NotificationService.Services.Interface;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,7 +14,13 @@ builder.Services.AddScoped<IEmailService, EmailService>();
 // MassTransit & RabbitMQ
 builder.Services.AddMassTransit(x =>
 {
-   // Register Consumer
+    // RabbitMQ failure should make readiness Unhealthy (HTTP 503).
+    x.ConfigureHealthCheckOptions(options =>
+    {
+        options.MinimalFailureStatus = HealthStatus.Unhealthy;
+    });
+
+    // Register Consumer
     x.AddConsumer<OtpRequestedConsumer>();
 
     x.SetKebabCaseEndpointNameFormatter();
@@ -28,15 +37,18 @@ builder.Services.AddMassTransit(x =>
                 h.Password(builder.Configuration["RabbitMQ:Password"] ?? "guest");
             });
 
-       // Automatically configure the queue for all consumers
+        // Automatically configure the queue for all consumers
         cfg.UseMessageRetry(r => r.Interval(3, TimeSpan.FromSeconds(5)));
         cfg.ConfigureEndpoints(context);
     });
 });
 
-// Swagger (optional, only used to view information)
+// Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// Health checks: /health/live and /health/ready
+builder.Services.AddCommonHealthChecks();
 
 var app = builder.Build();
 
@@ -45,5 +57,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+app.MapCommonHealthChecks();
 
 app.Run();

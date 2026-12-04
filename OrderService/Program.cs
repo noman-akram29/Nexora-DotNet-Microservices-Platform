@@ -9,31 +9,43 @@ using OrderService.Services.Interface;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// =========================================================
+// DATABASE
+// =========================================================
 builder.Services.AddDbContext<OrderDbContext>(options =>
 {
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default"));
 });
 
+// =========================================================
+// REPOSITORY & SERVICES
+// =========================================================
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderService, OrderServiceImpl>();
+
+// ProductService HTTP Client
 builder.Services.AddHttpClient("ProductService", client =>
 {
-var baseUrl = builder.Configuration["ProductService:BaseUrl"] ?? "http://productservice:8080";
-client.BaseAddress = new Uri(baseUrl);
-client.Timeout = TimeSpan.FromSeconds(10);
+    var baseUrl = builder.Configuration["ProductService:BaseUrl"]
+                  ?? "http://productservice:8080";
+
+    client.BaseAddress = new Uri(baseUrl);
+    client.Timeout = TimeSpan.FromSeconds(10);
 });
 
-// 3. Configure MassTransit & RabbitMQ
+// =========================================================
+// MASSTRANSIT & RABBITMQ
+// =========================================================
 builder.Services.AddMassTransit(x =>
 {
     x.SetKebabCaseEndpointNameFormatter();
+
+    // Register Consumers
     x.AddConsumer<OrderService.Consumers.OrderUserRegisteredConsumer>();
     x.AddConsumer<OrderService.Consumers.OrderUserEmailUpdatedConsumer>();
     x.AddConsumer<OrderService.Consumers.OrderPaymentSucceededConsumer>();
 
     // Transactional Outbox Pattern
-    // Event is saved in the DB within the same Transaction as Order â†’ never losing an Event
-    // Background Worker automatically moves the Event from the DB to RabbitMQ afterwards
     x.AddEntityFrameworkOutbox<OrderDbContext>(o =>
     {
         o.UsePostgres();
@@ -52,40 +64,71 @@ builder.Services.AddMassTransit(x =>
                 h.Password(builder.Configuration["RabbitMQ:Password"] ?? "guest");
             });
 
+        // Automatically configure consumer endpoints
         cfg.ConfigureEndpoints(context);
     });
 });
 
-
-
-// Global Exception Handler + 404 Fallback (focused in CommonService)
+// =========================================================
+// COMMON API SERVICES
+// =========================================================
 builder.Services.AddCommonApiServices();
 
+// =========================================================
+// CONTROLLERS & RESPONSE FORMATTING
+// =========================================================
 builder.Services.AddControllers(options =>
 {
-  // Automatically wrap every response in the standard ApiResponse<T>
     options.Filters.Add<CommonService.Filters.FormatResponseFilter>();
     options.Filters.Add<CommonService.Filters.RequiresPermissionFilter>();
 })
 .AddJsonOptions(options =>
 {
-    // Allows enum serialization/deserialization by string name ("New", "Processing"...)
-    // instead of the default integer (0, 1, 2...) of System.Text.Json
     options.JsonSerializerOptions.Converters.Add(
         new System.Text.Json.Serialization.JsonStringEnumConverter()
     );
 });
 
-builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Order_");
+// =========================================================
+// REDIS CACHE
+// =========================================================
+builder.Services.AddCommonRedisCache(
+    builder.Configuration,
+    "MicroserviceShop_Order_");
+
 builder.Services.AddPermissionCache(builder.Configuration);
+
+// =========================================================
+// JWT AUTHENTICATION
+// =========================================================
 builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 
+// =========================================================
+// SWAGGER
+// =========================================================
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// =========================================================
+// HEALTH CHECKS
+// /health/live  = Process health (no dependency checks)
+// /health/ready = PostgreSQL + RabbitMQ + Redis
+// Redis failure = Degraded (HTTP 200)
+// RabbitMQ failure = Degraded (HTTP 200, MassTransit reports endpoint state)
+// PostgreSQL failure = Unhealthy (HTTP 503)
+// =========================================================
+builder.Services.AddCommonHealthChecks()
+    .AddDbReadiness<OrderDbContext>()
+    .AddRedisReadiness();
+
+// =========================================================
+// BUILD APPLICATION
+// =========================================================
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// =========================================================
+// MIDDLEWARE
+// =========================================================
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -97,16 +140,31 @@ app.UseCommonErrorHandling("OrderService");
 app.UseAuthentication();
 app.UseAuthorization();
 
+// =========================================================
+// ENDPOINTS
+// =========================================================
+app.MapCommonHealthChecks();
 app.MapControllers();
 
-// Automatically apply Migration on startup (Dev only or use cautiously in Prod)
-using (var scope = app.Services.CreateScope())
+// =========================================================
+// OPTIONAL DATABASE AUTO-MIGRATION
+// =========================================================
+// Production schema changes are handled by migration jobs.
+// Enable only for local experiments using Database:AutoMigrate=true.
+if (app.Configuration["Database:AutoMigrate"] == "true")
 {
-    var dbContext = scope.ServiceProvider.GetRequiredService<OrderDbContext>();
+    using var scope = app.Services.CreateScope();
+
+    var dbContext = scope.ServiceProvider
+        .GetRequiredService<OrderDbContext>();
+
     if (dbContext.Database.GetPendingMigrations().Any())
     {
         dbContext.Database.Migrate();
     }
 }
 
+// =========================================================
+// RUN
+// =========================================================
 app.Run();

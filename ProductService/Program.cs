@@ -11,7 +11,7 @@ using ProductService.Services.Interface;
 var builder = WebApplication.CreateBuilder(args);
 
 // =========================================================
-// DATABASE â€” PostgreSQL + EF Core
+// DATABASE
 // =========================================================
 builder.Services.AddDbContext<ProductDbContext>(options =>
 {
@@ -19,7 +19,7 @@ builder.Services.AddDbContext<ProductDbContext>(options =>
 });
 
 // =========================================================
-// REPOSITORY & SERVICE (Dependency Injection)
+// REPOSITORY & SERVICES
 // =========================================================
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
@@ -27,15 +27,22 @@ builder.Services.AddScoped<IProductService, ProductServiceImpl>();
 builder.Services.AddScoped<ICategoryService, CategoryServiceImpl>();
 
 // =========================================================
-// MINIO â€” Upload an image/file (using IMediaService)
+// MINIO MEDIA SERVICE
 // =========================================================
 builder.Services.AddCommonMediaService(builder.Configuration);
 
 // =========================================================
-// CACHING (Redis)
+// REDIS CACHE
 // =========================================================
-builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Product_");
+builder.Services.AddCommonRedisCache(
+    builder.Configuration,
+    "MicroserviceShop_Product_");
+
 builder.Services.AddPermissionCache(builder.Configuration);
+
+// =========================================================
+// JWT AUTHENTICATION
+// =========================================================
 builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 
 // =========================================================
@@ -43,9 +50,10 @@ builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 // =========================================================
 builder.Services.AddMassTransit(x =>
 {
-    x.AddConsumer<OrderStatusChangedConsumer>();
-
     x.SetKebabCaseEndpointNameFormatter();
+
+    // Register Consumers
+    x.AddConsumer<OrderStatusChangedConsumer>();
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -59,33 +67,58 @@ builder.Services.AddMassTransit(x =>
                 h.Password(builder.Configuration["RabbitMQ:Password"] ?? "guest");
             });
 
+        // Automatically configure consumer endpoints
         cfg.ConfigureEndpoints(context);
     });
 });
 
 // =========================================================
-// GLOBAL EXCEPTION HANDLER (.NET 8 IExceptionHandler)
+// COMMON API SERVICES
 // =========================================================
 builder.Services.AddCommonApiServices();
 
 // =========================================================
-// CONTROLLERS + GLOBAL RESPONSE FILTER
+// CONTROLLERS & RESPONSE FORMATTING
 // =========================================================
 builder.Services.AddControllers(options =>
 {
-    // Automatically wrap every response in the standard ApiResponse<T>
     options.Filters.Add<CommonService.Filters.FormatResponseFilter>();
     options.Filters.Add<CommonService.Filters.RequiresPermissionFilter>();
 });
 
+// =========================================================
+// SWAGGER
+// =========================================================
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new() { Title = "ProductService API", Version = "v1" });
+    c.SwaggerDoc("v1", new()
+    {
+        Title = "ProductService API",
+        Version = "v1"
+    });
 });
 
+// =========================================================
+// HEALTH CHECKS
+// /health/live  = Process health (no dependency checks)
+// /health/ready = PostgreSQL + RabbitMQ + Redis
+// Redis failure = Degraded (HTTP 200)
+// RabbitMQ failure = MassTransit-reported health status
+// PostgreSQL failure = Unhealthy (HTTP 503)
+// =========================================================
+builder.Services.AddCommonHealthChecks()
+    .AddDbReadiness<ProductDbContext>()
+    .AddRedisReadiness();
+
+// =========================================================
+// BUILD APPLICATION
+// =========================================================
 var app = builder.Build();
 
+// =========================================================
+// DEVELOPMENT DATA SEEDING
+// =========================================================
 if (app.Environment.IsDevelopment())
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -111,17 +144,30 @@ if (app.Environment.IsDevelopment())
         productService);
 }
 
+// =========================================================
+// SWAGGER
+// =========================================================
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
+// =========================================================
+// MIDDLEWARE
+// =========================================================
 app.UseCommonErrorHandling("ProductService");
 
 app.UseAuthentication();
 app.UseAuthorization();
 
+// =========================================================
+// ENDPOINTS
+// =========================================================
+app.MapCommonHealthChecks();
 app.MapControllers();
 
+// =========================================================
+// RUN
+// =========================================================
 app.Run();

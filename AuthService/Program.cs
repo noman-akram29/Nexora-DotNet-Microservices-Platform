@@ -157,6 +157,11 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 // Pipeline
+// Health checks: /health/live (process up) and /health/ready (DB + message bus; Redis only degrades)
+builder.Services.AddCommonHealthChecks()
+    .AddDbReadiness<AuthDbContext>()
+    .AddRedisReadiness();
+
 var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
@@ -176,6 +181,7 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapCommonHealthChecks();
 app.MapControllers();
 
 app.Run();

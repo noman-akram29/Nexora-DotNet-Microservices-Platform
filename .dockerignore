@@ -1,17 +1,24 @@
-﻿.git
-.gitignore
-.vs
-**/.vs/
-**/bin/
-**/obj/
-**/TestResults/
+﻿# Keep the build context small and free of secrets/local files.
+**/.git
+**/.vs
+**/.vscode
+**/.idea
+**/bin
+**/obj
+**/node_modules
+**/TestResults
 **/*.user
 **/*.suo
 **/*.log
-**/.DS_Store
-**/node_modules/
-.env
-.env.*
 **/.env
 **/.env.*
 **/appsettings.Development.json
+**/Properties/launchSettings.json
+# Not needed by any .NET image build
+nexora-frontend
+1.docs
+scripts
+test-results
+*.md
+*.postman_collection.json
+Nexora_Smoke_tests.*

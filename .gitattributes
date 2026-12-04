@@ -1,0 +1,12 @@
+# Store and check out LF everywhere; Linux containers and CI agents execute these files.
+* text=auto eol=lf
+*.sh        text eol=lf
+Dockerfile* text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.bat       text eol=crlf
+*.cmd       text eol=crlf
+*.png       binary
+*.jpg       binary
+*.ico       binary
+*.woff2     binary

@@ -1,47 +1,47 @@
-# Xác thực OTP qua Email (Flow B)
+# Email OTP Verification (Flow B)
 
-## Tổng quan
+## Overview
 
-Tính năng xác thực OTP qua email được thêm vào `AuthService` theo **Luồng B**:
+The email OTP verification feature was added to `AuthService` according to **Flow B**:
 
-- Khi đăng ký: User cung cấp email → Hệ thống tạo tài khoản với `IsEmailVerified = false` → Gửi OTP 6 số → User nhập OTP → Tài khoản được kích hoạt.
-- Khi quên mật khẩu: User nhập email → Nhận OTP → Nhập OTP + mật khẩu mới → Đổi thành công.
-- OTP được lưu tạm vào **Redis với TTL 5 phút**, không cần bảng DB mới.
-- Email được gửi qua **NotificationService** (microservice riêng) thông qua **RabbitMQ**.
+- When registering: The user provides an email → The system creates an account with `IsEmailVerified = false` → Sends a 6-digit OTP → The user enters the OTP → The account is activated.
+- When forgetting a password: The user enters an email → Receives an OTP → Enters the OTP and new password → Password changed successfully.
+- The OTP is temporarily stored in **Redis with a 5-minute TTL**; no new database table is required.
+- Emails are sent through **NotificationService** (a separate microservice) via **RabbitMQ**.
 
 ---
 
-## Kiến trúc
+## Architecture
 
 ```
 [Frontend]
     │
     ▼
 [AuthService]
-    ├── Sinh OTP 6 số
-    ├── Lưu Redis: otp:register:{email} hoặc otp:reset:{email}  (TTL 5 phút)
+    ├── Generate a 6-digit OTP
+    ├── Store in Redis: otp:register:{email} or otp:reset:{email}  (TTL 5 minutes)
     └── Publish OtpRequestedEvent → RabbitMQ
                                         │
                                         ▼
                                [NotificationService]  ← Consumer
                                         │
-                                        └── Gửi Email (MailKit/SMTP)
+                                        └── Send Email (MailKit/SMTP)
 ```
 
 ---
 
-## Các file thay đổi
+## Changed Files
 
 ### CommonService
 
 #### [NEW] `Events/OtpRequestedEvent.cs`
-Event được publish từ `AuthService` và consume bởi `NotificationService`.
+Event published from `AuthService` and consumed by `NotificationService`.
 
 ```csharp
 public class OtpRequestedEvent
 {
-    public string Email   { get; set; }  // Email người nhận
-    public string OtpCode { get; set; }  // Mã OTP 6 số
+    public string Email   { get; set; }  // Recipient email
+    public string OtpCode { get; set; }  // 6-digit OTP code
     public string OtpType { get; set; }  // "REGISTER" | "RESET_PASSWORD"
 }
 ```
@@ -51,31 +51,31 @@ public class OtpRequestedEvent
 ### AuthService
 
 #### [MODIFY] `Models/AppUser.cs`
-Thêm field theo dõi trạng thái xác thực email:
+Adds a field that tracks the email verification status:
 ```csharp
 public bool IsEmailVerified { get; set; } = false;
 ```
 
 #### [NEW] `Models/Request/SendOtpRequest.cs`
-Request body cho API gửi OTP:
+Request body for the OTP sending API:
 ```csharp
 public class SendOtpRequest { string Email; }
 ```
 
 #### [NEW] `Models/Request/VerifyEmailRequest.cs`
-Request body cho API xác minh OTP khi đăng ký:
+Request body for the API that verifies the OTP during registration:
 ```csharp
 public class VerifyEmailRequest { string Email; string OtpCode; }
 ```
 
 #### [MODIFY] `Models/Request/ResetPasswordRequest.cs`
-Request body cho API đặt lại mật khẩu:
+Request body for the password reset API:
 ```csharp
 public class ResetPasswordRequest { string Email; string OtpCode; string NewPassword; }
 ```
 
 #### [MODIFY] `Services/Interface/IAuthService.cs`
-Thêm 4 method signature mới:
+Adds 4 new method signatures:
 ```csharp
 Task SendOtpRegisterAsync(SendOtpRequest request);
 Task VerifyEmailAsync(VerifyEmailRequest request);
@@ -85,20 +85,20 @@ Task ResetPasswordAsync(ResetPasswordRequest request);
 
 #### [MODIFY] `Services/AuthServiceImpl.cs`
 
-**Thay đổi `LoginAsync`:** Chặn login nếu `IsEmailVerified = false`:
+**Change `LoginAsync`:** Block login if `IsEmailVerified = false`:
 ```csharp
 if (!user.IsEmailVerified)
-    throw new BadRequestException("Tài khoản chưa được xác thực email...");
+    throw new BadRequestException("The account has not been verified by email...");
 ```
 
-**4 method OTP mới:**
+**4 new OTP methods:**
 
-| Method | Chức năng |
+| Method | Function |
 |---|---|
-| `SendOtpRegisterAsync` | Kiểm tra email chưa tồn tại → sinh OTP → lưu Redis → publish event |
-| `VerifyEmailAsync` | Lấy OTP từ Redis → so sánh → set `IsEmailVerified = true` → xóa OTP |
-| `SendOtpResetPasswordAsync` | Tìm user → sinh OTP → lưu Redis → publish event |
-| `ResetPasswordAsync` | Lấy OTP từ Redis → so sánh → BCrypt hash mật khẩu mới → xóa OTP |
+| `SendOtpRegisterAsync` | Check that the email does not exist → generate OTP → save to Redis → publish event |
+| `VerifyEmailAsync` | Retrieve the OTP from Redis → compare it → set `IsEmailVerified = true` → delete the OTP |
+| `SendOtpResetPasswordAsync` | Find the user → generate OTP → save to Redis → publish event |
+| `ResetPasswordAsync` | Retrieve the OTP from Redis → compare it → BCrypt hash the new password → delete the OTP |
 
 **Private helper:**
 ```csharp
@@ -107,47 +107,47 @@ private static string GenerateOtp()
 ```
 
 #### [MODIFY] `Controllers/AuthController.cs`
-4 endpoint mới (tất cả `[AllowAnonymous]`):
+4 new endpoints (all `[AllowAnonymous]`):
 
-| Method | Route | Chức năng |
+| Method | Route | Function |
 |---|---|---|
-| `POST` | `/api/v1/auth/send-otp-register` | Gửi OTP xác thực email đăng ký |
-| `POST` | `/api/v1/auth/verify-email` | Xác minh OTP → kích hoạt tài khoản |
-| `POST` | `/api/v1/auth/send-otp-reset` | Gửi OTP đặt lại mật khẩu |
-| `POST` | `/api/v1/auth/reset-password` | Xác minh OTP → đổi mật khẩu mới |
+| `POST` | `/api/v1/auth/send-otp-register` | Send OTP to verify registration email |
+| `POST` | `/api/v1/auth/verify-email` | Verify OTP → activate account |
+| `POST` | `/api/v1/auth/send-otp-reset` | Send OTP to reset password |
+| `POST` | `/api/v1/auth/reset-password` | Verify OTP → change to new password |
 
 ---
 
 ## Database Migration
 
-Do `IsEmailVerified` được thêm vào `AppUser`, cần chạy migration:
+Because `IsEmailVerified` was added to `AppUser`, run the migration:
 
 ```bash
-# Cài đặt dotnet-ef nếu chưa có
+# Install dotnet-ef if it is not already available
 dotnet tool install --global dotnet-ef --version 8.0.*
 
-# Trong thư mục AuthService
+# Inside the AuthService directory
 dotnet ef migrations add AddIsEmailVerified
 dotnet ef database update
 ```
 
-> ⚠️ Lưu ý: `dotnet ef database update` yêu cầu PostgreSQL đang chạy (`docker-compose up -d`)
+> ⚠️ Note: `dotnet ef database update` requires PostgreSQL to be running (`docker-compose up -d`)
 
 ---
 
 ## Redis Keys
 
-| Key | TTL | Mục đích |
+| Key | TTL | Purpose |
 |---|---|---|
-| `otp:register:{email}` | 5 phút | OTP đăng ký tài khoản |
-| `otp:reset:{email}` | 5 phút | OTP đặt lại mật khẩu |
+| `otp:register:{email}` | 5 minutes | Account registration OTP |
+| `otp:reset:{email}` | 5 minutes | Password reset OTP |
 
-OTP bị xóa ngay lập tức sau khi dùng thành công (chỉ dùng được 1 lần).
+The OTP is deleted immediately after successful use (it can only be used once).
 
 ---
 
-## Các bước tiếp theo (TODO)
+## Next Steps (TODO)
 
-- [ ] Tạo `NotificationService` mới để consume `OtpRequestedEvent` và gửi email thật qua SMTP (MailKit).
-- [ ] Cập nhật Frontend Angular: thêm luồng OTP vào trang Đăng ký và trang Quên mật khẩu.
-- [ ] Cân nhắc thêm giới hạn số lần nhập OTP sai (Rate Limiting) để bảo mật.
+- [ ] Create a new `NotificationService` to consume `OtpRequestedEvent` and send real email through SMTP (MailKit).
+- [ ] Update the Angular frontend: add the OTP flow to the Registration and Forgot Password pages.
+- [ ] Consider adding a limit on the number of incorrect OTP entries (Rate Limiting) for security.

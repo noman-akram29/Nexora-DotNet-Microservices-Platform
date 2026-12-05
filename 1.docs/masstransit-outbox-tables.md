@@ -1,59 +1,59 @@
-# MassTransit Outbox Tables — Giải thích chi tiết
+# MassTransit Outbox Tables — Detailed explanation
 
-> **Ví dụ xuyên suốt:** Người dùng đăng ký tài khoản → AuthService publish `UserRegisteredEvent` → CustomerService & OrderService nhận và lưu data.
-
----
-
-## Tại sao cần Outbox?
-
-### Kịch bản KHÔNG có Outbox (nguy hiểm)
-
-```
-1. AuthService: INSERT User vào DB          ✅ OK
-2. AuthService: SaveChangesAsync()          ✅ OK  ← User đã trong DB
-3. AuthService: Publish(UserRegisteredEvent) ← RabbitMQ đột ngột DOWN
-   → ❌ Event mất vĩnh viễn!
-   → Customer/CustomerProfile không bao giờ được tạo
-   → DB bị inconsistent với các service khác
-```
-
-### Kịch bản CÓ Outbox (an toàn)
-
-```
-1. AuthService: INSERT User vào DB
-2. AuthService: Publish(event)              ← Ghi vào OutboxMessages (chưa gửi RabbitMQ)
-3. AuthService: SaveChangesAsync()          ← 1 transaction: User + OutboxMessage cùng lưu
-    ↓ (Background Worker mỗi 10s hoặc ngay lập tức)
-4. Worker đọc OutboxMessages → gửi lên RabbitMQ
-5. Gửi thành công → Xóa bản ghi khỏi OutboxMessages
-```
-
-Nếu RabbitMQ DOWN ở bước 4 → OutboxMessages vẫn còn → Worker thử lại → **Không bao giờ mất event!**
+> **Example throughout:** User registers account → AuthService publish `UserRegisteredEvent` → CustomerService & OrderService receives and saves data.
 
 ---
 
-## Bảng 1: `OutboxMessages`
+## Why need Outbox?
 
-**Nhiệm vụ:** Kho chứa tạm event đang chờ gửi lên RabbitMQ.
+### Scenario WITHOUT Outbox (dangerous)
 
-### Các cột quan trọng
+```
+1. AuthService: INSERT User into DB          ✅ OK
+2. AuthService: SaveChangesAsync()          ✅ OK  ← User is already in the DB
+3. AuthService: Publish(UserRegisteredEvent) ← RabbitMQ suddenly DOWN
+   → ❌ Event lost permanently!
+   → Customer/CustomerProfile is never created
+   → DB becomes inconsistent with other services
+```
 
-| Cột              | Kiểu                | Ý nghĩa                                                                                |
+### Scenario WITH Outbox (safe)
+
+```
+1. AuthService: INSERT User into DB
+2. AuthService: Publish(event)              ← Write to OutboxMessages (not sent to RabbitMQ yet)
+3. AuthService: SaveChangesAsync()          ← 1 transaction: User + OutboxMessage saved together
+    ↓ (Background Worker every 10s or immediately)
+4. Worker reads OutboxMessages → sends to RabbitMQ
+5. Sent successfully → Delete record from OutboxMessages
+```
+
+If RabbitMQ DOWN in step 4 → OutboxMessages still exist → Worker tries again → **Never lose an event!**
+
+---
+
+## Table 1: `OutboxMessages`
+
+**Task:** Temporary store of events waiting to be sent to RabbitMQ.
+
+### Important columns
+
+| Column | Type | Meaning |
 | ---------------- | ------------------- | -------------------------------------------------------------------------------------- |
-| `SequenceNumber` | `bigint` (PK, auto) | Số thứ tự tăng dần — Worker xử lý theo thứ tự này (FIFO)                               |
-| `MessageId`      | `uuid`              | ID duy nhất của message — tránh gửi trùng                                              |
-| `MessageType`    | `text`              | Tên đầy đủ của event class. VD: `urn:message:CommonService.Events:UserRegisteredEvent` |
-| `Body`           | `text` (JSON)       | Toàn bộ nội dung event được serialize thành JSON                                       |
-| `Destination`    | `text` (URI)        | Exchange/queue trên RabbitMQ sẽ nhận message này                                       |
-| `SentTime`       | `timestamp`         | Thời điểm tạo message                                                                  |
-| `EnqueueTime`    | `timestamp?`        | Nếu có → delay delivery (gửi sau X phút)                                               |
-| `Headers`        | `text?` (JSON)      | Metadata bổ sung (correlation ID, trace ID...)                                         |
-| `ContentType`    | `text`              | Định dạng serialize. Thường là `application/vnd.masstransit+json`                      |
-| `OutboxId`       | `uuid?`             | FK liên kết với `OutboxStates`                                                         |
-| `ConversationId` | `uuid?`             | Dùng để trace toàn bộ luồng của 1 request                                              |
-| `CorrelationId`  | `uuid?`             | Liên kết các event trong 1 business workflow                                           |
+| `SequenceNumber` | `bigint` (PK, auto) | Ascending order number — Worker processes in this order (FIFO) |
+| `MessageId` | `uuid` | Unique message ID — avoid duplicate sending |
+| `MessageType` | `text` | Full name of event class. For example: `urn:message:CommonService.Events:UserRegisteredEvent` |
+| `Body` | `text` (JSON) | The entire event content is serialized into JSON |
+| `Destination` | `text` (URI) | Exchange/queue on RabbitMQ will receive this message |
+| `SentTime` | `timestamp` | Time to create message |
+| `EnqueueTime` | `timestamp?` | If yes → delay delivery (send after X minutes) |
+| `Headers` | `text?` (JSON) | Additional metadata (correlation ID, trace ID...) |
+| `ContentType` | `text` | Serialize format. Usually `application/vnd.masstransit+json` |
+| `OutboxId` | `uuid?` | FK links to `OutboxStates` |
+| `ConversationId` | `uuid?` | Used to trace the entire flow of a request |
+| `CorrelationId` | `uuid?` | Link events in a business workflow |
 
-### Ví dụ bản ghi thực tế
+### Actual record example
 
 ```json
 SequenceNumber : 1
@@ -69,72 +69,72 @@ Destination    : "rabbitmq://localhost/CommonService.Events:UserRegisteredEvent"
 SentTime       : "2025-02-27T08:00:00Z"
 ```
 
-> **Lưu ý:** Bảng này thường **TRỐNG** trong điều kiện bình thường vì Worker xử lý rất nhanh (< 1 giây). Chỉ thấy data khi RabbitMQ bị down.
+> **Note:** This table is usually **BLANK** under normal conditions because the Worker processes very quickly (< 1 second). Only see data when RabbitMQ is down.
 
 ---
 
-## Bảng 2: `OutboxStates`
+## Table 2: `OutboxStates`
 
-**Nhiệm vụ:** Theo dõi trạng thái xử lý để tránh gửi trùng khi chạy nhiều instance.
+**Task:** Monitor processing status to avoid duplicate submissions when running multiple instances.
 
-### Vấn đề nó giải quyết
+### The problem it solves
 
-Nếu chạy 2 instance `AuthService` song song, cả 2 Worker đều đọc OutboxMessages → gửi event 2 lần → Consumer xử lý 2 lần → data trùng!
+If running 2 `AuthService` instances in parallel, both Workers read OutboxMessages → send event twice → Consumer processes twice → duplicate data!
 
-`OutboxStates` dùng cơ chế **Pessimistic Lock** (khóa DB row) để chỉ 1 Worker được xử lý tại 1 thời điểm.
+`OutboxStates` uses **Pessimistic Lock** (DB row lock) mechanism so that only 1 Worker can be processed at a time.
 
-### Các cột quan trọng
+### Important columns
 
-| Cột                  | Kiểu         | Ý nghĩa                                                                     |
+| Column | Type | Meaning |
 | -------------------- | ------------ | --------------------------------------------------------------------------- |
-| `OutboxId`           | `uuid` (PK)  | ID của batch xử lý                                                          |
-| `LockId`             | `uuid`       | ID instance đang giữ lock — instance khác thấy lock này sẽ bỏ qua           |
-| `Created`            | `timestamp`  | Thời điểm tạo OutboxState                                                   |
-| `Delivered`          | `timestamp?` | Thời điểm hoàn thành delivery. `null` = đang xử lý hoặc chưa xử lý          |
-| `LastSequenceNumber` | `bigint?`    | SequenceNumber cuối đã xử lý — Worker tiếp tục từ đây, không đọc lại từ đầu |
-| `RowVersion`         | `bytea?`     | Optimistic concurrency control — tránh race condition khi update            |
+| `OutboxId` | `uuid` (PK) | ID of the processing batch |
+| `LockId` | `uuid` | ID the instance holding the lock — other instances that see this lock will ignore |
+| `Created` | `timestamp` | When to create OutboxState |
+| `Delivered` | `timestamp?` | Delivery completion time. `null` = processing or not processing |
+| `LastSequenceNumber` | `bigint?` | Last SequenceNumber processed — Worker continues from here, does not read from the beginning |
+| `RowVersion` | `bytea?` | Optimistic concurrency control — avoid race conditions when updating |
 
 ---
 
-## Bảng 3: `InboxStates`
+## Table 3: `InboxStates`
 
-**Nhiệm vụ:** Ghi nhớ event đã xử lý để chống Consumer nhận trùng (Idempotency).
+**Task:** Remember processed events to prevent Consumers from receiving duplicate messages (Idempotency).
 
-### Vấn đề nó giải quyết
+### The problem it solves
 
-RabbitMQ dùng **"At-least-once delivery"** — đảm bảo event đến ít nhất 1 lần, nhưng **có thể đến 2 lần** (do mạng chập chờn, consumer ack fail...).
+RabbitMQ uses **"At-least-once delivery"** — ensuring the event arrives at least once, but **can arrive twice** (due to network instability, consumer ack failure...).
 
-Không có `InboxStates`:
-
-```
-Event UserRegisteredEvent đến lần 1 → Tạo Customer ✅
-Event UserRegisteredEvent đến lần 2 → Tạo Customer trùng ❌
-```
-
-Có `InboxStates`:
+Without `InboxStates`:
 
 ```
-Event đến lần 1 → Tạo Customer → Ghi MessageId vào InboxStates ✅
-Event đến lần 2 → Kiểm tra InboxStates → MessageId đã có → Bỏ qua ✅
+Event UserRegisteredEvent arrives 1st time → Create Customer ✅
+Event UserRegisteredEvent arrives 2nd time → Duplicate Customer ❌
 ```
 
-### Các cột quan trọng
+The `InboxStates` table contains:
 
-| Cột                  | Kiểu         | Ý nghĩa                                                       |
+```
+Event arrives 1st time → Create Customer → Record MessageId in InboxStates ✅
+Event arrives 2nd time → Check InboxStates → MessageId already exists → Ignore ✅
+```
+
+### Important columns
+
+| Column | Type | Meaning |
 | -------------------- | ------------ | ------------------------------------------------------------- |
-| `MessageId`          | `uuid`       | ID của event đã nhận (PK kết hợp với ConsumerId)              |
-| `ConsumerId`         | `uuid`       | ID của Consumer class nhận event — mỗi Consumer có 1 ID riêng |
-| `LockId`             | `uuid`       | Lock để tránh 2 instance xử lý cùng message                   |
-| `Received`           | `timestamp`  | Thời điểm nhận message                                        |
-| `ReceiveCount`       | `int`        | Đếm số lần thử nhận (tăng lên nếu bị retry)                   |
-| `Consumed`           | `timestamp?` | Thời điểm xử lý thành công. `null` = đang xử lý               |
-| `Delivered`          | `timestamp?` | Thời điểm ack về RabbitMQ                                     |
-| `ExpirationTime`     | `timestamp?` | Sau thời gian này, bản ghi được cleanup tự động               |
-| `LastSequenceNumber` | `bigint?`    | Sync với OutboxMessages nếu dùng request/response pattern     |
+| `MessageId` | `uuid` | ID of the received event (PK combined with ConsumerId) |
+| `ConsumerId` | `uuid` | ID of the Consumer class that receives the event — each Consumer has a unique ID |
+| `LockId` | `uuid` | Lock to avoid 2 instances processing the same message |
+| `Received` | `timestamp` | Time to receive message |
+| `ReceiveCount` | `int` | Count the number of reception attempts (increased if there is a retry) |
+| `Consumed` | `timestamp?` | Time of successful processing. `null` = processing |
+| `Delivered` | `timestamp?` | When to ack about RabbitMQ |
+| `ExpirationTime` | `timestamp?` | After this time, the record is automatically cleaned up |
+| `LastSequenceNumber` | `bigint?` | Sync with OutboxMessages if using request/response pattern |
 
 ---
 
-## Tổng quan flow đầy đủ
+## Full flow overview
 
 ```
 [AuthService]
@@ -142,41 +142,41 @@ Event đến lần 2 → Kiểm tra InboxStates → MessageId đã có → Bỏ 
          ↓ SaveChangesAsync() — 1 transaction
     [OutboxMessages]: { Body: {...}, Destination: "rabbitmq://.../user-registered" }
     [OutboxStates]:   { LockId: "instance-1", LastSequenceNumber: null }
-         ↓ Background Worker (vài giây)
+         ↓ Background Worker (a few seconds)
     [RabbitMQ Exchange: CommonService.Events:UserRegisteredEvent]
          ↓ Fan-out
     ┌────────────────────────────┬────────────────────────────────┐
     ▼                            ▼
 [CustomerService queue]    [OrderService queue]
 [InboxStates]: MessageId   [InboxStates]: MessageId
-→ Tạo Customer             → Tạo CustomerProfile
-         ↓ Xóa khỏi OutboxMessages sau khi gửi thành công
-    [OutboxMessages]: TRỐNG ← Bình thường!
+→ Create Customer             → Create CustomerProfile
+         ↓ Delete from OutboxMessages after successful delivery
+    [OutboxMessages]: EMPTY ← Normal!
 ```
 
 ---
 
-## Cách test Outbox
+## How to test Outbox
 
 ```cmd
-# Pause RabbitMQ (PostgreSQL vẫn chạy bình thường)
+# Pause RabbitMQ (PostgreSQL still runs normally)
 docker pause rabbitmq
 
-# Đăng ký tài khoản mới
-# → Vào DB xem OutboxMessages sẽ có bản ghi đang chờ ✅
+# Register a new account
+# → Go to DB to see OutboxMessages and there will be a record waiting ✅
 
 # Resume RabbitMQ
 docker unpause rabbitmq
-# → Worker tự gửi, OutboxMessages tự xóa
-# → CustomerService & OrderService nhận event và lưu data ✅
+# → Worker sends itself, OutboxMessages automatically deletes
+# → CustomerService & OrderService receives events and stores data ✅
 ```
 
 ---
 
 ## Default timing
 
-| Tham số            | Mặc định | Tùy chỉnh                                   |
+| Parameters | Default | Customize |
 | ------------------ | -------- | ------------------------------------------- |
-| Query interval     | 10 giây  | `o.QueryDelay = TimeSpan.FromSeconds(5)`    |
+| Query interval | 10 seconds | `o.QueryDelay = TimeSpan.FromSeconds(5)` |
 | Message batch size | 100      | `o.MessageDeliveryLimit = 50`               |
-| Query timeout      | 30 giây  | `o.QueryTimeout = TimeSpan.FromSeconds(15)` |
+| Query timeout | 30 seconds | `o.QueryTimeout = TimeSpan.FromSeconds(15)` |

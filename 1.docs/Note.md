@@ -1,6 +1,6 @@
-Blacklist Token
-Huỷ hàng loạt token
-Inport file
+Token Blacklist
+Bulk cancel tokens
+Import file
 Export file
-MinIO để lưu trữ video, ảnh
-Giới hạn thiết bị đăng nhập
+Use MinIO to store videos and images
+Limit the number of devices that can log in

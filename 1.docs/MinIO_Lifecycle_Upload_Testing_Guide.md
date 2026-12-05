@@ -1,69 +1,69 @@
-# Hướng dẫn Test: Chiến lược Upload Ảnh với MinIO Lifecycle Policy
+# Test Guide: Image Upload Strategy with MinIO Lifecycle Policy
 
-## Tổng quan luồng hoạt động
+## Activity flow overview
 
 ```
-[FE Upload ảnh]
+[FE Upload Image]
       │
       ▼
 POST /api/v1/media/upload
-      │  (Upload vào temp/)
+      │  (Upload to temp/)
       ▼
-MinIO: shop-media/temp/{guid}.jpg   ← sẽ tự xóa sau 24h nếu không commit
+MinIO: shop-media/temp/{guid}.jpg   ← automatically deleted after 24h if not committed
       │
-      ▼ (Khi user submit form Tạo/Sửa Product)
+      ▼ (When the user submits the Create/Edit Product form)
 POST /api/v1/products
       │  (BeforeSave: CommitFileAsync)
       ▼
-MinIO: shop-media/products/{guid}.jpg  ← file thật, bền vững
+MinIO: shop-media/products/{guid}.jpg  ← permanent file
       │
-      ▼ (Lưu URL này vào DB)
+      ▼ (Save this URL to the DB)
 PostgreSQL: products.thumbnail_url = "http://localhost:9000/shop-media/products/..."
 ```
 
-> **Lợi ích chính:** Ảnh upload rồi bỏ (user thoát form, không submit) sẽ bị **MinIO tự dọn sau 24h** — không cần cron job hay xử lý thủ công.
+> **Main benefit:** Photos uploaded and abandoned (user exits form, not submitted) will be automatically cleaned up by **MinIO after 24 hours** — no need for cron job or manual processing.
 
 ---
 
-## Điều kiện tiên quyết
+## Prerequisites
 
-Trước khi test, đảm bảo các service sau đang chạy:
+Before testing, ensure the following services are running:
 
 ```bash
-# Khởi động MinIO + Database + RabbitMQ qua Docker
+# Start MinIO + Database + RabbitMQ via Docker
 docker-compose up -d minio postgres rabbitmq
 
-# Chạy ProductService (cổng 5002 theo launchSettings)
+# Run ProductService (port 5002 according to launchSettings)
 cd ProductService && dotnet run
 
-# Chạy CustomerService (cổng 5003)
+# Run CustomerService (port 5003)
 cd CustomerService && dotnet run
 ```
 
-Truy cập **MinIO Console**: http://localhost:9001  
+Access **MinIO Console**: http://localhost:9001
 Login: `minioadmin` / `minioadmin`
 
 ---
 
-## Bước 1: Kiểm tra Lifecycle Policy đã được cài đặt
+## Step 1: Check that Lifecycle Policy is installed
 
-Lifecycle Policy được tự động cài khi lần đầu upload file. Sau khi upload lần đầu, vào MinIO Console:
+Lifecycle Policy is automatically set when the file is first uploaded. After the first upload, go to MinIO Console:
 
-1. Chọn bucket `shop-media`
+1. Select bucket `shop-media`
 2. Click tab **Lifecycle**
-3. Kiểm tra có rule: **delete-temp-after-24h** với Prefix `temp/`, Expiration `1 day`
+3. Check with rule: **delete-temp-after-24h** with Prefix `temp/`, Expiration `1 day`
 
-Hoặc dùng MinIO CLI (`mc`):
+Or use MinIO CLI (`mc`):
 
 ```bash
-# Kết nối mc với MinIO local
+# Connect mc to MinIO local
 mc alias set local http://localhost:9000 minioadmin minioadmin
 
-# Xem lifecycle policy của bucket
+# See the bucket's lifecycle policy
 mc ilm ls local/shop-media
 ```
 
-**Kết quả mong đợi:**
+**Expected results:**
 ```
 ID                    PREFIX  EXPIRY
 delete-temp-after-24h temp/   1 day
@@ -71,17 +71,17 @@ delete-temp-after-24h temp/   1 day
 
 ---
 
-## Bước 2: Test Upload vào thư mục temp/
+## Step 2: Test Upload to temp/ folder
 
-### 2.1. Dùng Swagger
-Truy cập: http://localhost:5002/swagger  
+### 2.1. Use Swagger
+Access: http://localhost:5002/swagger
 Endpoint: **POST /api/v1/media/upload**  
 
 Form data:
 - Key: `file` (type: File)
-- Value: chọn file ảnh JPG/PNG
+- Value: select JPG/PNG image file
 
-**Kết quả mong đợi (HTTP 200):**
+**Expected results (HTTP 200):**
 ```json
 {
   "data": {
@@ -90,34 +90,34 @@ Form data:
 }
 ```
 
-> Lưu ý: URL trả về có dạng `.../temp/...` — đây là URL tạm thời.
+> Note: The returned URL looks like `.../temp/...` — this is a temporary URL.
 
-### 2.2. Xác nhận file nằm trong thư mục temp/
+### 2.2. Confirm the file is in the temp/ directory
 
-Vào MinIO Console → Bucket `shop-media` → thư mục `temp/`  
-Hoặc qua CLI:
+Go to MinIO Console → Bucket `shop-media` → folder `temp/`
+Or via CLI:
 ```bash
 mc ls local/shop-media/temp/
 ```
 
 ---
 
-## Bước 3: Test Commit — Tạo Product với ảnh vừa upload
+## Step 3: Test Commit — Create Product with just uploaded image
 
-### 3.1. Dùng Swagger / Postman
+### 3.1. Use Swagger / Postman
 Endpoint: **POST /api/v1/products**
 
 Body (JSON):
 ```json
 {
-  "name": "Áo polo nam xanh",
-  "description": "Chất liệu cotton 100%",
-  "categoryId": "<uuid-danh-muc>",
+  "name": "Blue men's polo shirt",
+  "description": "100% cotton",
+  "categoryId": "<category-uuid>",
   "sku": "APO-001",
   "price": 250000,
   "costPrice": 150000,
   "stockQuantity": 100,
-  "unit": "Cái",
+  "unit": "Piece",
   "lowStockThreshold": 10,
   "thumbnailUrl": "http://localhost:9000/shop-media/temp/a1b2c3d4e5f6...jpg",
   "imageUrls": [
@@ -126,7 +126,7 @@ Body (JSON):
 }
 ```
 
-**Kết quả mong đợi (HTTP 201):**
+**Expected results (HTTP 201):**
 ```json
 {
   "data": {
@@ -139,41 +139,41 @@ Body (JSON):
 }
 ```
 
-> ⚠️ URL trong response phải chuyển từ `.../temp/...` → `.../products/...`
+> ⚠️ The URL in the response must change from `.../temp/...` → `.../products/...`
 
-### 3.2. Xác nhận file đã được di chuyển
+### 3.2. Confirm the file has been moved
 
 ```bash
-# Không còn file trong temp/ (đã bị xóa sau commit)
+# No more files in temp/ (deleted after commit)
 mc ls local/shop-media/temp/
 
-# File đã có trong products/
+# The file is already in products/
 mc ls local/shop-media/products/
 ```
 
 ---
 
-## Bước 4: Test tình huống "Ảnh rác" (Upload rồi không Submit)
+## Step 4: Test the "Junk Photo" situation (Uploaded but not Submitted)
 
-Mục đích: Kiểm tra ảnh rác tự được dọn bởi MinIO Lifecycle sau 24h.
+Purpose: Check that junk images are automatically cleaned by MinIO Lifecycle after 24 hours.
 
-**Cách test nhanh (không chờ 24h):**
-Dùng `mc` để set expiry check bằng tay:
+**Quick test method (no waiting 24 hours):**
+Use `mc` to set expiry check manually:
 ```bash
-# Xem ngày tạo của object temp
+# View the creation date of the temp object
 mc stat local/shop-media/temp/<filename>
 
-# Liệt kê tất cả objects trong temp/ kèm thời gian
+# List all objects in temp/ with time
 mc ls --recursive local/shop-media/temp/
 ```
 
-File trong `temp/` sẽ tự bị xóa bởi MinIO sau **24h kể từ khi tạo**. Không cần action gì thêm.
+Files in `temp/` will be automatically deleted by MinIO after **24 hours from creation**. No further action required.
 
 ---
 
-## Bước 5: Test Update Product — Ảnh cũ không bị commit lại
+## Step 5: Test Update Product — Old images are not re-committed
 
-Khi update product mà **không đổi ảnh** (gửi lại URL cũ đã trong `products/`):
+When updating a product without changing the image (resend the old URL in `products/`):
 
 **Body (JSON):**
 ```json
@@ -182,17 +182,17 @@ Khi update product mà **không đổi ảnh** (gửi lại URL cũ đã trong `
 }
 ```
 
-**Kết quả mong đợi:** URL giữ nguyên, không bị thay đổi.  
-*(CommitFileAsync tự nhận biết URL không phải `temp/` và trả về nguyên.)*
+**Expected result:** The URL remains the same, unchanged.
+*(CommitFileAsync automatically detects that the URL is not `temp/` and returns raw.)*
 
 ---
 
-## Bước 6: Test upload ảnh Customer Avatar
+## Step 6: Test uploading Customer Avatar image
 
-Tương tự Product, dùng endpoint của **CustomerService**:
+Similar to Product, use the endpoint of **CustomerService**:
 
-- Upload avatar →  POST `/api/v1/media/upload` (qua CustomerService hoặc ProductService gateway)
-- Tạo/Sửa customer với URL temp vừa nhận → avatar được commit sang `customers/`
+- Upload avatar → POST `/api/v1/media/upload` (via CustomerService or ProductService gateway)
+- Create/Edit customer with newly received temp URL → avatar is committed to `customers/`
 
 ```json
 {
@@ -202,37 +202,37 @@ Tương tự Product, dùng endpoint của **CustomerService**:
 }
 ```
 
-**Kết quả:** `avatarUrl` trong response phải là `.../customers/xxxx.jpg`
+**Result:** `avatarUrl` in response must be `.../customers/xxxx.jpg`
 
 ---
 
-## Checklist kiểm tra nhanh
+## Checklist for quick checking
 
-| # | Bước kiểm tra | Mong đợi | Đạt |
+| # | Check step | Expected | Status |
 |---|---|---|---|
-| 1 | POST `/api/v1/media/upload` | URL trả về có `temp/` | ☐ |
-| 2 | Xem thư mục MinIO `temp/` | File hiện diện | ☐ |
-| 3 | Lifecycle policy tồn tại | Rule `delete-temp-after-24h` | ☐ |
-| 4 | POST `/api/v1/products` với URL temp | URL response chuyển từ `temp/` → `products/` | ☐ |
-| 5 | File trong `temp/` bị xóa sau commit | `mc ls local/shop-media/temp/` rỗng | ☐ |
-| 6 | File trong `products/` xuất hiện | `mc ls local/shop-media/products/` có file | ☐ |
-| 7 | Update product với URL cũ | URL giữ nguyên không bị thay đổi | ☐ |
-| 8 | Update product với URL temp mới | URL chuyển sang `products/` | ☐ |
+| 1 | POST `/api/v1/media/upload` | The returned URL has `temp/` | ☐ |
+| 2 | View MinIO folder `temp/` | File present | ☐ |
+| 3 | Lifecycle policy exists | Rule `delete-temp-after-24h` | ☐ |
+| 4 | POST `/api/v1/products` with URL temp | URL response goes from `temp/` → `products/` | ☐ |
+| 5 | Files in `temp/` were deleted after commit | `mc ls local/shop-media/temp/` empty | ☐ |
+| 6 | Files in `products/` appear | `mc ls local/shop-media/products/` has file | ☐ |
+| 7 | Update product with old URL | The URL remains unchanged | ☐ |
+| 8 | Update product with new temp URL | The URL changes to `products/` | ☐ |
 
 ---
 
-## Xử lý sự cố thường gặp
+## Handling common problems
 
-### Lỗi: `Lifecycle policy could not be set`
-- Kiểm tra MinIO version trong docker-compose: phải là `quay.io/minio/minio:RELEASE.2024-11-07T00-52-20Z` trở về trước.
-- Kiểm tra MinIO không đang chạy dạng Gateway mode (cần Standalone mode).
+### Error: `Lifecycle policy could not be set`
+- Check MinIO version in docker-compose: must be `quay.io/minio/minio:RELEASE.2024-11-07T00-52-20Z` or earlier.
+- Check MinIO is not running in Gateway mode (Standalone mode required).
 
-### Lỗi: CommitFileAsync không copy được file
-- Kiểm tra URL temp truyền vào có đúng format `http://localhost:9000/shop-media/temp/xxx` không.
-- Kiểm tra file còn trong `temp/` hay đã bị xóa (ví dụ chạy lại lần thứ 2 với URL cũ).
-- Xem log của ProductService/CustomerService: `[Media] Committed: temp/xxx → products/xxx`
+### Error: CommitFileAsync cannot copy the file
+- Check if the input temp URL has the correct format `http://localhost:9000/shop-media/temp/xxx`.
+- Check if the file is still in `temp/` or has been deleted (for example, run it a second time with the old URL).
+- View log of ProductService/CustomerService: `[Media] Committed: temp/xxx → products/xxx`
 
-### Lỗi: File ảnh không hiển thị trong frontend
-- Kiểm tra bucket policy: phải là `public-read` (GetObject cho `*`).
-- Kiểm tra URL trả về trong API response có đúng host `localhost:9000` không.
-- Nếu chạy qua Docker network, URL có thể khác (cần dùng host mapping).
+### Error: Image file not displayed in frontend
+- Check bucket policy: must be `public-read` (GetObject for `*`).
+- Check if the URL returned in the API response has the correct host `localhost:9000`.
+- If running via Docker network, the URL may be different (need to use host mapping).

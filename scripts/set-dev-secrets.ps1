@@ -43,7 +43,7 @@ function Set-Secret([string]$Project, [string]$Key, [string]$Value) {
     Write-Host ("  {0,-20} {1}" -f $Project, $Key)
 }
 function Db([string]$Name, [string]$Password) {
-    "Host=localhost;Port=5555;Database=${Name}_db;Username=${Name}_service;Password=$Password"
+    "Host=127.0.0.1;Port=5555;Database=${Name}_db;Username=${Name}_service;Password=$Password"
 }
 
 $allServices = @("AuthService", "ApiGateway", "CustomerService", "NotificationService", "OrderService",

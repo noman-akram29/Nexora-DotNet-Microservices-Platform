@@ -1,10 +1,10 @@
-# Hướng dẫn tích hợp MinIO (Lưu trữ Video, Ảnh)
+# Instructions for integrating MinIO (Video, Photo Storage)
 
-MinIO là một hệ thống object storage mã nguồn mở, tương thích hoàn toàn với API của Amazon S3. Đây là giải pháp lý tưởng để lưu trữ các file tĩnh như hình ảnh, video cho hệ thống Microservices.
+MinIO is an open source object storage system, fully compatible with the Amazon S3 API. This is the ideal solution to store static files such as images and videos for Microservices systems.
 
-## 1. Cài đặt MinIO bằng Docker
+## 1. Install MinIO using Docker
 
-Thêm cấu hình sau vào file `docker-compose.yml` của hệ thống để khởi chạy MinIO cùng với dự án của bạn:
+Add the following configuration to your system's `docker-compose.yml` file to launch MinIO with your project:
 
 ```yaml
 version: "3.8"
@@ -26,19 +26,19 @@ volumes:
   minio_data:
 ```
 
-_Truy cập Web UI tại: `http://localhost:9001` (User/Pass: `minioadmin` / `minioadmin`)_
+_Access the Web UI at: `http://localhost:9001` (User/Pass: `minioadmin` / `minioadmin`)_
 
-## 2. Tích hợp Backend (.NET)
+## 2. Backend integration (.NET)
 
-### Bước 2.1: Cài đặt NuGet Packages
+### Step 2.1: Install NuGet Packages
 
-Cài đặt thư viện Minio SDK cho service cần gọi đến MinIO (ví dụ: `ProductService` hoặc một `MediaService` riêng).
+Install the Minio SDK library for the service that calls MinIO (for example, `ProductService` or a separate `MediaService`).
 
 ```bash
 dotnet add package Minio
 ```
 
-### Bước 2.2: Cấu hình `appsettings.json`
+### Step 2.2: Configure `appsettings.json`
 
 ```json
 {
@@ -52,7 +52,7 @@ dotnet add package Minio
 }
 ```
 
-### Bước 2.3: Đăng ký DI trong `Program.cs`
+### Step 2.3: Register DI in `Program.cs`
 
 ```csharp
 using Minio;
@@ -66,7 +66,7 @@ builder.Services.AddMinio(configureClient => configureClient
     .Build());
 ```
 
-### Bước 2.4: Viết Service Upload File
+### Step 2.4: Write Service Upload File
 
 ```csharp
 using Minio;
@@ -89,7 +89,7 @@ public class MediaService : IMediaService
 
     public async Task<string> UploadFileAsync(IFormFile file)
     {
-        // 1. Kiểm tra bucket tồn tại chưa, nếu chưa thì tạo mới
+        // 1. Check if the bucket exists, if not, create a new one
         var bucketExistsArgs = new BucketExistsArgs().WithBucket(_bucketName);
         var found = await _minioClient.BucketExistsAsync(bucketExistsArgs);
         if (!found)
@@ -97,12 +97,12 @@ public class MediaService : IMediaService
             var makeBucketArgs = new MakeBucketArgs().WithBucket(_bucketName);
             await _minioClient.MakeBucketAsync(makeBucketArgs);
 
-            // Set bucket policy public read nếu cần hiển thị ảnh trực tiếp
+            // Set bucket policy public read if you need to display images directly
             string policyJson = $@"{{""Version"":""2012-10-17"",""Statement"":[{{""Action"":[""s3:GetObject""],""Effect"":""Allow"",""Principal"":{""AWS"":[""*""]},""Resource"":[""arn:aws:s3:::{_bucketName}/*""]}}]}}";
             await _minioClient.SetPolicyAsync(new SetPolicyArgs().WithBucket(_bucketName).WithPolicy(policyJson));
         }
 
-        // 2. Upload file
+        // 2. Upload files
         var objectName = $"{Guid.NewGuid()}_{file.FileName}";
         using var stream = file.OpenReadStream();
 
@@ -120,7 +120,7 @@ public class MediaService : IMediaService
 }
 ```
 
-### Bước 2.5: Viết Controller xử lý Upload
+### Step 2.5: Write a Controller to handle Upload
 
 ```csharp
 [ApiController]
@@ -145,7 +145,7 @@ public class MediaController : ControllerBase
 }
 ```
 
-## 3. Tích hợp Frontend (Angular)
+## 3. Frontend integration (Angular)
 
 ### HTML Template (`upload.component.html`)
 
@@ -159,7 +159,7 @@ public class MediaController : ControllerBase
   <button (click)="onUpload()" [disabled]="!selectedFile">Upload</button>
 
   <div *ngIf="uploadedUrl">
-    <p>Upload thành công!</p>
+    <p>Upload successful!</p>
     <img [src]="uploadedUrl" alt="Uploaded Image" style="max-width: 300px;" />
   </div>
 </div>
@@ -191,7 +191,7 @@ export class UploadComponent {
     const formData = new FormData();
     formData.append("file", this.selectedFile);
 
-    // Điền URL backend Gateway hoặc Service tương ứng
+    // Fill in the corresponding Gateway or Service backend URL
     this.http
       .post<{
         url: string;
@@ -201,16 +201,16 @@ export class UploadComponent {
           this.uploadedUrl = response.url;
         },
         error: (err) => {
-          console.error("Lỗi khi upload:", err);
+          console.error("Upload error:", err);
         },
       });
   }
 }
 ```
 
-## 4. Lưu ý khi thực tế triển khai (Production)
+## 4. Notes when actually implementing (Production)
 
-- Đổi thông tin `Endpoint`, `AccessKey`, `SecretKey`.
-- Không lưu credentials trong client app (Angular) mà luôn uỷ quyền qua Backend.
-- Sử dụng Pre-Signed URL nếu video/ảnh mang tính riêng tư.
-- Mount volume bền vững khi sử dụng Docker để tránh mất dữ liệu khi restart container.
+- Change information `Endpoint`, `AccessKey`, `SecretKey`.
+- Do not save credentials in the client app (Angular) but always authorize via Backend.
+- Use Pre-Signed URL if the video/photo is private.
+- Mount volumes persistently when using Docker to avoid data loss when restarting the container.

@@ -1,35 +1,35 @@
-# Hướng Dẫn: API Gateway & AuthService trong Microservices
+# Guide: API Gateway & AuthService in Microservices
 
-> **Dành cho người mới — Giải thích từ GỐC đến NGỌN**
+> **For Beginners — An Explanation from START to FINISH**
 
 ---
 
-## 1. Tại Sao Cần API Gateway?
+## 1. Why Do You Need an API Gateway?
 
-### Vấn đề khi KHÔNG có Gateway:
-
-```
-Frontend Angular
-    │
-    ├─── gọi http://localhost:5121  → OrderService
-    ├─── gọi http://localhost:5122  → CustomerService
-    ├─── gọi http://localhost:5123  → ProductService
-    └─── gọi http://localhost:5124  → AuthService
-```
-
-**Hậu quả:**
-
-- Frontend phải biết địa chỉ của **TẤT CẢ** services
-- CORS phải cấu hình ở từng service
-- Token phải validate ở từng service riêng lẻ
-- Nếu đổi port/URL → phải sửa ở Frontend
-
-### Giải pháp với API Gateway:
+### Problems without a Gateway:
 
 ```
 Frontend Angular
     │
-    └─── gọi http://localhost:5000  → API Gateway (1 địa chỉ duy nhất)
+    ├─── call http://localhost:5121  → OrderService
+    ├─── call http://localhost:5122  → CustomerService
+    ├─── call http://localhost:5123  → ProductService
+    └─── call http://localhost:5124  → AuthService
+```
+
+**Consequences:**
+
+- The frontend has to know the addresses of **ALL** services
+- CORS must be configured in each service
+- Tokens must be validated in each service individually
+- If the port or URL changes, the frontend must be updated
+
+### Solution with an API Gateway:
+
+```
+Frontend Angular
+    │
+    └─── call http://localhost:5000  → API Gateway (1 unique address)
                                             │
                                             ├─→  OrderService:5121
                                             ├─→  CustomerService:5122
@@ -37,32 +37,32 @@ Frontend Angular
                                             └─→  AuthService:5124
 ```
 
-**Lợi ích:**
+**Benefits:**
 
-- Frontend chỉ biết **1 địa chỉ duy nhất**
-- CORS, Auth, Rate Limiting → xử lý **1 chỗ**
-- Services có thể thay đổi địa chỉ tự do, Gateway lo phần routing
+- The frontend only needs to know **1 unique address**
+- CORS, authentication, and rate limiting are handled **in one place**
+- Services can freely change addresses; the Gateway handles routing
 
 ---
 
-## 2. Cài Đặt API Gateway với YARP (Yet Another Reverse Proxy)
+## 2. Setting Up an API Gateway with YARP (Yet Another Reverse Proxy)
 
-Ocelot là thư viện Gateway phổ biến nhất trong hệ sinh thái .NET Microservices, cấu hình bằng một file JSON riêng biệt.
+Ocelot is the most popular Gateway library in the .NET Microservices ecosystem and is configured through a separate JSON file.
 
-### Bước 1: Tạo Project mới
+### Step 1: Create a New Project
 
 ```bash
-# Tạo project Web API trống
+# Create an empty Web API project
 dotnet new web -n ApiGateway
 cd ApiGateway
 
-# Cài package Ocelot
+# Install the Ocelot package
 dotnet add package Ocelot
 ```
 
-### Bước 2: Tạo file `ocelot.json`
+### Step 2: Create the `ocelot.json` File
 
-Ocelot dùng **file cấu hình riêng** tên `ocelot.json` (không gộp vào `appsettings.json`).
+Ocelot uses a **separate configuration file** named `ocelot.json` (it is not combined into `appsettings.json`).
 
 ```json
 {
@@ -114,18 +114,18 @@ Ocelot dùng **file cấu hình riêng** tên `ocelot.json` (không gộp vào `
 }
 ```
 
-**Giải thích các key quan trọng:**
+**Explanation of the Important Keys:**
 
-| Key                                   | Ý nghĩa                                                                               |
+| Key                                   | Meaning                                                                               |
 | ------------------------------------- | ------------------------------------------------------------------------------------- |
-| `UpstreamPathTemplate`                | URL mà Frontend gọi đến Gateway                                                       |
-| `DownstreamPathTemplate`              | URL Gateway sẽ forward đến Service                                                    |
-| `DownstreamHostAndPorts`              | Địa chỉ thực của Service                                                              |
-| `{everything}`                        | Giữ nguyên phần còn lại của URL (ví dụ `/api/orders/123` → forward `/api/orders/123`) |
-| `AuthenticationProviderKey: "Bearer"` | Route này **bắt buộc phải có JWT Token** hợp lệ                                       |
-| `AuthenticationProviderKey: ""`       | Route **công khai** (ví dụ đăng nhập, đăng ký — không cần token)                      |
+| `UpstreamPathTemplate`                | The URL called by the Frontend to reach the Gateway                                   |
+| `DownstreamPathTemplate`              | The URL the Gateway forwards to the Service                                           |
+| `DownstreamHostAndPorts`              | The actual address of the Service                                                     |
+| `{everything}`                        | Preserves the rest of the URL (for example, `/api/orders/123` → forwards `/api/orders/123`) |
+| `AuthenticationProviderKey: "Bearer"` | This route **requires a valid JWT Token**                                             |
+| `AuthenticationProviderKey: ""`       | This route is **public** (for example, login or registration — no token required)     |
 
-### Bước 3: `Program.cs` của ApiGateway
+### Step 3: ApiGateway `Program.cs`
 
 ```csharp
 using System.Text;
@@ -136,12 +136,12 @@ using Ocelot.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Load file ocelot.json (tách riêng, không gộp vào appsettings.json)
+// 1. Load ocelot.json (separate; do not combine it into appsettings.json)
 builder.Configuration
     .AddJsonFile("ocelot.json", optional: false, reloadOnChange: true);
 
-// 2. Cấu hình JWT Validation tại Gateway
-//    Ocelot sẽ dùng key "Bearer" này để xác thực các route có AuthenticationProviderKey = "Bearer"
+// 2. Configure JWT validation at the Gateway
+//    Ocelot uses this "Bearer" key to authenticate routes whose AuthenticationProviderKey = "Bearer"
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer("Bearer", options =>
@@ -159,7 +159,7 @@ builder.Services
         };
     });
 
-// 3. CORS — chỉ cấu hình 1 lần ở Gateway, các service không cần
+// 3. CORS — configure it once at the Gateway; the services do not need it
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAngular", policy =>
@@ -170,7 +170,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// 4. Đăng ký Ocelot
+// 4. Register Ocelot
 builder.Services.AddOcelot();
 
 var app = builder.Build();
@@ -179,13 +179,13 @@ app.UseCors("AllowAngular");
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Ocelot middleware — PHẢI đặt cuối cùng, sau UseAuth*
+// Ocelot middleware — MUST be placed last, after UseAuth*
 await app.UseOcelot();
 
 app.Run();
 ```
 
-### Bước 4: Thêm `Jwt` config vào `appsettings.json`
+### Step 4: Add the `Jwt` Configuration to `appsettings.json`
 
 ```json
 {
@@ -204,19 +204,19 @@ app.Run();
 }
 ```
 
-> **Lưu ý:** `SecretKey` ở đây PHẢI **y hệt** SecretKey trong `AuthService/appsettings.json`. Đây là "chìa khóa bí mật" chung để Gateway có thể xác minh token do AuthService tạo ra.
+> **Note:** This `SecretKey` MUST be **exactly the same** as the SecretKey in `AuthService/appsettings.json`. This shared "secret key" allows the Gateway to verify tokens generated by AuthService.
 
 ---
 
-## 3. Xây Dựng AuthService
+## 3. Building AuthService
 
-### AuthService làm những việc gì?
+### What does AuthService do?
 
-1. **Đăng ký** (`POST /api/auth/register`): Tạo tài khoản, hash mật khẩu, lưu vào DB
-2. **Đăng nhập** (`POST /api/auth/login`): Xác minh mật khẩu, cấp JWT Token
-3. **Làm mới token** (`POST /api/auth/refresh`): Cấp token mới khi token cũ hết hạn
+1. **Registration** (`POST /api/auth/register`): Create an account, hash the password, and save it to the database
+2. **Login** (`POST /api/auth/login`): Verify the password and issue a JWT Token
+3. **Refresh the token** (`POST /api/auth/refresh`): Issue a new token when the old token expires
 
-### Cài Package cần thiết
+### Install the Required Packages
 
 ```bash
 dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
@@ -234,15 +234,15 @@ public class AppUser
     public string Username { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
 
-    // ⚠️ KHÔNG BAO GIỜ lưu mật khẩu plaintext!
-    // Luôn lưu dưới dạng đã hash bằng BCrypt
+    // ⚠️ NEVER store passwords in plaintext!
+    // Always store it in BCrypt-hashed format
     public string PasswordHash { get; set; } = string.Empty;
 
     public string Role { get; set; } = "Customer"; // "Customer" | "Admin" | "Staff"
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    // Refresh Token để cấp lại Access Token khi hết hạn
+    // Refresh Token used to issue a new Access Token after expiration
     public string? RefreshToken { get; set; }
     public DateTime? RefreshTokenExpiry { get; set; }
 }
@@ -295,12 +295,12 @@ public class TokenService
     }
 
     /// <summary>
-    /// Tạo JWT Access Token (ngắn hạn — thường 15 phút đến 1 giờ)
+    /// Creates a JWT Access Token (short-lived — usually 15 minutes to 1 hour)
     /// </summary>
     public string GenerateAccessToken(AppUser user)
     {
-        // Claims: Thông tin được "nhúng" vào trong token
-        // Bất kỳ service nào đọc token đều biết được thông tin này
+        // Claims: information "embedded" in the token
+        // Any service that reads the token can access this information
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),     // User ID
@@ -318,19 +318,19 @@ public class TokenService
             issuer: _config["Jwt:Issuer"],
             audience: _config["Jwt:Audience"],
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),  // Token hết hạn sau 1 giờ
+            expires: DateTime.UtcNow.AddHours(1),  // Token expires after 1 hour
             signingCredentials: creds);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
     /// <summary>
-    /// Tạo Refresh Token (dài hạn — thường 7-30 ngày)
-    /// Dùng để xin cấp lại Access Token khi hết hạn
+    /// Creates a Refresh Token (long-lived — usually 7–30 days)
+    /// Used to request a new Access Token after expiration
     /// </summary>
     public string GenerateRefreshToken()
     {
-        // Random bytes → Base64 string (an toàn, không thể đoán được)
+        // Random bytes → Base64 string (secure and unguessable)
         var randomBytes = new byte[64];
         using var rng = System.Security.Cryptography.RandomNumberGenerator.Create();
         rng.GetBytes(randomBytes);
@@ -357,31 +357,31 @@ public class AuthServiceImpl : IAuthService
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
-        // 1. Kiểm tra email đã tồn tại chưa
+        // 1. Check whether the email already exists
         if (await _userRepo.EmailExistsAsync(request.Email))
-            throw new BadRequestException("Email đã được sử dụng.");
+            throw new BadRequestException("Email has already been used.");
 
-        // 2. Hash mật khẩu bằng BCrypt (KHÔNG BAO GIỜ lưu plaintext!)
+        // 2. Hash the password with BCrypt (NEVER store plaintext!)
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
 
-        // 3. Tạo user mới
+        // 3. Create the new user
         var user = new AppUser
         {
             Id = Guid.NewGuid(),
             Username = request.Username,
             Email = request.Email,
             PasswordHash = passwordHash,
-            Role = "Customer" // Mặc định là Customer
+            Role = "Customer" // Defaults to Customer
         };
 
-        // 4. Tạo Refresh Token và lưu vào DB
+        // 4. Create a Refresh Token and save it to the database
         user.RefreshToken = _tokenService.GenerateRefreshToken();
         user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(30);
 
         await _userRepo.AddAsync(user);
         await _userRepo.SaveChangesAsync();
 
-        // 5. Trả về Access Token + Refresh Token
+        // 5. Return the Access Token and Refresh Token
         return new AuthResponse
         {
             AccessToken = _tokenService.GenerateAccessToken(user),
@@ -393,19 +393,19 @@ public class AuthServiceImpl : IAuthService
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
-        // 1. Tìm user theo email
+        // 1. Find the user by email
         var user = await _userRepo.GetByEmailAsync(request.Email)
-            ?? throw new NotFoundException("Email hoặc mật khẩu không đúng.");
+            ?? throw new NotFoundException("Email or password is incorrect.");
 
         if (!user.IsActive)
-            throw new PermissionException("Tài khoản đã bị khóa.");
+            throw new PermissionException("The account has been locked.");
 
-        // 2. Xác minh mật khẩu với BCrypt
-        //    BCrypt.Verify() tự động so sánh plaintext với hash đã lưu
+        // 2. Verify the password with BCrypt
+        //    BCrypt.Verify() automatically compares the plaintext with the stored hash
         if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
-            throw new NotFoundException("Email hoặc mật khẩu không đúng.");
+            throw new NotFoundException("Email or password is incorrect.");
 
-        // 3. Cập nhật Refresh Token mới
+        // 3. Update with a new Refresh Token
         user.RefreshToken = _tokenService.GenerateRefreshToken();
         user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(30);
         _userRepo.Update(user);
@@ -449,60 +449,60 @@ public class AuthController : ControllerBase
 
 ---
 
-## 4. Luồng Hoạt Động Đầy Đủ
+## 4. Complete Workflow
 
 ```
-1. USER đăng nhập
+1. The USER logs in
    Angular ──POST /api/auth/login──→ Gateway ──→ AuthService
                                                       │
                                ←── { accessToken, refreshToken } ──┘
-   Angular lưu token vào localStorage
+   Angular saves the token in localStorage
 
-2. USER gọi API cần xác thực
+2. The USER calls an API that requires authentication
    Angular ──GET /api/orders──→ Gateway
       Header: Authorization: Bearer <accessToken>
                                 │
-              Gateway xác thực JWT (không cần gọi AuthService!)
+              The Gateway validates the JWT (without calling AuthService!)
                                 │
-              Nếu hợp lệ → forward đến OrderService
-              Nếu sai/hết hạn → trả về 401 Unauthorized
+              If valid → forward to OrderService
+              If invalid or expired → return 401 Unauthorized
 
-3. Token hết hạn (sau 1 giờ)
-   Angular ──POST /api/auth/refresh──→ AuthService (gửi refreshToken)
-   AuthService kiểm tra refreshToken trong DB
-   Nếu hợp lệ → cấp accessToken MỚI
-   Nếu sai → trả về 401 → Angular chuyển về trang Login
+3. The token expires (after 1 hour)
+   Angular ──POST /api/auth/refresh──→ AuthService (send refreshToken)
+   AuthService checks the refreshToken in the database
+   If valid → issue a NEW accessToken
+   If invalid → return 401 → Angular redirects to the Login page
 ```
 
-**Tại sao Gateway xác thực được token mà không cần gọi AuthService?**
+**Why can the Gateway validate the token without calling AuthService?**
 
-JWT Token được **ký** (sign) bằng một `SecretKey` bí mật. Bất kỳ ai có `SecretKey` đó đều có thể **xác minh** token mà không cần hỏi AuthService. Gateway và AuthService **chia sẻ cùng `SecretKey`** — đây chính là cơ chế.
+The JWT Token is **signed** with a secret `SecretKey`. Anyone who has that `SecretKey` can **verify** the token without contacting AuthService. The Gateway and AuthService **share the same `SecretKey`** — and that is the mechanism.
 
 ---
 
-## 5. Bảo Vệ Endpoint tại Từng Service (Lấy thông tin User từ Token)
+## 5. Protecting Endpoints in Each Service (Getting User Information from the Token)
 
-Khi Gateway đã xác thực token và forward request đến OrderService, OrderService có thể đọc thông tin user từ token mà không cần query DB:
+After the Gateway validates the token and forwards the request to OrderService, OrderService can read user information from the token without querying the database:
 
 ```csharp
-// Trong OrdersController.cs
+// In OrdersController.cs
 [HttpPost]
-[Authorize] // Yêu cầu phải có token hợp lệ
+[Authorize] // Requires a valid token
 public async Task<IActionResult> CreateOrder([FromBody] CreateOrderRequest request)
 {
-    // Lấy UserId từ Claims trong token
+    // Get the UserId from the Claims in the token
     var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     var userRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
 
-    // Chỉ Admin mới được tạo đơn cho người khác
+    // Only Admin users can create orders for someone else
     if (userRole != "Admin" && request.CustomerId.ToString() != userId)
-        throw new PermissionException("Bạn chỉ có thể tạo đơn hàng cho chính mình.");
+        throw new PermissionException("You can only create orders for yourself.");
 
     var order = await _orderService.CreateOrderAsync(request);
     return StatusCode(201, order);
 }
 
-// Chỉ Admin mới truy cập được
+// Only Admin users can access this
 [HttpDelete("{id}")]
 [Authorize(Roles = "Admin")]
 public async Task<IActionResult> DeleteOrder(Guid id)
@@ -512,10 +512,10 @@ public async Task<IActionResult> DeleteOrder(Guid id)
 }
 ```
 
-Để OrderService đọc được Claims từ token, cần thêm cấu hình JWT vào `Program.cs` của **từng service** (chỉ cần validate, không cần issuer SignIn):
+To let OrderService read Claims from the token, add JWT configuration to `Program.cs` in **each service** (validation is sufficient; issuer SignIn is not required):
 
 ```csharp
-// OrderService/Program.cs — thêm phần JWT validation
+// OrderService/Program.cs — add JWT validation
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -524,7 +524,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(builder.Configuration["Jwt:SecretKey"]!)),
-            ValidateIssuer = false, // Gateway đã validate, service chỉ cần đọc Claims
+            ValidateIssuer = false, // Gateway has already validated it; the service only needs to read Claims
             ValidateAudience = false
         };
     });
@@ -532,17 +532,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 ---
 
-## 6. Cấu Trúc Thư Mục Đề Xuất
+## 6. Recommended Folder Structure
 
 ```
 MicroserviceShop/
 │
-├── ApiGateway/            ← Cổng vào duy nhất (port 5000)
+├── ApiGateway/            ← Single entry point (port 5000)
 │   ├── Program.cs         ← Ocelot config + JWT validation + CORS
-│   ├── ocelot.json        ← Route rules và downstream addresses
+│   ├── ocelot.json        ← Route rules and downstream addresses
 │   └── appsettings.json   ← Jwt SecretKey, Issuer, Audience
 │
-├── AuthService/           ← Quản lý xác thực (port 5124)
+├── AuthService/           ← Authentication management (port 5124)
 │   ├── Models/
 │   │   └── AppUser.cs
 │   ├── Models/Request/
@@ -551,52 +551,52 @@ MicroserviceShop/
 │   ├── Models/Response/
 │   │   └── AuthResponse.cs
 │   ├── Services/
-│   │   ├── TokenService.cs       ← Tạo JWT & Refresh Token
-│   │   └── AuthServiceImpl.cs    ← Business Logic đăng ký/đăng nhập
+│   │   ├── TokenService.cs       ← Creates JWT & Refresh Token
+│   │   └── AuthServiceImpl.cs    ← Business logic for registration/login
 │   ├── Controllers/
 │   │   └── AuthController.cs
 │   └── Program.cs
 │
-├── OrderService/   (port 5121) ← đã có
-├── CustomerService/ (port 5122) ← đã có
+├── OrderService/   (port 5121) ← already exists
+├── CustomerService/ (port 5122) ← already exists
 └── CommonService/ ← Shared: ApiResponse, Exceptions, Specifications...
 ```
 
 ---
 
-## 7. Checklist Tự Code Lại
+## 7. Reimplementation Checklist
 
-### Bước 1: ApiGateway
+### Step 1: ApiGateway
 
-- [ ] Tạo project `dotnet new web -n ApiGateway`
-- [ ] Thêm `Ocelot` package
-- [ ] Tạo file `ocelot.json` với Routes và DownstreamHostAndPorts
-- [ ] Cấu hình CORS + JWT validation trong `Program.cs`
-- [ ] Load `ocelot.json` trong `builder.Configuration`
-- [ ] Thêm `AddOcelot()` và `await app.UseOcelot()`
-- [ ] Test: gọi `GET localhost:5000/api/orders` xem có forward được không
+- [ ] Create the project with `dotnet new web -n ApiGateway`
+- [ ] Add the `Ocelot` package
+- [ ] Create `ocelot.json` with Routes and DownstreamHostAndPorts
+- [ ] Configure CORS and JWT validation in `Program.cs`
+- [ ] Load `ocelot.json` in `builder.Configuration`
+- [ ] Add `AddOcelot()` and `await app.UseOcelot()`
+- [ ] Test: call `GET localhost:5000/api/orders` and verify that it forwards successfully
 
-### Bước 2: AuthService
+### Step 2: AuthService
 
-- [ ] Tạo project `dotnet new webapi -n AuthService`
-- [ ] Thêm packages: `JwtBearer`, `BCrypt.Net-Next`
-- [ ] Tạo `AppUser` model
-- [ ] Tạo `AuthDbContext` + migration
-- [ ] Viết `TokenService` (GenerateAccessToken + GenerateRefreshToken)
-- [ ] Viết `AuthServiceImpl` (Register + Login)
-- [ ] Viết `AuthController`
-- [ ] Cấu hình SecretKey trong `appsettings.json`
-- [ ] Test: gọi `POST /api/auth/login` xem trả về token không
+- [ ] Create the project with `dotnet new webapi -n AuthService`
+- [ ] Add the packages: `JwtBearer`, `BCrypt.Net-Next`
+- [ ] Create the `AppUser` model
+- [ ] Create `AuthDbContext` and a migration
+- [ ] Implement `TokenService` (GenerateAccessToken + GenerateRefreshToken)
+- [ ] Implement `AuthServiceImpl` (Register + Login)
+- [ ] Implement `AuthController`
+- [ ] Configure the SecretKey in `appsettings.json`
+- [ ] Test: call `POST /api/auth/login` and verify that it returns a token
 
-### Bước 3: Bảo vệ endpoints
+### Step 3: Protect the Endpoints
 
-- [ ] Thêm JWT validation vào `OrderService/Program.cs`
-- [ ] Thêm `[Authorize]` vào các endpoint cần bảo vệ
-- [ ] Test từ Gateway: gọi không có token → 401, có token → 200
+- [ ] Add JWT validation to `OrderService/Program.cs`
+- [ ] Add `[Authorize]` to endpoints that require protection
+- [ ] Test through the Gateway: call without a token → 401, with a token → 200
 
-> **Lưu ý bảo mật quan trọng:**
+> **Important Security Notes:**
 >
-> - `Jwt:SecretKey` phải đủ dài (ít nhất 32 ký tự), ngẫu nhiên, và **không được commit lên Git**
-> - Dùng `dotnet user-secrets` hoặc biến môi trường (môi trường production)
-> - Access Token nên ngắn hạn (15-60 phút), Refresh Token dài hơn (7-30 ngày)
-> - Refresh Token phải được lưu ở DB và xóa đi khi user đăng xuất
+> - `Jwt:SecretKey` must be sufficiently long (at least 32 characters), random, and **must not be committed to Git**
+> - Use `dotnet user-secrets` or environment variables (in production)
+> - Access Tokens should be short-lived (15–60 minutes); Refresh Tokens should be longer-lived (7–30 days)
+> - Refresh Tokens must be stored in the database and deleted when the user logs out

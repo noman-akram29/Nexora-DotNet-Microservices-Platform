@@ -1,42 +1,42 @@
-# Hướng Dẫn Test Toàn Diện (End-To-End) Hệ Thống MicroserviceShop
+# Comprehensive Testing Guide (End-To-End) MicroserviceShop System
 
-Tài liệu này hướng dẫn chi tiết các bước để khởi động hệ thống, test thông qua API Gateway, cơ chế cấp phát Token, và xem luồng sự kiện truyền tải qua RabbitMQ.
+This document details the steps to start the system, test through API Gateway, Token allocation mechanism, and view the event stream transmitted through RabbitMQ.
 
 ---
 
-## Phần 1. Chuẩn Bị & Khởi Động
+## Part 1. Preparation & Warm-up
 
-### Bước 1: Khởi động Hạ tầng (Infrastructure)
+### Step 1: Start Infrastructure
 
-Hệ thống yêu cầu **PostgreSQL** và **RabbitMQ** chạy nền. Khởi động các container Docker:
+The system requires **PostgreSQL** and **RabbitMQ** to run in the background. Start Docker containers:
 
 ```bash
-# Bật Docker Desktop và chạy lệnh sau (hoặc cấu hình docker-compose nếu có)
-docker start <tên_container_postgres>
-docker start <tên_container_rabbitmq>
+# Fire up Docker Desktop and run the following command (or docker-compose configuration if available)
+docker start <postgres_container_name>
+docker start <rabbitmq_container_name>
 
-# Đảm bảo PostgreSQL chạy ở port 5433 (tuỳ cấu hình hệ thống của bạn).
-# Đảm bảo RabbitMQ chạy ở port 5673 và Management UI ở port 15673.
+# Make sure PostgreSQL runs on port 5433 (depending on your system configuration).
+# Make sure RabbitMQ runs on port 5673 and Management UI on port 15673.
 ```
 
-### Bước 2: Cập Nhật Database (Migrations)
+### Step 2: Update Database (Migrations)
 
-Nếu chưa có DB, hãy khởi tạo:
+If you don't have a DB yet, create it:
 
-- **Tạo DB cho AuthService:**
+- **Create DB for AuthService:**
   ```bash
   cd t:\TryHard_IT_Project\Intern\MicroserviceShop\AuthService
   dotnet ef database update
   ```
-- **Tạo DB cho CustomerService:**
+- **Create DB for CustomerService:**
   ```bash
   cd t:\TryHard_IT_Project\Intern\MicroserviceShop\CustomerService
   dotnet ef database update
   ```
 
-### Bước 3: Chạy các Service (Cần Mở Các Cửa Sổ Terminal Khác Nhau)
+### Step 3: Run Services (Need to Open Different Terminal Windows)
 
-Mở **3 Terminal riêng biệt** để chạy lần lượt các service:
+Open **3 separate Terminals** to run the services one after another:
 
 - **Terminal 1 — ApiGateway**
 
@@ -45,7 +45,7 @@ Mở **3 Terminal riêng biệt** để chạy lần lượt các service:
   dotnet run
   ```
 
-  _Dấu hiệu nhận biết:_ `Now listening on: http://localhost:5000`
+  _Identifying signs:_ `Now listening on: http://localhost:5000`
 
 - **Terminal 2 — AuthService**
 
@@ -54,33 +54,33 @@ Mở **3 Terminal riêng biệt** để chạy lần lượt các service:
   dotnet run
   ```
 
-  _Dấu hiệu nhận biết:_ `Now listening on: http://localhost:5017`
+  _Identifying signs:_ `Now listening on: http://localhost:5017`
 
 - **Terminal 3 — CustomerService**
   ```bash
   cd t:\TryHard_IT_Project\Intern\MicroserviceShop\CustomerService
   dotnet run
   ```
-  _Dấu hiệu nhận biết:_ `Now listening on: http://localhost:5123`
+  _Identifying signs:_ `Now listening on: http://localhost:5123`
 
 ---
 
-## Phần 2. Hướng Dẫn Test Bằng Postman
+## Part 2. Instructions for Testing Using Postman
 
-**Lưu ý quan trọng:** Giao tiếp với toàn bộ hệ thống PHẢI đi qua 1 cổng duy nhất là **ApiGateway (Port 5000)**. Đừng gọi trực tiếp vào Port của Service nhỏ (vd 5017, 5123).
+**Important note:** Communication with the entire system MUST go through a single port, **ApiGateway (Port 5000)**. Do not call directly into the small Service Port (eg 5017, 5123).
 
-### Bước 1: Import Collection Có Sẵn
+### Step 1: Import Existing Collection
 
-Chúng ta đã tạo sẵn file Collection.
+We have already created the Collection file.
 
-1. Khởi động phần mềm **Postman**.
-2. Nhấn nút **Import** ở góc trái trên cùng.
-3. Kéo thả file `MicroserviceShop.postman_collection.json` (nằm ở thư mục gốc của project) vào Postman.
+1. Start **Postman** software.
+2. Click the **Import** button in the top left corner.
+3. Drag and drop the file `MicroserviceShop.postman_collection.json` (located in the project's root directory) into Postman.
 
-### Bước 2: Test Luồng Đăng Ký – Phát Sự Kiện
+### Step 2: Test Registration Flow – Event Broadcast
 
-1. Tìm đến thư mục `Auth Service` > `1. Đăng ký`.
-2. Mở request và xem tab **Body**. Ví dụ:
+1. Find the folder `Auth Service` > `1. Register`.
+2. Open the request and look at the **Body** tab. For example:
    ```json
    {
      "username": "nguyenvan",
@@ -88,76 +88,76 @@ Chúng ta đã tạo sẵn file Collection.
      "password": "Pass@1234"
    }
    ```
-3. Nhấn **Send**.
-   - **Kỳ vọng:** Postman trả về Http Status `201 Created`.
-   - **Lưu ý:** Ngay khi này, AuthService đã bắn 1 sự kiện `UserRegisteredEvent` lên hệ thống RabbitMQ.
+3. Click **Send**.
+   - **Expectation:** Postman returns Http Status `201 Created`.
+   - **Note:** Right at this moment, AuthService fired an event `UserRegisteredEvent` to the RabbitMQ system.
 
-### Bước 3: Đăng Nhập & Cấp Token Tự Động
+### Step 3: Login & Automatically Issue Tokens
 
-1. Mở request `Auth Service > 2. Đăng nhập`.
-2. Dùng tài khoản bạn vừa đăng ký:
+1. Open request `Auth Service > 2. Login`.
+2. Use the account you just registered:
    ```json
    {
      "username": "nguyenvan@gmail.com",
      "password": "Pass@1234"
    }
    ```
-3. Nhấn **Send**.
-   - **Kỳ vọng:** Http Status `200 OK`.
-   - **Đặc biệt:** Trong request Postman này đã được thiết lập 1 đoạn code "Test script". Khi nhận được Token, nó sẽ TỰ ĐỘNG lưu `accessToken` vào trong biến Global/Biến Environment (lấy tên biến là `{{jwt_token}}`).
+3. Click **Send**.
+   - **Expectation:** Http Status `200 OK`.
+   - **Special:** In this Postman request, a "Test script" code has been set up. When receiving the Token, it will AUTOMATICALLY save `accessToken` into the Global variable/Environment variable (named `{{jwt_token}}`).
 
-### Bước 4: Test Lấy Dữ Liệu Có Bảo Mật
+### Step 4: Test to Get Confidential Data
 
-Bây giờ Postman đã có Token lưu ở biến, bạn có thể gọi mọi API khác!
+Now that Postman has the Token stored in the variable, you can call any other API!
 
-1. Mở request `Customer Service > Lấy danh sách Customer`.
-2. Chuyển qua tab **Headers**, bạn sẽ thấy có cấu hình: `Authorization : Bearer {{jwt_token}}`
-3. Nhấn **Send**.
-   - **Kỳ vọng:** Thành công lấy danh sách. ĐỒNG THỜI, bạn sẽ thấy xuất hiện trong danh sách record của `"nguyenvan"` mà bạn vừa đăng ký. Do Event lắng nghe đã thành công!
+1. Open request `Customer Service > Get Customer List`.
+2. Switch to the **Headers** tab, you will see the configuration: `Authorization : Bearer {{jwt_token}}`
+3. Click **Send**.
+   - **Expectation:** Successfully get the list. AT THE SAME TIME, you will see the record list of `"nguyenvan"` that you just registered appear in the record list. Do Event listening was successful!
 
 ---
 
-## Phần 3. Cách Xem Các Sự Kiện Gửi Qua Broker (RabbitMQ)
+## Part 3. How to View Events Sent Through Broker (RabbitMQ)
 
-Thao tác này giúp bạn quan sát được thực tế "Messages" đang lưu thông giữa các microservices.
+This helps you observe the actual "Messages" circulating between microservices.
 
-### Mở Management UI Của RabbitMQ
+### Open RabbitMQ's Management UI
 
-1. Mở trình duyệt (Chrome, Edge...)
-2. Truy cập vào trang: **http://localhost:15673** (đây là giao diện Dashboard của RabbitMQ).
-3. Đăng nhập:
+1. Open browser (Chrome, Edge...)
+2. Visit the page: **http://localhost:15673** (this is the Dashboard interface of RabbitMQ).
+3. Log in:
    - **Username:** `guest`
    - **Password:** `guest`
 
-### Quan Sát Hệ Thống Hàng Đợi (Queues)
+### Observing the Queue System
 
-1. Ở thanh menu ngang của web, nhấp vào tab **Queues**.
-2. Tìm dòng có tên tương tự `user-registered-event` hoặc `customer-service-user-registered-consumer` (Mặc định MassTransit tự động tạo tên queue dựa trên tên Class của Message và Consumer).
-3. **Các thông số quan trọng cần nhìn:**
-   - Cột **Ready**: Số lượng message đang kẹt lại, chưa có người đọc. (Nếu bằng 0 tức là mọi thứ đã xử lý êm xuôi).
-   - Cột **Message rates** => Cột con **In / Out**: Cột In nháy lên thể hiện Publisher (AuthService) đã gửi qua, cột Out nháy lên thể hiện Consumer (CustomerService) đã bắt được để xử lý.
+1. In the horizontal menu bar of the web, click the **Queues** tab.
+2. Find lines with names similar to `user-registered-event` or `customer-service-user-registered-consumer` (By default MassTransit automatically creates queue names based on the Class names of Message and Consumer).
+3. **Important parameters to look at:**
+   - Column **Ready**: Number of messages that are stuck and have not been read. (If it's 0, it means everything has been handled smoothly).
+   - Column **Message rates** => Subcolumn **In / Out**: The In column flashes to show that the Publisher (AuthService) has sent it, the Out column flashes to show that the Consumer (CustomerService) has been captured for processing.
 
-### Test Thử RabbitMQ Bằng Tay
+### Test RabbitMQ Manually
 
-Muốn thấy rõ hoạt động của Queue, bạn hãy:
+To clearly see Queue's operations, you should:
 
-1. Vào Terminal của **CustomerService**, bấm `Ctrl + C` để tắt nó đi (giả lập CustomerService bị sập mạng).
-2. Trở lại Postman, gọi lại API **Đăng ký** (Tạo thêm 1 user bâng quơ khác, vd `userb@gmail.com`).
-3. Xem lại trang RabbitMQ. Bây giờ Cột **Ready** sẽ hiện số `1`. Bởi vì message được bắn ra nhưng không có CustomerService nào để bắt nó. Nó sẽ nằm an toàn trong Queue.
-4. Cuối cùng, bật lại **CustomerService**. Bạn sẽ thấy Terminal CustomerService lập tức báo log: `"Đã tạo thành công Profile"`, và số **Ready** ở RabbitMQ tụt về 0. Điều này làm nên sức mạnh của tư duy Asynchronous Microservices!
+1. Go to Terminal of **CustomerService**, press `Ctrl + C` to turn it off (simulator CustomerService crashes).
+2. Return to Postman, call the **Register** API again (Create another random user, eg `userb@gmail.com`).
+3. Review the RabbitMQ page. Now the **Ready** Column will display the number `1`. Because the message is fired but there is no CustomerService to catch it. It will reside safely in the Queue.
+4. Finally, re-enable **CustomerService**. You will see Terminal CustomerService immediately log: `"Profile created successfully"`, and the **Ready** number in RabbitMQ drops to 0. This demonstrates the power of asynchronous microservices!
 
 ---
 
-### Cách Đọc Nội Dung Message (Event Payload) Dễ Hiểu Nhất
+### The Easiest Way to Read Message Content (Event Payload).
 
-Mặc định khi thông báo bay qua Queue quá nhanh, bạn sẽ không kịp nhìn Payload. Để nhìn được nội dung Event, ta làm thế này:
+By default, when notifications fly through the Queue too quickly, you won't have time to see the Payload. To see the Event content, we do this:
 
-1. Trạng thái tiên quyết: **Tắt bớt 1 Consumer Service đi** (ở ví dụ này là tắt CustomerService). Để message bị kẹt lại thành số `1` ở cột **Ready**.
-2. Click thẳng vào chữ `user-registered` (link màu xanh) ở cột Name trên RabbitMQ.
-3. Trong giao diện mới hiện ra, bạn kéo xuống mục **"Get messages"**.
-4. Chọn **Ack Mode** là **`Nack message requeue true`** (Nếch-tin-nhắn-và-đưa-lại-vào-hàng-đợi). Tuỳ chọn này giúp ta lấy một bản copy ra xem, sau đó trả message gốc về chỗ cũ để Consumer sau này xử lý tiếp, không bị mất đi data!
-5. Bấm nút **"Get Message(s)"**.
-6. Lúc này màn hình sẽ sổ ra một phần thông tin, bạn kéo xuống phần **Payload (bytes)**. Trong này chính là cục chuỗi JSON mà AuthService vừa nhét vào, đại loại như:
+1. Prerequisite state: **Turn off one Consumer Service** (in this example, turn off CustomerService). Leave the stuck message as the number `1` in the **Ready** column.
+2. Click directly on the word `user-registered` (blue link) in the Name column on RabbitMQ.
+3. In the new interface that appears, scroll down to the **"Get messages"** section.
+4. Select **Ack Mode** as **`Nack message requeue true`** (Skip-message-and-put-back-in-queue). This option helps us take a copy to view, then return the original message to its original location for the Consumer to process later, without losing data!
+5. Click the **"Get Message(s)"** button.
+6. At this time, the screen will display some information, scroll down to the **Payload (bytes)** section. In here is the JSON string that AuthService just inserted, something like:
    ```json
    {
      "messageId": "1b5...b9e",
@@ -172,4 +172,4 @@ Mặc định khi thông báo bay qua Queue quá nhanh, bạn sẽ không kịp 
      }
    }
    ```
-   _=> Đây chính là Data thật 100% được luân chuyển giữa các Server!_
+   _=> This is 100% real data transferred between servers!_

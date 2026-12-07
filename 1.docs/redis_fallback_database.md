@@ -1,22 +1,22 @@
-# Hướng dẫn xử lý lỗi (Fallback): Gọi thẳng Database khi Redis sập
+# Fallback Error Handling Guide: Calling the Database Directly When Redis Is Down
 
-Phương án này (Fallback to Database) đảm bảo hệ thống vẫn hoạt động (resilient) ngay cả khi Redis gặp sự cố đứt kết nối hoặc sập nguồn. Khi Redis không phản hồi, hệ thống sẽ mở kết nối trực tiếp đến Database để truy vấn quyền của User.
+This approach (Fallback to Database) ensures the system remains operational (resilient) even if Redis experiences a connection failure or outage. When Redis does not respond, the system opens a direct connection to the Database to query the user's permissions.
 
-> **⚠️ LƯU Ý VỀ KIẾN TRÚC MỚI (Anti-pattern trong Microservices)**
+> **⚠️ NOTE ABOUT THE NEW ARCHITECTURE (Anti-pattern in Microservices)**
 >
-> Cách này có một nhược điểm chí mạng: Nó buộc các service khác (như `AggregatorService`, `CustomerService`) phải **biết về Database của AuthService**. Điều này phá vỡ nguyên tắc "Mỗi Microservice có một DB riêng và không được chọc vào DB của nhau". 
-> Tuy nhiên, nếu bạn dùng chung 1 Database (Monolithic DB) cho toàn hệ thống thì cách này hoàn toàn khả thi và hiệu suất cao.
+> This approach has a critical drawback: It forces other services (such as `AggregatorService` and `CustomerService`) to **know about the AuthService Database**. This violates the principle "Each Microservice has its own DB and must not access another service's DB".
+> However, if you use one shared Database (Monolithic DB) for the entire system, this approach is completely feasible and highly efficient.
 
-Dưới đây là hướng dẫn 2 bước chi tiết để thực hiện.
+Below is a detailed 2-step guide for implementation.
 
 ---
 
-## Bước 1: Tạo Interface Fallback ở CommonService
+## Step 1: Create the Fallback Interface in CommonService
 
-Thay vì bắt `CommonService` phải cài đặt EntityFramework và reference thẳng tới `AuthDbContext` (sẽ gây vòng lặp rác mã), chúng ta dùng nguyên lý **Dependency Inversion (DI)**. 
-`CommonService` sẽ định nghĩa một giao diện `IFallbackPermissionProvider`, và các service nào xài Filter sẽ tự implement giao diện này.
+Instead of requiring `CommonService` to install EntityFramework and directly reference `AuthDbContext` (which would create an undesirable circular dependency), we use the **Dependency Inversion (DI)** principle.
+`CommonService` will define an interface named `IFallbackPermissionProvider`, and any services that use the Filter will implement this interface themselves.
 
-Tạo file `CommonService/Interface/IFallbackPermissionProvider.cs`:
+Create file `CommonService/Interface/IFallbackPermissionProvider.cs`:
 
 ```csharp
 using CommonService.Models;
@@ -24,9 +24,9 @@ using CommonService.Models;
 namespace CommonService.Interface;
 
 /// <summary>
-/// Interface cung cấp dữ liệu Fallback khi Redis sập.
-/// Các Microservice (như AuthService, AggregatorService) sẽ implement interface này 
-/// theo cách riêng của chúng (Query DB hoặc gọi HTTP API tùy ý).
+/// Interface that provides fallback data when Redis is down.
+/// Microservices (such as AuthService and AggregatorService) implement this interface
+/// in their own way (query the DB or call an HTTP API as appropriate).
 /// </summary>
 public interface IFallbackPermissionProvider
 {
@@ -36,39 +36,39 @@ public interface IFallbackPermissionProvider
 
 ---
 
-## Bước 2: Bọc `try-catch` trong `RequiresPermissionFilter`
+## Step 2: Wrap `try-catch` in `RequiresPermissionFilter`
 
-Cập nhật lại `RequiresPermissionFilter.cs` trong `CommonService` để bắt lỗi Redis và gọi Interface Fallback ở trên.
+Update `RequiresPermissionFilter.cs` in `CommonService` to catch Redis errors and call the Fallback Interface above.
 
 ```csharp
-using StackExchange.Redis; // Thêm thư viện để bắt lỗi Redis
+using StackExchange.Redis; // Add the library for catching Redis errors
 using Microsoft.Extensions.Logging;
 using CommonService.Interface;
 
 public class RequiresPermissionFilter : IAsyncAuthorizationFilter
 {
-    // ... code cũ ...
+    // ... existing code ...
 
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        // 1-3. Code cũ kiểm tra attribute, authentication và trích xuất email...
+        // 1-3. Existing code checks the attribute, authentication, and extracts email...
         string email = "..."; 
         
         List<PermissionCacheDto>? permissions = null;
         var cache = context.HttpContext.RequestServices.GetRequiredService<ICacheService>();
         var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<RequiresPermissionFilter>>();
 
-        // 4. THỬ ĐỌC TỪ REDIS VỚI TRY-CATCH
+        // 4. TRY READING FROM REDIS WITH TRY-CATCH
         try
         {
             permissions = await cache.GetAsync<List<PermissionCacheDto>>($"perm:{email}");
         }
-        catch (RedisConnectionException ex) // Bắt đúng lỗi do Redis chết
+        catch (RedisConnectionException ex) // Catch the error when Redis is down
         {
-            logger.LogWarning(ex, "⚠️ Nháp: Redis đang sập! Kích hoạt chế độ Fallback vào Database cho user: {Email}", email);
+            logger.LogWarning(ex, "⚠️ Redis is down! Activating Database fallback mode for user: {Email}", email);
             
-            // XỬ LÝ FALLBACK TẠI ĐÂY
-            // Lấy service IFallbackPermissionProvider từ DI Container
+            // HANDLE THE FALLBACK HERE
+            // Get the IFallbackPermissionProvider service from the DI Container
             var fallbackProvider = context.HttpContext.RequestServices.GetService<IFallbackPermissionProvider>();
             
             if (fallbackProvider != null)
@@ -77,29 +77,29 @@ public class RequiresPermissionFilter : IAsyncAuthorizationFilter
             }
             else
             {
-                logger.LogError("Không tìm thấy IFallbackPermissionProvider để cứu giá khi Redis sập!");
+                logger.LogError("IFallbackPermissionProvider was not found to handle the fallback when Redis is down!");
             }
         }
 
-        // 5. Kiểm tra quyền cuối cùng (dù lấy từ Redis hay DB, khúc này y hệt nhau)
+        // 5. Perform the final permission check (whether retrieved from Redis or DB, this part is identical)
         if (permissions == null || permissions.Count == 0)
         {
-            SetResponse(context, 403, "Forbidden", "Phiên đăng nhập hết hạn hoặc Redis sập mà DB cũng trống.");
+            SetResponse(context, 403, "Forbidden", "The login session has expired, or Redis is down and the DB is empty.");
             return;
         }
 
-        // 6. Loop qua list kiểm tra MatchPath...
+        // 6. Loop through the list and check MatchPath...
     }
 }
 ```
 
 ---
 
-## Bước 3: Implement Fallback trực tiếp vào Database trên AuthService
+## Step 3: Implement the Fallback Directly into the Database in AuthService
 
-Bây giờ về phía các microservices con (Ví dụ `AuthService` - vì thằng này chứa `AuthDbContext`).
+Now for the individual microservices (for example, `AuthService`, because it contains `AuthDbContext`).
 
-Tạo class `DatabaseFallbackProvider` trong `AuthService/Services`:
+Create class `DatabaseFallbackProvider` in `AuthService/Services`:
 
 ```csharp
 using CommonService.Interface;
@@ -120,7 +120,7 @@ public class DatabaseFallbackProvider : IFallbackPermissionProvider
 
     public async Task<List<PermissionCacheDto>?> GetPermissionsFallbackAsync(string email)
     {
-        // Dùng ef-core truy vấn thẳng từ DB (Chính là cách làm cũ của PermissionInterceptor!)
+        // Use ef-core to query directly from the DB (This is the same approach used by PermissionInterceptor!)
         var user = await _dbContext.Users
             .Include(u => u.Role)
                 .ThenInclude(r => r.Permissions)
@@ -139,28 +139,28 @@ public class DatabaseFallbackProvider : IFallbackPermissionProvider
 }
 ```
 
-Và ở `Program.cs` của **AuthService**, bạn chỉ việc tiêm nó vào:
+In **AuthService**'s `Program.cs`, simply inject it:
 
 ```csharp
-// Tiêm vào DI để RequiresPermissionFilter nhận diện
+// Inject into DI so RequiresPermissionFilter can recognize it
 builder.Services.AddScoped<IFallbackPermissionProvider, DatabaseFallbackProvider>();
 ```
 
 ---
 
-## Bước 4: Xử lý thế nào đối với AggregatorService? (Quan trọng)
+## Step 4: How to Handle AggregatorService? (Important)
 
-`AggregatorService` hoàn toàn KHÔNG CÓ `AuthDbContext`. Nếu `RequiresPermissionFilter` được chạy tại `AggregatorService` mà Redis lại sập, nó sẽ làm gì?
+`AggregatorService` does not have `AuthDbContext` at all. If `RequiresPermissionFilter` is run in `AggregatorService` and Redis goes down, what should it do?
 
-Bạn có 2 lựa chọn cung cấp cho nó:
+You have 2 options:
 
-**Lựa chọn A: Phá lệ, cấp phép nối thẳng vào DB Auth**
-Bạn copy chuỗi `ConnectionString` qua cho `AggregatorService`, cài thêm package EntityFramework, copy `AuthDbContext` qua rồi khai báo hệt bước 3. => **Rất dơ (Dirty code) vì 1 db 2 thằng chọc.**
+**Option A: Make an exception and allow a direct connection to the Auth DB**
+Copy the `ConnectionString` to `AggregatorService`, install the EntityFramework package, copy `AuthDbContext` over, and declare it exactly as in step 3. => **Very dirty code because 2 services access 1 DB.**
 
-**Lựa chọn B: Http Fallback (Chuẩn nhất)**
-`AggregatorService` sẽ implement `IFallbackPermissionProvider` bằng cách gọi api qua HTTP.
+**Option B: HTTP Fallback (The Standard Approach)**
+`AggregatorService` implements `IFallbackPermissionProvider` by calling the API through HTTP.
 
-Tạo class `HttpFallbackProvider.cs` trong `AggregatorService`:
+Create class `HttpFallbackProvider.cs` in `AggregatorService`:
 
 ```csharp
 public class HttpFallbackProvider : IFallbackPermissionProvider
@@ -173,8 +173,8 @@ public class HttpFallbackProvider : IFallbackPermissionProvider
     {
         var client = _httpClientFactory.CreateClient("AuthService");
         
-        // Gọi 1 API bí mật của AuthService (ví dụ GET /api/v1/auth/fallback-permissions?email=...)
-        // API này của AuthService sẽ chọc vào DB lấy quyền và ném về
+        // Call a private AuthService API (for example, GET /api/v1/auth/fallback-permissions?email=...)
+        // This AuthService API queries the DB for permissions and returns them
         var response = await client.GetFromJsonAsync<List<PermissionCacheDto>>($"/api/v1/internal/permissions?email={email}");
         
         return response;
@@ -182,10 +182,10 @@ public class HttpFallbackProvider : IFallbackPermissionProvider
 }
 ```
 
-Khởi tạo ở `Program.cs` của Aggregator:
+Initialize it in Aggregator's `Program.cs`:
 ```csharp
 builder.Services.AddScoped<IFallbackPermissionProvider, HttpFallbackProvider>();
 ```
 
-## Tổng kết
-Cơ chế **"Try-catch Redis > Interface Trung Gian > Implementation thực tiễn"** này là chuẩn chỉ nhất của SOLID, cho phép hệ thống "sạch" lỗi 500 khi Redis cháy và bạn có sự linh động trong việc chọn cách cứu (chọc DB trực tiếp hoặc chọc HTTP ngầm).
+## Summary
+The **"Redis Try-catch > Intermediate Interface > Practical Implementation"** mechanism follows SOLID principles, allowing the system to avoid 500 errors when Redis fails and giving you flexibility in choosing the fallback method (querying the DB directly or making an internal HTTP call).

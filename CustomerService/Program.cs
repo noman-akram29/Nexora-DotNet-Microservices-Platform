@@ -1,3 +1,4 @@
+
 using CommonService.Extensions;
 using CustomerService.Data;
 using CustomerService.Repository;
@@ -6,6 +7,7 @@ using MassTransit;
 using CustomerService.Services;
 using CustomerService.Services.Interface;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +27,12 @@ builder.Services.AddCommonMediaService(builder.Configuration);
 // MassTransit & RabbitMQ
 builder.Services.AddMassTransit(x =>
 {
+    // RabbitMQ failure should make readiness Unhealthy (HTTP 503).
+    x.ConfigureHealthCheckOptions(options =>
+    {
+        options.MinimalFailureStatus = HealthStatus.Unhealthy;
+    });
+
     // Đăng ký Consumer
     x.AddConsumer<CustomerService.Consumers.UserRegisteredConsumer>();
     x.AddConsumer<CustomerService.Consumers.UserEmailUpdatedConsumer>();
@@ -48,14 +56,14 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-// Global Exception Handler + 404 Fallback (centralized within CommonService)
+// Global Exception Handler + 404 Fallback
 builder.Services.AddCommonApiServices();
 
 builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Customer_");
 builder.Services.AddPermissionCache(builder.Configuration);
 builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 
-// Controllers + GlobalFilter automatically wraps the response in an ApiResponse.<T>
+// Controllers + GlobalFilter
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<CommonService.Filters.FormatResponseFilter>();
@@ -67,6 +75,11 @@ builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new() { Title = "CustomerService API", Version = "v1" });
 });
+
+// Health checks: DB + RabbitMQ; Redis only degrades.
+builder.Services.AddCommonHealthChecks()
+    .AddDbReadiness<CustomerDbContext>()
+    .AddRedisReadiness();
 
 var app = builder.Build();
 
@@ -81,6 +94,7 @@ app.UseCommonErrorHandling("CustomerService");
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapCommonHealthChecks();
 app.MapControllers();
 
 app.Run();

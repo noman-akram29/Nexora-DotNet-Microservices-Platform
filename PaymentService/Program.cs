@@ -10,22 +10,29 @@ using PaymentService.Services.Interface;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Database
+// =========================================================
+// DATABASE
+// =========================================================
 builder.Services.AddDbContext<PaymentDbContext>(options =>
 {
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default"));
 });
 
-// Repository & Service
+// =========================================================
+// REPOSITORY & SERVICES
+// =========================================================
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
 builder.Services.AddScoped<IPaymentService, PaymentServiceImpl>();
 
-// MassTransit & RabbitMQ
+// =========================================================
+// MASSTRANSIT & RABBITMQ
+// =========================================================
 builder.Services.AddMassTransit(x =>
 {
-    x.AddConsumer<OrderCreatedConsumer>();
-
     x.SetKebabCaseEndpointNameFormatter();
+
+    // Register Consumers
+    x.AddConsumer<OrderCreatedConsumer>();
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -39,32 +46,72 @@ builder.Services.AddMassTransit(x =>
                 h.Password(builder.Configuration["RabbitMQ:Password"] ?? "guest");
             });
 
+        // Automatically configure consumer endpoints
         cfg.ConfigureEndpoints(context);
     });
 });
 
-// Global Exception Handler + 404 Fallback (focused in CommonService)
+// =========================================================
+// COMMON API SERVICES
+// =========================================================
 builder.Services.AddCommonApiServices();
 
-builder.Services.AddCommonRedisCache(builder.Configuration, "MicroserviceShop_Payment_");
+// =========================================================
+// REDIS CACHE
+// =========================================================
+builder.Services.AddCommonRedisCache(
+    builder.Configuration,
+    "MicroserviceShop_Payment_");
+
 builder.Services.AddPermissionCache(builder.Configuration);
+
+// =========================================================
+// JWT AUTHENTICATION
+// =========================================================
 builder.Services.AddCommonJwtAuthentication(builder.Configuration);
 
-// Controllers + FormatResponseFilter automatically wrap the response
+// =========================================================
+// CONTROLLERS & RESPONSE FORMATTING
+// =========================================================
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<CommonService.Filters.FormatResponseFilter>();
     options.Filters.Add<CommonService.Filters.RequiresPermissionFilter>();
 });
 
+// =========================================================
+// SWAGGER
+// =========================================================
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new() { Title = "PaymentService API", Version = "v1" });
+    c.SwaggerDoc("v1", new()
+    {
+        Title = "PaymentService API",
+        Version = "v1"
+    });
 });
 
+// =========================================================
+// HEALTH CHECKS
+// /health/live  = Process health (no dependency checks)
+// /health/ready = PostgreSQL + RabbitMQ + Redis
+// Redis failure = Degraded (HTTP 200)
+// RabbitMQ failure = MassTransit-reported health status
+// PostgreSQL failure = Unhealthy (HTTP 503)
+// =========================================================
+builder.Services.AddCommonHealthChecks()
+    .AddDbReadiness<PaymentDbContext>()
+    .AddRedisReadiness();
+
+// =========================================================
+// BUILD APPLICATION
+// =========================================================
 var app = builder.Build();
 
+// =========================================================
+// MIDDLEWARE
+// =========================================================
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -76,16 +123,31 @@ app.UseCommonErrorHandling("PaymentService");
 app.UseAuthentication();
 app.UseAuthorization();
 
+// =========================================================
+// ENDPOINTS
+// =========================================================
+app.MapCommonHealthChecks();
 app.MapControllers();
 
-// Automatically apply Migration on startup
-using (var scope = app.Services.CreateScope())
+// =========================================================
+// OPTIONAL DATABASE AUTO-MIGRATION
+// =========================================================
+// Production schema changes are handled by migration jobs.
+// Enable only for local experiments using Database:AutoMigrate=true.
+if (app.Configuration["Database:AutoMigrate"] == "true")
 {
-    var dbContext = scope.ServiceProvider.GetRequiredService<PaymentService.Data.PaymentDbContext>();
+    using var scope = app.Services.CreateScope();
+
+    var dbContext = scope.ServiceProvider
+        .GetRequiredService<PaymentDbContext>();
+
     if (dbContext.Database.GetPendingMigrations().Any())
     {
         dbContext.Database.Migrate();
     }
 }
 
+// =========================================================
+// RUN
+// =========================================================
 app.Run();

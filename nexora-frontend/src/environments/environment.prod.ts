@@ -1,4 +1,5 @@
 export const environment = {
   production: true,
-  apiUrl: 'http://localhost:5000/api/v1'
+  // Relative URL: the browser calls the SAME origin it loaded the page from; the edge proxy routes /api/* to the gateway.
+  apiUrl: '/api/v1'
 };

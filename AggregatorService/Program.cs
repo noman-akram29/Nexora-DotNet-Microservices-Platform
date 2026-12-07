@@ -73,6 +73,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                };
     });
 
+// Health checks: /health/live and /health/ready (Redis only degrades)
+builder.Services.AddCommonHealthChecks()
+    .AddRedisReadiness();
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -85,5 +89,6 @@ app.UseCommonErrorHandling("AggregatorService");
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapCommonHealthChecks();
 app.MapControllers();
 app.Run();

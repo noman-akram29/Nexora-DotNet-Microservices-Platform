@@ -1,55 +1,55 @@
-# Hướng Dẫn: Tái Tạo (Recreate) API Gateway bằng Visual Studio 2022
+# Guide: Recreating the API Gateway with Visual Studio 2022
 
-Bài hướng dẫn này dành cho trường hợp bạn cần xóa thư mục cũ hoặc muốn tạo lại mới tinh hoàn toàn API Gateway `.NET 8` trực tiếp trên công cụ **Visual Studio 2022**. Cấu trúc của project này sẽ được giữ nguyên theo chuẩn có sẵn (đã cấu hình sẵn thư mục `Config/` và dùng `ocelot.json`).
+This guide is for cases where you need to delete the old directory or want to recreate the `.NET 8` API Gateway completely from scratch directly in **Visual Studio 2022**. This project structure will remain unchanged from the existing standard (with the `Config/` directory already configured and using `ocelot.json`).
 
 ---
 
-## Bước 1: Khởi tạo Project trong Visual Studio
+## Step 1: Create the Project in Visual Studio
 
-1. Mở phần mềm **Visual Studio 2022**.
+1. Open **Visual Studio 2022**.
 2. Click **Create a new project**.
-3. Tại ô tìm kiếm, gõ từ khóa `ASP.NET Core Empty` và chọn mẫu này (Mẫu *Empty* tối ưu nhất vì nó không phát sinh các file controller dư thừa, làm project nhẹ như `dotnet new web`). Nhấn **Next**. 
-4. Cấu hình chi tiết Project: 
+3. In the search box, enter `ASP.NET Core Empty` and select this template (the *Empty* template is optimal because it does not generate extra controller files, keeping the project as lightweight as `dotnet new web`). Click **Next**.
+4. Configure the project details:
    - **Project Name**: `ApiGateway`
-   - **Location**: Trỏ đến đường dẫn `t:\TryHard_IT_Project\Intern\MicroserviceShop\`.
-     > 💡 *Lưu ý: Nếu thư mục ApiGateway cũ vẫn còn, bạn cần đổi tên thành `ApiGateway_Old` để Visual Studio không báo lỗi trùng thư mục chưa xóa.*
-5. Chọn Framework là **.NET 8.0 (Long Term Support)** (hoặc version ứng với file config cũ).
-6. Bỏ chọn ô **Configure for HTTPS** và **Do not use top-level statements**. Cấu hình này giúp cho file `Program.cs` cực kỳ sạch sẽ và đơn giản.
-7. Nhấn **Create**.
+   - **Location**: Point to `t:\TryHard_IT_Project\Intern\MicroserviceShop\`.
+     > 💡 *Note: If the old ApiGateway directory still exists, rename it to `ApiGateway_Old` so Visual Studio does not report a folder conflict that has not been deleted.*
+5. Select the **.NET 8.0 (Long Term Support)** framework (or the version corresponding to the old configuration file).
+6. Clear the **Configure for HTTPS** and **Do not use top-level statements** checkboxes. This configuration keeps `Program.cs` extremely clean and simple.
+7. Click **Create**.
 
 ---
 
-## Bước 2: Cài đặt các thư viện lõi (NuGet Packages)
+## Step 2: Install the Core Libraries (NuGet Packages)
 
-1. Click chuột phải lên chữ **Dependencies** (bên trong project `ApiGateway` tại màn hình góc phải *Solution Explorer*).
-2. Chọn dòng **Manage NuGet Packages...**
-3. Chuyển sang thẻ **Browse** và cài đặt **lần lượt** 2 gói cài đặt chính sau đây:
-   - `Ocelot` (Phiên bản mới nhất nhưng phải hỗ trợ từ .NET 8, ví dụ `23.4.2` là các phiên bản mới) - **Khung cấu hình Routing**.
-   - `Microsoft.AspNetCore.Authentication.JwtBearer` - **Xác thực Authentication ở phía Gateway**.
-4. Nhấn **Install**, sau đó nhấn **I Accept** ở cửa sổ điều khoản để tiến hành tải thư viện.
-
----
-
-## Bước 3: Phục hồi cấu hình Routing Ocelot.json
-
-1. Tạo file cấu hình cho Ocelot:
-   - Sau khi các thư viện tải xong, chuột phải phần vùng trống của `ApiGateway` trong Solution Explorer > Chọn **Add** > **New Item...**
-   - Click nhánh định dạng **Web** (hoặc search `json`), chọn mục **JSON File**. Đặt tên bắt buộc là `ocelot.json`.
-   - Copy nội dung nội quy (*routes list và up/downstrem path*) từ file `ocelot.json` cũ dán sang.
-2. 🚨 **[CỰC KỲ QUAN TRỌNG - THƯỜNG HAY BỊ MISS LỖI NÀY]**: 
-   - Tiếp tục click **chuột phải vào file `ocelot.json`** vừa tạo > Chọn cuối phần dropdown là **Properties**.
-   - Quan sát ô bên dưới sẽ thấy property tên là **Copy to Output Directory**. Đổi nó từ `Do not copy` biến thành **`Copy if newer`** (hoặc `Copy always`). 
-   - *Việc này lệnh cho compiler lấy file này đẩy xuống khi app chạy, nếu không thì Ocelot ko đọc được Routes.*
+1. Right-click **Dependencies** (inside the `ApiGateway` project in the *Solution Explorer* pane).
+2. Select **Manage NuGet Packages...**
+3. Switch to the **Browse** tab and install the following two main packages in order:
+   - `Ocelot` (the latest version that supports .NET 8, for example `23.4.2`) - **Routing configuration framework**.
+   - `Microsoft.AspNetCore.Authentication.JwtBearer` - **Authentication at the Gateway**.
+4. Click **Install**, then click **I Accept** in the license terms window to begin downloading the libraries.
 
 ---
 
-## Bước 4: Chuyển dữ liệu Cấu hình Helper
+## Step 3: Restore the Ocelot.json Routing Configuration
 
-API Gateway này có cấu trúc tương đối đẹp vì đã tách biệt `Jwt`, `Cors`, `Error Middleware` vào trong một thư mục là **Config**. Làm lại các bước tay:
+1. Create the configuration file for Ocelot:
+   - After the libraries finish downloading, right-click an empty area in `ApiGateway` in Solution Explorer > Select **Add** > **New Item...**
+   - Click the **Web** format branch (or search for `json`) and select **JSON File**. The required name is `ocelot.json`.
+   - Copy the configuration content (*routes list and up/downstream paths*) from the old `ocelot.json` file and paste it here.
+2. 🚨 **[EXTREMELY IMPORTANT - THIS ERROR IS OFTEN MISSED]**:
+   - Right-click the newly created `ocelot.json` file > Select **Properties** at the bottom of the dropdown.
+   - In the properties pane, find **Copy to Output Directory**. Change it from `Do not copy` to **`Copy if newer`** (or `Copy always`).
+   - *This instructs the compiler to copy the file to the output directory when the app runs; otherwise, Ocelot cannot read the Routes.*
 
-1. Thêm folder: Click chuột phải project `ApiGateway` > **Add** > **New Folder**, đổi tên thư mục mới thành `Config`.
-2. Copy các file code trước đó (Từ Explorer máy bạn): `CorsConfiguration.cs`, `JwtConfiguration.cs`, và đoạn `OcelotErrorResponseMiddleware.cs` bỏ vào thư mục `Config` này.
-3. Thay đổi nội dung `appsettings.json` cũ dán đè file của project mới cho chứa thông tin chuỗi Token, Base Logging:
+---
+
+## Step 4: Transfer the Helper Configuration Data
+
+This API Gateway has a relatively clean structure because `Jwt`, `Cors`, and `Error Middleware` are separated into a **Config** directory. Repeat the manual steps:
+
+1. Add a folder: Right-click the `ApiGateway` project > **Add** > **New Folder**, and rename the new folder to `Config`.
+2. Copy the previous code files (from Windows Explorer): `CorsConfiguration.cs`, `JwtConfiguration.cs`, and `OcelotErrorResponseMiddleware.cs` into this `Config` folder.
+3. Replace the contents of the new project's `appsettings.json` with the old file contents, including the Token, Base Logging:
 ```json
 {
   "Logging": {
@@ -59,15 +59,15 @@ API Gateway này có cấu trúc tương đối đẹp vì đã tách biệt `Jw
     }
   },
   "AllowedHosts": "*",
-  "Jwt": { ... các thông tin Issuer/Audience và SecretKey ...}
+  "Jwt": { ... Issuer/Audience and SecretKey information ...}
 }
 ```
 
 ---
 
-## Bước 5: Cập nhật file Pipeline `Program.cs`
+## Step 5: Update the `Program.cs` Pipeline File
 
-Mở file chính của cổng chạy là `Program.cs` ra, xoá phần code default (`app.MapGet("/", () => "Hello World")`), rồi điền khung source code cho đúng mẫu hiện tại:
+Open the main gateway entry file, `Program.cs`, delete the default code (`app.MapGet("/", () => "Hello World")`), and enter the source-code skeleton for the current template:
 
 ```csharp
 using ApiGateway.Config;
@@ -76,49 +76,49 @@ using Ocelot.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Tải file cấu hình JSON của Ocelot (sẽ load đan xen trên Host)
+// 1. Load the Ocelot JSON configuration file (loaded on the Host)
 builder.Configuration
     .AddJsonFile("ocelot.json", optional: false, reloadOnChange: true);
 
-// 2. Chèn JWT Token Verify qua File Helper của bạn - thư mục Config/JwtConfiguration.cs
+// 2. Add JWT token verification through your helper file - Config/JwtConfiguration.cs
 builder.Services.AddAppJwt(builder.Configuration);
 
-// 3. Chèn mở CORS Policy File Helper của bạn - thư mục Config/CorsConfiguration.cs
+// 3. Add the CORS policy through your helper file - Config/CorsConfiguration.cs
 builder.Services.AddAppCors();
 
-// 4. Bật chế độ API cho Controller và Http Factory Call
+// 4. Enable API mode for Controllers and HttpClientFactory
 builder.Services.AddControllers();
 builder.Services.AddHttpClient();
 
-// 5. Cắm dịch vụ Ocelot gốc vào Project Module này
+// 5. Add the core Ocelot service to this project module
 builder.Services.AddOcelot();
 
 var app = builder.Build();
 
-/* ================ MODULE PIPELINES XỬ LÝ ================ */
+/* ================ PROCESSING PIPELINE MODULE ================ */
 
-// Thứ Tự UseCors -> UseAuth là RẤT QUAN TRỌNG
+// The UseCors -> UseAuth order is VERY IMPORTANT
 app.UseCors(CorsConfiguration.PolicyName);
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Middleware chặn mã Ocelot rỗng thành JSON đẹp của Project
+// Middleware that converts an empty Ocelot response into the project's formatted JSON
 app.UseMiddleware<OcelotErrorResponseMiddleware>();
 
-// Route các cấu trúc Controller tự tạo (Ví dụ: Thống kê Profile, Test Route tại local của con Gateway này)
+// Route to custom Controller structures (for example: Profile statistics or a local Test Route for this Gateway)
 app.MapControllers();
 
-// Endpoint cuối cùng mà Pipeline đón là gửi về dịch vụ Proxy của Thư Viện Ocelot Route
+// The final endpoint accepted by the Pipeline sends requests to the Ocelot Route proxy service
 await app.UseOcelot();
 
-// Bắt đầu Listening Ports Server
+// Start the server listening ports
 app.Run();
 ```
 
 ---
 
-## Bước 6: Thử nghiệm (Test & Run)
+## Step 6: Testing (Test & Run)
 
-1. Click chuột phải vào `ApiGateway` chọn **Set as Startup Project**.
-2. Phía thanh ngang trên cao, sẽ có nút Icon chạy Web hình ▶ xanh lá, lúc bung dropdown ra, bạn nhấn chọn `http` thay đổi từ môi trường `IIS Express` sang tên **`ApiGateway (http)`** để Console Panel đen Kestrel tự mở tách rời cho dễ quan sát Log.
-3. Nhấn **F5** để Build code và chạy. Nếu Ocelot hiển thị dòng _"Ocelot is running"_, xin chúc mừng, API Gateway của bạn đã được tái tạo lại bằng Visual Studio thành công!
+1. Right-click `ApiGateway` and select **Set as Startup Project**.
+2. At the top toolbar, there is a green ▶ Web Run icon. Open the dropdown and select `http`, changing the environment from `IIS Express` to **`ApiGateway (http)`** so the black Kestrel Console Panel opens separately for easier log monitoring.
+3. Press **F5** to build and run the code. If Ocelot displays _"Ocelot is running"_, congratulations—your API Gateway has been recreated successfully in Visual Studio!

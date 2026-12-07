@@ -9,7 +9,7 @@ A containerized e-commerce platform built with **.NET 10**, **Angular 21**, and 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                          CLIENT (Browser)                       │
-│                    Angular 18 + SSR + NgRx                      │
+│                    Angular 21 + SSR + NgRx                      │
 └────────────────────────────┬────────────────────────────────────┘
                              │ HTTP
                              ▼

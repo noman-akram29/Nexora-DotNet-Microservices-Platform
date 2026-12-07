@@ -57,7 +57,7 @@ import {
               <a [routerLink]="['/products', product.id]" class="product-card" style="text-decoration:none;color:inherit;display:block;">
                 <img
                   class="product-image"
-                  [src]="product.imageUrl || 'https://via.placeholder.com/300x200?text=No+Image'"
+                  [src]="product.imageUrl || '/images/no-image.svg'"
                   [alt]="product.name"
                   loading="lazy"
                 />

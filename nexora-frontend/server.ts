@@ -14,14 +14,33 @@ export function app(): express.Express {
 
   const commonEngine = new CommonEngine();
 
+  // Do not advertise the server technology.
+  server.disable('x-powered-by');
+
   server.set('view engine', 'html');
   server.set('views', browserDistFolder);
+
+  // Liveness/readiness probe for Docker, Kubernetes and load balancers. Registered before everything else.
+  server.get('/healthz', (_req, res) => {
+    res.status(200).type('text/plain').send('ok');
+  });
+
+  // Cache policy: files whose name contains a content hash (chunk-AB12CD34.js, styles-AB12CD34.css) never change,
+  // so they may be cached for a year. Everything else - above all the HTML pages - must be re-validated, otherwise
+  // visitors keep seeing the old app for up to a year after a deployment.
+  const HASHED_ASSET = /-[A-Za-z0-9]{8}\.(?:js|css|woff2?|ttf|eot)$/;
 
   server.get(
     '**',
     express.static(browserDistFolder, {
-      maxAge: '1y',
-      index: 'index.html'
+      index: 'index.html',
+      cacheControl: false,
+      setHeaders: (res, filePath) => {
+        res.setHeader(
+          'Cache-Control',
+          HASHED_ASSET.test(filePath) ? 'public, max-age=31536000, immutable' : 'no-cache'
+        );
+      }
     })
   );
 
@@ -50,9 +69,17 @@ export function app(): express.Express {
 function run(): void {
   const port = process.env['PORT'] || 4000;
   const server = app();
-  server.listen(port, () => {
+  const httpServer = server.listen(port, () => {
     console.log(`Node Express server listening on http://localhost:${port}`);
   });
+
+  // Node runs as PID 1 inside the container, so it must handle the stop signal itself to shut down cleanly.
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      httpServer.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 5000).unref();
+    });
+  }
 }
 
 run();

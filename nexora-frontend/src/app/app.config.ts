@@ -15,6 +15,7 @@ import { authReducer } from './store/auth/auth.reducer';
 import { AuthEffects } from './store/auth/auth.effects';
 import { productsReducer } from './store/products/products.reducer';
 import { ProductsEffects } from './store/products/products.effects';
+import { ssrApiUrlInterceptor } from './core/interceptors/ssr-api-url.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
 import { authInitializerProvider } from './core/services/auth.initializer';
@@ -28,7 +29,7 @@ export const appConfig: ApplicationConfig = {
     provideClientHydration(),
     provideHttpClient(
       withFetch(),
-      withInterceptors([authInterceptor, loadingInterceptor])
+      withInterceptors([ssrApiUrlInterceptor, authInterceptor, loadingInterceptor])
     ),
     provideAnimations(),
     provideNzI18n(en_US),

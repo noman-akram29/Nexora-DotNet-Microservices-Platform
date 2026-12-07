@@ -23,6 +23,3 @@ services:
   apigateway:
     ports:
       - "127.0.0.1:5000:8080"
-  frontend:
-    ports:
-      - "127.0.0.1:4200:4000"

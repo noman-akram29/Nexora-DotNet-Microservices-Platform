@@ -488,6 +488,14 @@ services:
     image: nexora/frontend:local
     container_name: nexora-frontend
     restart: unless-stopped
+    # --- container hardening (same rules as the .NET services) ---
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       NODE_ENV: production
       PORT: "4000"
@@ -502,6 +510,12 @@ services:
         limits:
           cpus: "1.0"
           memory: 512M
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
     depends_on:
       apigateway:
         condition: service_healthy
@@ -538,4 +552,4 @@ services:
       apigateway:
         condition: service_healthy
       frontend:
-        condition: service_started
+        condition: service_healthy

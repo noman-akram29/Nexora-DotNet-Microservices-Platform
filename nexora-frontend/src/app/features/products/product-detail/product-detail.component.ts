@@ -36,7 +36,7 @@ import {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;background:#fff;padding:24px;border-radius:8px;">
             <div>
               <img
-                [src]="product.imageUrl || 'https://via.placeholder.com/500x400?text=No+Image'"
+                [src]="product.imageUrl || '/images/no-image.svg'"
                 [alt]="product.name"
                 style="width:100%;border-radius:8px;object-fit:cover;max-height:400px;"
               />

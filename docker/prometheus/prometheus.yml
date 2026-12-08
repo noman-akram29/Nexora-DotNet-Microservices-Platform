@@ -1,0 +1,19 @@
+# Prometheus configuration. Prometheus PULLS ("scrapes") metrics over HTTP from every target listed below.
+global:
+  scrape_interval: 15s        # how often every target is scraped
+  evaluation_interval: 15s    # how often alert/recording rules are evaluated (rules come in a later step)
+  external_labels:
+    environment: local        # attached to everything we export; becomes "production" in AWS
+
+scrape_configs:
+  # Prometheus monitors itself (a good first check that the pipeline works).
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # RabbitMQ ships a built-in Prometheus endpoint (rabbitmq_prometheus plugin, port 15692).
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+
+  # Added in the next steps: the .NET services (via OpenTelemetry), Postgres, Redis, the edge proxy.

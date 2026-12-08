@@ -1,0 +1,13 @@
+# Grafana datasources "as code": Grafana reads this folder at startup, so a rebuilt Grafana is configured identically.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy                 # the Grafana server queries Prometheus (the browser never talks to it directly)
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s           # must match Prometheus' scrape_interval

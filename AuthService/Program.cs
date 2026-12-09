@@ -162,7 +162,13 @@ builder.Services.AddCommonHealthChecks()
     .AddDbReadiness<AuthDbContext>()
     .AddRedisReadiness();
 
+// Metrics: GET /metrics in Prometheus format (scraped by Prometheus over the private network)
+builder.Services.AddCommonObservability("AuthService");
+
 var app = builder.Build();
+
+// Serve /metrics before authentication; it is never routed through the gateway or edge.
+app.UseCommonMetrics();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {

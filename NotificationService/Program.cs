@@ -50,7 +50,13 @@ builder.Services.AddSwaggerGen();
 // Health checks: /health/live and /health/ready
 builder.Services.AddCommonHealthChecks();
 
+// Metrics: GET /metrics in Prometheus format (scraped by Prometheus over the private network)
+builder.Services.AddCommonObservability("NotificationService");
+
 var app = builder.Build();
+
+// Serve /metrics before authentication; it is never routed through the gateway or edge.
+app.UseCommonMetrics();
 
 if (app.Environment.IsDevelopment())
 {

@@ -16,4 +16,28 @@ scrape_configs:
     static_configs:
       - targets: ["rabbitmq:15692"]
 
-  # Added in the next steps: the .NET services (via OpenTelemetry), Postgres, Redis, the edge proxy.
+  # Every .NET service exposes GET /metrics (OpenTelemetry, Prometheus format) on its container port 8080.
+  # "service" label = the name you filter and group by in dashboards and alerts.
+  - job_name: dotnet
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["apigateway:8080"]
+        labels: { service: apigateway }
+      - targets: ["authservice:8080"]
+        labels: { service: authservice }
+      - targets: ["customerservice:8080"]
+        labels: { service: customerservice }
+      - targets: ["orderservice:8080"]
+        labels: { service: orderservice }
+      - targets: ["paymentservice:8080"]
+        labels: { service: paymentservice }
+      - targets: ["productservice:8080"]
+        labels: { service: productservice }
+      - targets: ["reportservice:8080"]
+        labels: { service: reportservice }
+      - targets: ["notificationservice:8080"]
+        labels: { service: notificationservice }
+      - targets: ["aggregators:8080"]
+        labels: { service: aggregators }
+
+  # Added in later steps: Postgres, Redis and the edge proxy (via exporters).

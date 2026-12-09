@@ -104,10 +104,16 @@ builder.Services.AddCommonHealthChecks()
     .AddDbReadiness<PaymentDbContext>()
     .AddRedisReadiness();
 
+// Metrics: GET /metrics in Prometheus format (scraped by Prometheus over the private network)
+builder.Services.AddCommonObservability("PaymentService");
+
 // =========================================================
 // BUILD APPLICATION
 // =========================================================
 var app = builder.Build();
+
+// Serve /metrics before authentication; it is never routed through the gateway or edge.
+app.UseCommonMetrics();
 
 // =========================================================
 // MIDDLEWARE

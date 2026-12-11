@@ -3,6 +3,8 @@
 volumes:
   prometheus_data:
   grafana_data:
+  loki_data:
+  alloy_data:
 
 services:
   # ------------------------------------------------------------------ metrics store
@@ -75,3 +77,69 @@ services:
     depends_on:
       prometheus:
         condition: service_healthy
+
+  # ------------------------------------------------------------------ log store
+  loki:
+    image: grafana/loki:3.7.11
+    container_name: nexora-loki
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki-config.yml"]
+    volumes:
+      - ./docker/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki_data:/loki
+    networks:
+      - microservice_network
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    # healthcheck:
+    #   test: ["CMD", "wget", "-q", "--spider", "http://localhost:3100/ready"]
+    #   interval: 15s
+    #   timeout: 5s
+    #   retries: 6
+    #   start_period: 40s
+
+  # ------------------------------------------------------------------ log collector
+  # SECURITY NOTE: mounting the Docker socket lets this container control Docker (it is root-equivalent on the host).
+  # Acceptable for LOCAL development only. On Kubernetes/AWS there is no socket: the agent reads pod log files.
+  alloy:
+    image: grafana/alloy:v1.22.0
+    container_name: nexora-alloy
+    restart: unless-stopped
+    user: "0:0"                    # required to read /var/run/docker.sock
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./docker/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data      # remembers how far each log was read, so restarts do not re-send
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
+    networks:
+      - microservice_network
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      loki:
+        # condition: service_healthy
+        condition: service_started

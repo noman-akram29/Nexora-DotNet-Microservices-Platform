@@ -1,0 +1,69 @@
+// Grafana Alloy = the log collector ("agent"). It reads every container's stdout/stderr through the
+// Docker API, attaches labels, and pushes the lines to Loki.
+// Locally the source is the Docker socket. On Kubernetes/AWS the same pipeline reads pod log files instead.
+
+// 1) Discover running containers.
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+}
+
+// 2) Keep only OUR compose project and turn Docker metadata into labels.
+discovery.relabel "nexora" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "nexora"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+// 3) Tail those containers' logs.
+loki.source.docker "nexora" {
+  host             = "unix:///var/run/docker.sock"
+  targets          = discovery.relabel.nexora.output
+  refresh_interval = "5s"
+  forward_to       = [loki.process.nexora.receiver]
+}
+
+// 4) .NET services log JSON. Extract the level (Information/Warning/Error/...) as a label.
+//    Labels must stay LOW-cardinality (few distinct values); everything else is searched at query time.
+loki.process "nexora" {
+  // Drop probe noise: Docker/Kubernetes health probes and Prometheus scrapes hit /health/* and /metrics every
+  // few seconds. Every log line written while serving them carries "RequestPath":"/health..." or "/metrics..."
+  // in its scope, so one rule removes them all (including the SQL "SELECT 1" of the readiness check).
+  stage.drop {
+    expression = "\"RequestPath\":\"/(health|metrics)(/[^\"]*)?\""
+  }
+
+  stage.json {
+    expressions = { level = "LogLevel" }
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+// 5) Send to Loki.
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+
+  external_labels = { environment = "local" }
+}

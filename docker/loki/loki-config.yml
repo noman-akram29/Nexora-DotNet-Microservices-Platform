@@ -1,0 +1,43 @@
+# Loki: the log database. Single-process mode with local disk storage (fine for one machine / a demo;
+# in AWS the same config points at S3 instead of the filesystem).
+auth_enabled: false            # single tenant; Loki is only reachable on the private network
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+schema_config:
+  configs:
+    - from: "2024-04-01"
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  retention_period: 168h        # keep 7 days of logs
+  allow_structured_metadata: true
+  volume_enabled: true
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true       # actually delete data older than retention_period
+  delete_request_store: filesystem
+
+analytics:
+  reporting_enabled: false

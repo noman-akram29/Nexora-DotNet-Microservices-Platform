@@ -48,6 +48,12 @@ x-dotnet-env: &dotnet-env
   ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
   ASPNETCORE_HTTP_PORTS: "8080"
   ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true" # trust X-Forwarded-Proto/-For from the proxy in front
+  # Structured logs: ONE JSON object per line on stdout. Alloy ships them to Loki; Scopes carry TraceId/SpanId.
+  Logging__Console__FormatterName: json
+  Logging__Console__FormatterOptions__IncludeScopes: "true"
+  Logging__Console__FormatterOptions__UseUtcTimestamp: "true"
+  # EF Core logs every SQL command at Information. Keep SQL text out of normal logs; Warning+ still shows problems.
+  Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
 
 x-jwt-env: &jwt-env
   Jwt__SecretKey: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}

@@ -77,7 +77,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddCommonHealthChecks()
     .AddRedisReadiness();
 
+// Metrics: GET /metrics in Prometheus format (scraped by Prometheus over the private network)
+builder.Services.AddCommonObservability("AggregatorService");
+
 var app = builder.Build();
+
+// Serve /metrics before authentication; it is never routed through the gateway or edge.
+app.UseCommonMetrics();
 
 if (app.Environment.IsDevelopment())
 {

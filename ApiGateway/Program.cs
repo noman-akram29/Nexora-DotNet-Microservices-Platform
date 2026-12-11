@@ -1,6 +1,8 @@
 using ApiGateway.Config;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,7 +23,19 @@ builder.Services.AddHttpClient();
 // 5. Ocelot
 builder.Services.AddOcelot();
 
+// Metrics (OpenTelemetry -> Prometheus format): request rate, errors and latency seen at the front door.
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService("ApiGateway"))
+    .WithMetrics(metrics => metrics
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddRuntimeInstrumentation()
+        .AddPrometheusExporter());
+
 var app = builder.Build();
+
+// Serve /metrics BEFORE Ocelot (Ocelot would otherwise try to route it downstream).
+app.UseOpenTelemetryPrometheusScrapingEndpoint();
 
 // Health endpoints are answered BEFORE Ocelot, which would otherwise try to route /health/* downstream.
 app.MapWhen(ctx => ctx.Request.Path.StartsWithSegments("/health"), health =>

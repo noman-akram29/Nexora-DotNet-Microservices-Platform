@@ -81,7 +81,13 @@ builder.Services.AddCommonHealthChecks()
     .AddDbReadiness<CustomerDbContext>()
     .AddRedisReadiness();
 
+// Metrics: GET /metrics in Prometheus format (scraped by Prometheus over the private network)
+builder.Services.AddCommonObservability("CustomerService");
+
 var app = builder.Build();
+
+// Serve /metrics before authentication; it is never routed through the gateway or edge.
+app.UseCommonMetrics();
 
 if (app.Environment.IsDevelopment())
 {

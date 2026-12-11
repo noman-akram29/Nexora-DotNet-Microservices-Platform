@@ -1,291 +1,519 @@
 # Nexora .NET Microservices Platform
 
-A containerized e-commerce platform built with **.NET 10**, **Angular 21**, and independently deployable backend services. This repository includes the Angular frontend, API gateway, business microservices, shared infrastructure, Docker Compose configuration, and application smoke tests.
+A containerized e-commerce platform built with **.NET 10**, **Angular 21 (SSR)** and independently deployable backend services, taken from "runs on my machine" to a **production-style, observable stack**: hardened containers, a single-entry reverse proxy, health-driven startup, and metrics + logs with Prometheus, Loki and Grafana.
 
-> The checked-in Compose configuration is intended for local development. Review secrets, environment settings, network exposure, storage, TLS, scaling, observability, and operational controls before deploying to production.
+This repository contains the Angular frontend, the API gateway, nine .NET services, the infrastructure definitions (Docker Compose, nginx, Prometheus, Loki, Alloy, Grafana), helper scripts and application smoke tests.
+
+> **Status:** the local/Docker platform and the observability stack (metrics and logs) are complete. CI/CD, Kubernetes, GitOps, Terraform and AWS deployment are on the [roadmap](#roadmap). See [Production-readiness status](#production-readiness-status) for what is done and what is still open.
+
+---
+
+## Contents
+
+- [What this project demonstrates](#what-this-project-demonstrates)
+- [Architecture](#architecture)
+- [Services](#services)
+- [Technology stack](#technology-stack)
+- [Repository layout](#repository-layout)
+- [Quick start (Docker Compose)](#quick-start-docker-compose)
+- [Endpoints and ports](#endpoints-and-ports)
+- [Observability](#observability)
+- [Health checks](#health-checks)
+- [Container and edge design](#container-and-edge-design)
+- [Configuration reference](#configuration-reference)
+- [Run the services on the host (no app containers)](#run-the-services-on-the-host-no-app-containers)
+- [Authentication and API](#authentication-and-api)
+- [Testing](#testing)
+- [Production-readiness status](#production-readiness-status)
+- [Roadmap](#roadmap)
+- [Troubleshooting](#troubleshooting)
+- [Contributing and conventions](#contributing-and-conventions)
+- [License](#license)
+
+---
+
+## What this project demonstrates
+
+The original application worked locally. This repository documents the engineering work to make it operable:
+
+| Area | Before | Now |
+|---|---|---|
+| Browser to API | Frontend hard-coded `http://localhost:5000` (broken on any real domain); `environment.prod.ts` was never applied | One public origin: an nginx **edge proxy** routes `/api/*` to the gateway and everything else to the frontend; the production build uses a relative `/api/v1` |
+| Containers | Nine near-identical Dockerfiles, dev mode, root frontend | **One shared multi-stage Dockerfile**, Production by default, non-root, read-only filesystem, all Linux capabilities dropped, CPU/memory limits |
+| Startup | Port-open checks only | **Readiness-driven** ordering: migrations run to completion, services wait for healthy dependencies |
+| Database changes | Three services migrated on every startup | Schema changes only by **one-shot migration jobs** (EF migration bundles); auto-migrate is opt-in |
+| Health | None | `/health/live` and `/health/ready` on every service; Redis/RabbitMQ degrade, PostgreSQL fails readiness |
+| Metrics | None | OpenTelemetry in every service, scraped by **Prometheus** |
+| Logs | Per-container free text | **JSON** logs shipped by **Alloy** to **Loki**, searchable in **Grafana** |
+| Local setup | Drift between host and Docker configuration | Single `.env` drives both Docker and host runs via scripts |
+| Repo hygiene | Mixed line endings, committed dev password | `.gitattributes` (LF), secrets only in `.env`/user-secrets, gitleaks pre-commit |
+
+---
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                          CLIENT (Browser)                       │
-│                    Angular 21 + SSR + NgRx                      │
-└────────────────────────────┬────────────────────────────────────┘
-                             │ HTTP
-                             ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                        API GATEWAY (Ocelot)                     │
-│         Routing, JWT Validation, Rate Limiting                  │
-└─────┬──────────┬──────────┬──────────┬──────────┬──────────────┘
-      │          │          │          │          │
-      ▼          ▼          ▼          ▼          ▼
- ┌─────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌──────────┐
- │  Auth   │ │Product │ │ Order  │ │Payment │ │Customer  │
- │Service  │ │Service │ │Service │ │Service │ │ Service  │
- └────┬────┘ └───┬────┘ └───┬────┘ └───┬────┘ └────┬─────┘
-      │          │          │          │            │
-      └──────────┴──────────┴──────────┴────────────┘
-                             │
-                    ┌────────┴────────┐
-                    │  RabbitMQ       │  ← MassTransit (Event Bus)
-                    │  (MassTransit)  │
-                    └────────┬────────┘
-                             │ Events
-                    ┌────────┴──────────────┐
-                    │                       │
-             ┌──────┴──────┐     ┌──────────┴──────┐
-             │Notification │     │  Report          │
-             │  Service    │     │  Service         │
-             └─────────────┘     └─────────────────┘
+```mermaid
+flowchart LR
+    user([Browser]) --> edge
 
-         ┌──────────────┐   ┌───────┐   ┌───────┐   ┌───────┐
-         │  PostgreSQL  │   │ Redis │   │ S3 API│   │Aggreg.│
-         │  (per svc)   │   │Cache  │   │ (S3)  │   │Service│
-         └──────────────┘   └───────┘   └───────┘   └───────┘
+    subgraph public[Single public entry point]
+        edge["Edge proxy<br/>nginx, port 8088"]
+    end
+
+    edge -->|"/ (pages)"| fe["Frontend<br/>Angular SSR"]
+    edge -->|"/api/*"| gw["API Gateway<br/>Ocelot"]
+    fe -.->|server-side calls| gw
+
+    gw --> auth[AuthService]
+    gw --> product[ProductService]
+    gw --> order[OrderService]
+    gw --> payment[PaymentService]
+    gw --> customer[CustomerService]
+    gw --> report[ReportService]
+    gw --> agg[AggregatorService]
+
+    subgraph data[Data and messaging]
+        pg[(PostgreSQL<br/>one database per service)]
+        redis[(Redis cache)]
+        mq{{RabbitMQ<br/>MassTransit}}
+        minio[(MinIO / S3 API)]
+    end
+
+    auth --> pg
+    product --> pg
+    order --> pg
+    payment --> pg
+    customer --> pg
+    report --> pg
+    auth --> mq
+    order --> mq
+    payment --> mq
+    product --> mq
+    mq --> notif[NotificationService]
+    mq --> report
+    notif --> mail[Mailpit / SMTP]
+    product --> minio
+    customer --> minio
+    auth --> redis
+    product --> redis
 ```
+
+**Observability plane** (optional overlay, see [Observability](#observability)):
+
+```mermaid
+flowchart LR
+    svc["9 .NET services<br/>GET /metrics"] -->|scrape every 15s| prom[Prometheus]
+    rmq[RabbitMQ metrics plugin] -->|scrape| prom
+    docker[Docker container logs] --> alloy[Alloy collector]
+    alloy -->|push| loki[Loki]
+    prom --> grafana[Grafana]
+    loki --> grafana
+```
+
+Key design rules:
+
+- **One public door.** Only the edge proxy is published in the production-style stack. Services, databases and brokers are reachable only on the private Docker network. Dev-only host ports live in `docker-compose.override.yml`.
+- **Database per service**, each with its own least-privilege role.
+- **Events over RabbitMQ** (MassTransit with the transactional outbox), so a broker outage does not stop the API from accepting requests.
+- **Internal endpoints stay internal.** `/metrics` and `/health` are blocked by name at the edge.
+
+---
 
 ## Services
 
 | Component | Responsibility |
 |---|---|
 | ApiGateway | Ocelot routing and JWT-protected API entry point |
-| AuthService | Registration, login, JWT access tokens, refresh sessions, roles, and permissions |
-| ProductService | Product catalog, categories, product media, and product-related events |
-| CustomerService | Customer profiles, customer media, and customer-related operations |
-| OrderService | Order creation, retrieval, lifecycle, and order events |
-| PaymentService | Payment records, payment status, and supported payment operations |
-| ReportService | Dashboard, revenue, and stock snapshot reporting |
+| AuthService | Registration, login, JWT access tokens, refresh sessions, roles and permissions |
+| ProductService | Product catalog, categories, product media, product events |
+| CustomerService | Customer profiles, customer media |
+| OrderService | Order creation, retrieval, lifecycle, order events |
+| PaymentService | Payment records and status |
+| ReportService | Dashboard, revenue and stock-snapshot reporting |
 | NotificationService | Email notifications consumed from RabbitMQ |
 | AggregatorService | Aggregated profile and dashboard data |
-| CommonService | Shared data access, API response, validation, caching, media, and security components |
+| CommonService | Shared library: data access, API responses, validation, caching, media, security, **health checks and metrics setup** |
+
+---
 
 ## Technology stack
 
 | Area | Technology |
 |---|---|
-| Backend | .NET 10 / ASP.NET Core |
-| Data access | Entity Framework Core 10 |
+| Backend | .NET 10 / ASP.NET Core, Entity Framework Core 10 |
 | API gateway | Ocelot |
-| Database | PostgreSQL |
-| Messaging | RabbitMQ + MassTransit |
-| Cache | Redis |
+| Database | PostgreSQL 15 |
+| Messaging | RabbitMQ + MassTransit (transactional outbox) |
+| Cache | Redis 7 |
 | Object storage | MinIO (S3-compatible) |
 | Authentication | JWT Bearer, BCrypt |
 | Email | MailKit / MimeKit; Mailpit for local development |
-| Frontend | Angular 21.2.x, TypeScript |
-| Frontend state | NgRx 21.1.x |
-| UI | NG-ZORRO 21.3.x |
-| Rendering | Angular SSR |
-| Containers | Docker and Docker Compose |
+| Frontend | Angular 21 with SSR, NgRx, NG-ZORRO |
+| Edge | nginx (unprivileged) |
+| Containers | Docker, Docker Compose v2 |
+| Metrics | OpenTelemetry (.NET) 1.21, Prometheus 3.16 |
+| Logs | Grafana Alloy 1.22, Loki 3.7 |
+| Dashboards | Grafana 13 |
+
+---
 
 ## Repository layout
 
 ```text
 .
-├── ApiGateway/
-├── AggregatorService/
-├── AuthService/
-├── CommonService/
-├── CustomerService/
-├── NotificationService/
-├── OrderService/
-├── PaymentService/
-├── ProductService/
-├── ReportService/
-├── nexora-frontend/
-│   ├── src/
-│   ├── Dockerfile
-│   ├── package.json
-│   └── server.ts
-├── Nexora_Smoke_tests.md
-├── Nexora_Smoke_tests.ps1
-├── docker-compose.yml
-├── .env.example
+├── ApiGateway/  AuthService/  ProductService/  CustomerService/
+├── OrderService/  PaymentService/  ReportService/
+├── NotificationService/  AggregatorService/
+├── CommonService/                      # shared library (health + metrics extensions live here)
+├── nexora-frontend/                    # Angular 21 SSR app (Dockerfile, server.ts)
+├── docker/
+│   ├── dotnet-service/Dockerfile       # one Dockerfile for every .NET service (--build-arg SERVICE=...)
+│   ├── migrations/Dockerfile           # EF migration bundles (one-shot jobs)
+│   ├── postgres/init/                  # creates the per-service databases and roles
+│   ├── edge/nginx.conf                 # reverse proxy rules
+│   ├── prometheus/prometheus.yml       # scrape targets
+│   ├── loki/loki-config.yml            # log store (7-day retention)
+│   ├── alloy/config.alloy              # log collector pipeline
+│   └── grafana/provisioning/           # datasources as code
+├── docker-compose.yml                  # production-style stack (no host ports except the edge)
+├── docker-compose.override.yml        # local-development ports (loaded automatically)
+├── docker-compose.monitoring.yml       # observability overlay (Prometheus, Grafana, Loki, Alloy)
+├── scripts/
+│   ├── set-dev-secrets.ps1 / .sh       # fills .NET user-secrets from .env
+│   └── run-local.ps1                   # builds once and starts all services on the host
+├── 1.docs/                             # design notes, guides, Postman collection (English)
+├── Nexora_Smoke_tests.ps1 / .md        # automated + manual verification
+├── .env.example  .gitattributes  global.json  MicroserviceShop.slnx
 └── README.md
 ```
 
-## Prerequisites
+---
 
-- Docker Desktop with Docker Compose v2
-- .NET 10 SDK (for local backend builds)
-- Node.js 20.19+ and npm (for local frontend development; the frontend image uses Node 24)
-- PowerShell 7 recommended for the smoke-test script
+## Quick start (Docker Compose)
 
-## Configure local environment
+### Prerequisites
 
-1. Copy the example environment file:
+- Docker Desktop with Docker Compose v2 (WSL2 backend on Windows; **16 GB RAM** machine recommended, ~12 GB available to Docker)
+- About **10 GB** of free disk for images and build cache
+- .NET 10 SDK (only for host builds) and Node.js 24 (only for local frontend development; Node 20.19+ also builds, but use **npm 11** because the lockfile is not in sync with npm 10)
+- PowerShell for the smoke-test and helper scripts
 
-   **PowerShell**
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-   **Bash**
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Edit .env and replace every change_me placeholder with strong, unique local values. Configure the PostgreSQL/service database passwords, RabbitMQ credentials, Redis password, MinIO password, JWT secrets, and initial administrator password.
-3. Keep .env private. It is ignored by Git; never commit real credentials.
-4. The initial administrator settings are NEXORA_ADMIN_EMAIL and NEXORA_ADMIN_PASSWORD. The AuthService bootstrapper creates the initial ADMIN account when one does not already exist. Protect the configured password and change it from the example value.
-5. The Compose services currently use ASPNETCORE_ENVIRONMENT=Development. Product category and demo-product bootstrap data is gated to Development. Do not carry the development environment setting into a production deployment.
-
-.env.example documents the supported variable names and safe placeholders. The local SMTP configuration uses Mailpit at mailpit:1025; its web inbox is available at the endpoint below.
-
-## Run the complete stack
-
-Run these commands from the repository root:
+### 1. Configure the environment
 
 ```powershell
-docker compose config -q
+Copy-Item .env.example .env        # bash: cp .env.example .env
+```
+
+Edit `.env` and replace every `change_me` with a strong, unique value (database passwords, RabbitMQ, Redis, MinIO, JWT secrets, the initial admin password). `.env` is ignored by Git. Never commit real credentials. See the [Configuration reference](#configuration-reference).
+
+### 2. Start the core stack
+
+```powershell
+docker compose config --quiet      # validates the files and that every required variable is set
 docker compose up -d --build
 docker compose ps
 ```
 
-The first build can take several minutes because Docker builds the backend services and the Angular SSR frontend.
+The first build takes several minutes. Startup is ordered by health: infrastructure, then six one-shot **migration jobs** (they exit with code 0), then the services, then the gateway, frontend and edge. Everything should reach `(healthy)` in about a minute.
 
-### Local endpoints
+Open **http://localhost:8088** (the edge proxy).
 
-| Component | Endpoint |
+### 3. Start the core stack with monitoring (optional)
+
+The observability stack is an overlay file. Passing `-f` disables Compose's automatic override file, so list all three:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.monitoring.yml up -d --build
+```
+
+To avoid typing this, set `COMPOSE_FILE` in your (untracked) `.env`:
+
+```text
+# Windows uses ";" as the separator, Linux/macOS use ":"
+COMPOSE_FILE=docker-compose.yml;docker-compose.override.yml;docker-compose.monitoring.yml
+```
+
+Grafana requires `GRAFANA_ADMIN_PASSWORD` in `.env` (it refuses the default `admin/admin`).
+
+### 4. Demo data
+
+A fresh database contains the admin user, roles/permissions and 15 sample orders, but **no products or categories**. ProductService seeds a demo catalog **only when `ASPNETCORE_ENVIRONMENT=Development`**. For a local demo, add this to `.env` and recreate the stack:
+
+```text
+ASPNETCORE_ENVIRONMENT=Development
+```
+
+Development mode also enables Swagger and verbose error details, so never use it for anything exposed beyond your machine. A repeatable seed job for non-development environments is on the backlog.
+
+### Useful commands
+
+```powershell
+docker compose ps                                  # service state
+docker compose logs -f apigateway authservice      # follow selected logs (JSON lines)
+docker compose restart paymentservice              # restart one service
+docker compose down                                # stop; KEEPS data volumes
+```
+
+> **Never add `-v` to `docker compose down`** unless you intend to delete the PostgreSQL, Redis, MinIO (and, with the overlay, Prometheus/Grafana/Loki) volumes.
+
+---
+
+## Endpoints and ports
+
+All host ports are bound to `127.0.0.1` only.
+
+| Component | Endpoint | Notes |
+|---|---|---|
+| **Application (edge proxy)** | http://localhost:8088 | The only entry point in the production-style stack. Port from `EDGE_PORT` (compose default 8080; `.env.example` sets 8088) |
+| API Gateway (direct) | http://localhost:5000 | Dev override only |
+| Mailpit inbox | http://localhost:8025 | Local SMTP is `localhost:1025` |
+| RabbitMQ AMQP / UI | `localhost:5600` / http://localhost:15673 | Dev override only |
+| PostgreSQL | `localhost:5555` | Dev override only |
+| Redis | `localhost:6379` | Dev override only |
+| MinIO API / console | http://localhost:9000 / http://localhost:9001 | Dev override only |
+| Prometheus | http://localhost:9090 | Monitoring overlay |
+| Grafana | http://localhost:3030 | Monitoring overlay; user `admin`, password from `.env` |
+| Alloy UI | http://localhost:12345 | Monitoring overlay; shows the log pipeline graph |
+
+The Angular dev server (`npm start`) still uses http://localhost:4200 and talks to the gateway on `localhost:5000`; the containerized frontend is reached through the edge.
+
+---
+
+## Observability
+
+Metrics and logs are implemented. Distributed tracing and alerting are next on the roadmap.
+
+### Metrics (Prometheus + OpenTelemetry)
+
+Every .NET service exposes `GET /metrics` on its container port. Prometheus scrapes 9 services plus itself and RabbitMQ (built-in plugin) every 15 seconds, keeps **7 days or 2 GB** (whichever comes first), and adds a `service` label to every series.
+
+What is collected: HTTP server request rate/errors/latency, Kestrel, .NET runtime (GC, heap, thread pool, exceptions), outgoing HTTP, EF Core and Npgsql (`db_client_*`), MassTransit.
+
+Open **Status → Targets** in Prometheus: all 11 targets should be `UP`. Example queries (Prometheus or Grafana **Explore**):
+
+| Signal | PromQL |
 |---|---|
-| Angular frontend | http://localhost:4200 |
-| API Gateway | http://localhost:5000 |
-| PostgreSQL | localhost:5555 |
-| RabbitMQ AMQP | localhost:5600 |
-| RabbitMQ Management UI | http://localhost:15673 |
-| Redis | localhost:6379 |
-| MinIO API | http://localhost:9000 |
-| MinIO Console | http://localhost:9001 |
-| Mailpit inbox | http://localhost:8025 |
+| Request rate per service | `sum by (service) (rate(http_server_request_duration_seconds_count[1m]))` |
+| 5xx error ratio per service | `sum by (service) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m])) / sum by (service) (rate(http_server_request_duration_seconds_count[5m]))` |
+| p95 latency per service | `histogram_quantile(0.95, sum by (le, service) (rate(http_server_request_duration_seconds_bucket[5m])))` |
+| Messages waiting in RabbitMQ | `sum(rabbitmq_queue_messages_ready)` |
+| Is a target alive? | `up` |
 
-Credentials for PostgreSQL, RabbitMQ, Redis, and MinIO are configured through .env. Mailpit is intended for local email testing.
+### Logs (Alloy + Loki)
 
-### Useful Docker commands
+Services write **one JSON object per line** to stdout (including `TraceId`/`SpanId` in the scopes). **Alloy** discovers the project's containers through the Docker API, labels them (`service`, `container`, `level`, `environment`) and pushes them to **Loki**, which keeps 7 days. Health-probe and Prometheus-scrape request lines are dropped at the collector, and EF Core SQL commands log at `Warning` and above, so real events are not buried.
+
+In Grafana **Explore → Loki**:
+
+| Goal | LogQL |
+|---|---|
+| Everything from one service | `{service="authservice"}` |
+| Warnings from a service | `{service="authservice"} \| json \| LogLevel="Warning"` |
+| Text search across all services | `{service=~".+"} \|= "error"` |
+| Error count per service (log-based metric) | `sum by (service) (count_over_time({service=~".+"} \| json \| LogLevel="Error" [5m]))` |
+
+Keep labels **low-cardinality** (service, level). Search everything else at query time with `| json`.
+
+### Security notes for observability
+
+- `/metrics` is for the private network only; the edge returns 404 for `/metrics` and `/health*`.
+- Alloy mounts the Docker socket to discover containers, which is root-equivalent on the host. **Local development only.** On Kubernetes/AWS the agent reads pod log files instead.
+- Grafana's admin password is required from the environment, never defaulted.
+
+---
+
+## Health checks
+
+Every .NET service exposes two endpoints (the gateway answers `/health/*` itself, before routing):
+
+| Endpoint | Question | Used for |
+|---|---|---|
+| `/health/live` | Is the process responsive? Runs no dependency checks | Restart decisions |
+| `/health/ready` | Can it serve traffic? | Container health, startup ordering, load balancers |
+
+Readiness semantics:
+
+| Dependency down | Result | Reasoning |
+|---|---|---|
+| PostgreSQL | `Unhealthy` (HTTP 503) | Service cannot do its job |
+| Redis | `Degraded` (HTTP 200) | Redis is only a cache; services fall back to the database |
+| RabbitMQ (consumer services) | `Degraded` (HTTP 200) | The API still serves; events wait in the transactional outbox |
+
+The readiness response is detailed JSON (including broker host and user). **Keep it internal**: it is never routed through the gateway or edge.
+
+---
+
+## Container and edge design
+
+**Shared Dockerfile.** `docker/dotnet-service/Dockerfile` builds any service (`--build-arg SERVICE=AuthService`). Multi-stage build; `.csproj` files are restored first so the restore layer is cached; the shared NuGet cache mount uses `sharing=locked` because Compose builds services in parallel; `dotnet` runs as PID 1 so it receives `SIGTERM`.
+
+**Hardening** (all .NET services, the frontend, and the edge where applicable): non-root user, read-only root filesystem with a `tmpfs` `/tmp`, `cap_drop: ALL`, `no-new-privileges`, CPU and memory limits (512 MB per .NET service; measured use is roughly 90-155 MB).
+
+**Migrations.** Six one-shot jobs apply EF migration bundles (`migrate-*`). Services start only after their job completes successfully. Auto-migrate inside the app is opt-in (`Database__AutoMigrate=true`).
+
+**Edge proxy** (`docker/edge/nginx.conf`, unprivileged nginx):
+
+- `/api/*` goes to the gateway; everything else to the Angular SSR server.
+- Forwards `X-Forwarded-For/Proto/Host`; services honor them (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`).
+- `client_max_body_size 20m`, hidden version, baseline security headers.
+- Blocks `/metrics` and `/health*` by name.
+
+**Frontend.** The production build calls a relative `/api/v1` (same origin, so no CORS). During server-side rendering, an HTTP interceptor sends `/api/*` calls straight to the gateway over the private network (`API_INTERNAL_URL`). HTML is served `no-cache`; only content-hashed assets are cached for a year. SSR renders only for hostnames listed in `NG_ALLOWED_HOSTS`. Products without an image show a bundled local placeholder instead of a third-party image host.
+
+---
+
+## Configuration reference
+
+Set in `.env` (see `.env.example`). Names only; never commit values.
+
+| Group | Variables |
+|---|---|
+| PostgreSQL | `POSTGRES_PASSWORD`, `AUTH_DB_PASSWORD`, `CUSTOMER_DB_PASSWORD`, `ORDER_DB_PASSWORD`, `PAYMENT_DB_PASSWORD`, `PRODUCT_DB_PASSWORD`, `REPORT_DB_PASSWORD` |
+| Messaging / cache | `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS`, `REDIS_PASSWORD` |
+| Object storage | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_BUCKET_NAME` |
+| JWT | `JWT_SECRET_KEY`, `JWT_REFRESH_SECRET_KEY`, `JWT_ISSUER`, `JWT_AUDIENCE` |
+| Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME` |
+| Admin bootstrap | `NEXORA_ADMIN_EMAIL`, `NEXORA_ADMIN_PASSWORD` |
+| Edge / frontend | `EDGE_PORT`, `NG_ALLOWED_HOSTS` |
+| Monitoring | `GRAFANA_ADMIN_PASSWORD` (required with the overlay), `GRAFANA_ADMIN_USER`, `PROMETHEUS_PORT`, `GRAFANA_PORT`, `ALLOY_PORT` |
+| Runtime | `ASPNETCORE_ENVIRONMENT` (defaults to `Production`; `Development` enables demo seeding and Swagger) |
+
+Compose fails fast (`${VAR:?...}`) if a required value is missing. The initial ADMIN account is created by the AuthService bootstrapper when none exists.
+
+**Variable precedence.** A variable exported in your shell overrides `.env`, which overrides the default written in the compose file. If a service starts in an unexpected mode, check `$env:ASPNETCORE_ENVIRONMENT` in that terminal.
+
+---
+
+## Run the services on the host (no app containers)
+
+Fastest loop for debugging. Infrastructure stays in Docker; the nine services run with `dotnet run`.
 
 ```powershell
-# Check service state
-docker compose ps
-
-# Follow all service logs
-docker compose logs -f
-
-# Follow selected application logs
-docker compose logs -f apigateway authservice productservice
-
-# Restart the stack
-docker compose restart
-
-# Stop containers without deleting persistent volumes
-docker compose down
+docker compose down                                                   # free the app ports (keeps data)
+docker compose up -d postgres rabbitmq redis minio mailpit
+"auth","customer","order","payment","product","report" | ForEach-Object { docker compose run --rm "migrate-$_" }
+.\scripts\set-dev-secrets.ps1                                         # writes user-secrets from .env
+.\scripts\run-local.ps1                                               # builds once, opens one window per service
 ```
 
-Do not add -v to docker compose down unless you intentionally want to delete the persistent database, Redis, and MinIO volumes.
+`set-dev-secrets` reads `.env`, so host and Docker runs share one source of truth (same database names and roles). Run `.\scripts\set-dev-secrets.sh` on Linux/macOS. Ports: gateway 5000, Auth 5017, Product 5165, Customer 5123, Order 5121, Payment 5205, Report 5207, Notification 5081, Aggregator 5190.
 
-## Build and run locally
-
-### Backend
-
-From the repository root:
-
-```powershell
-dotnet restore
-dotnet build
-```
-
-To run a service directly, use a separate terminal for each service and ensure its dependencies and connection strings are configured for host access. For example:
-
-```powershell
-dotnet run --project ApiGateway
-dotnet run --project AuthService
-dotnet run --project ProductService
-```
-
-The Compose network uses container DNS names such as postgres, rabbitmq, redis, and minio; those names are not automatically resolvable from a process running directly on the host. Use the corresponding published localhost ports and host-compatible settings for local processes.
-
-### Angular frontend
+Frontend development:
 
 ```powershell
 Set-Location .\nexora-frontend
 npm ci
-npm start
+npm start        # http://localhost:4200, calls the gateway on localhost:5000
 ```
 
-The Angular development server normally listens on http://localhost:4200. The frontend API base URL is configured in src/environments/environment.ts and src/environments/environment.prod.ts.
-
-Build the production/SSR bundles:
-
-```powershell
-npm run build
-```
-
-The Docker Compose frontend is served by the included Node/Express SSR server on container port 4000, published locally as port 4200.
-
-Before deploying the frontend outside the local Compose setup, configure its production API URL for the target environment. The checked-in local configuration points to the local API Gateway; a production browser must not depend on localhost:5000.
+---
 
 ## Authentication and API
 
-The local API base URL is:
+Through the edge, the API base URL is `http://localhost:8088/api/v1` (direct gateway: `http://localhost:5000/api/v1`).
 
-```text
-http://localhost:5000/api/v1
-```
+- `POST /api/v1/auth/login`, `GET /api/v1/auth/account`, plus registration, OTP verification, refresh, logout, password reset and email update.
+- Authenticated calls use `Authorization: Bearer <access token>`; refresh uses an HTTP-only cookie.
+- JWT issuer/audience defaults are in `.env.example` (`Nexora.Identity`, `Nexora.Api`). Use unique signing secrets outside local development.
 
-Known authentication routes include:
+A Postman collection is in the repository root and `1.docs/`.
 
-- POST /api/v1/auth/login
-- GET /api/v1/auth/account
+---
 
-The login response exposes the access token in the API response envelope. Authenticated API calls use the Authorization: Bearer access-token header. Refresh-session handling uses the configured refresh-token cookie. Use the current API contracts for registration, OTP verification, refresh, logout, password reset, and email update.
+## Testing
 
-JWT issuer and audience defaults are documented in .env.example as Nexora.Identity and Nexora.Api; use unique signing secrets outside local development.
-
-## Application smoke tests
-
-The repository includes:
-
-- Nexora_Smoke_tests.ps1 — PowerShell checks for Compose container state, frontend and gateway reachability, unauthenticated API protection, and optional ADMIN/USER authenticated API access.
-- Nexora_Smoke_tests.md — manual verification checklist for builds, authentication, frontend navigation, service behavior, messaging, infrastructure, and security.
-
-Run from the repository root:
+`Nexora_Smoke_tests.ps1` runs non-destructive checks: frontend routes, gateway reachability, unauthenticated protection, and ADMIN (and optionally USER) API access. `Nexora_Smoke_tests.md` is the manual checklist.
 
 ```powershell
-# Run Docker, frontend, gateway, and unauthenticated API checks;
-# prompts for the configured ADMIN password for authenticated checks.
-.\Nexora_Smoke_tests.ps1
+# Everything through the edge (UI and API from one origin)
+.\Nexora_Smoke_tests.ps1 -SkipDocker -BaseUrl "http://localhost:8088" -FrontendUrl "http://localhost:8088"
 
-# Include USER-versus-ADMIN authorization checks.
-.\Nexora_Smoke_tests.ps1 -UserEmail "user@example.com"
-
-# Skip credential prompts and run non-authenticated checks only.
-.\Nexora_Smoke_tests.ps1 -SkipLogin
-
-# Skip individual dependency checks when needed.
-.\Nexora_Smoke_tests.ps1 -SkipDocker -SkipFrontend
+.\Nexora_Smoke_tests.ps1 -UserEmail "user@example.com"   # add USER-vs-ADMIN authorization checks
+.\Nexora_Smoke_tests.ps1 -SkipLogin                       # no credential prompt
 ```
 
-The script does not create, update, or delete business records. If login checks are enabled, it sends a login POST; this can create or refresh authentication-session state. Passwords and access tokens are not written to the report. Generated reports are written under test-results/, which is ignored by Git.
+On Windows PowerShell you may need `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first. Reports go to `test-results/` (ignored by Git); passwords and tokens are never written to them.
 
-Review Nexora_Smoke_tests.md before treating a smoke-test run as a release sign-off. A successful script run does not replace browser-based USER/ADMIN checks or end-to-end business workflow testing.
+There are currently **no automated unit tests** (see the status table). The smoke tests are the only automated gate.
 
-## Development notes
+---
 
-- Product categories and demo products are seeded only when the application runs in the Development environment.
-- The initial ADMIN bootstrap uses the configured environment credentials only when an ADMIN account needs to be created.
-- MinIO stores product/customer media. Public media URLs must use the endpoint reachable by the intended client.
-- Docker Compose named volumes preserve PostgreSQL, Redis, and MinIO data when containers are stopped or recreated.
+## Production-readiness status
 
-## Production-readiness considerations
+**Done**
 
-The included Compose setup is a local development baseline, not a production deployment specification. Before production use:
+- Single public entry point; services not published; internal endpoints blocked at the edge
+- Hardened, non-root, read-only containers with resource limits; one shared Dockerfile
+- Readiness-driven startup; migrations as one-shot jobs; auto-migrate opt-in
+- Production mode by default; reverse-proxy headers honored
+- Metrics (Prometheus/OpenTelemetry) and structured logs (Alloy/Loki) with Grafana
+- Reproducible clean-room rebuild verified (no volumes, cold build cache)
 
-- Replace all sample secrets and rotate any credentials used during development.
-- Set ASPNETCORE_ENVIRONMENT=Production and review bootstrap behavior.
-- Configure the Angular production API URL for the deployed gateway.
-- Terminate TLS and restrict service/database/object-storage ports.
-- Use managed or properly backed-up persistent storage.
-- Configure health monitoring, centralized logs, metrics, tracing, alerting, and resource limits.
-- Review authorization, CORS, cookie settings, rate limiting, image upload validation, and secret management.
-- Run dependency, container-image, and application security scans.
+<details>
+<summary><strong>Open items and backlog</strong> (click to expand)</summary>
+
+| Area | Item |
+|---|---|
+| Security | No rate limiting yet (planned at the edge for login/register/OTP); gateway CORS is hard-coded to localhost origins (now unneeded for same-origin, to be made configurable); all services share one symmetric JWT secret (asymmetric signing planned); refresh endpoint is a `GET`; a binding default of `guest/guest` exists if RabbitMQ settings are missing |
+| Delivery | No CI/CD pipeline yet; no unit/integration tests; no dependency or image scanning |
+| Images | Third-party image tags are not yet pinned to digests; MinIO image is a community fork (S3 replaces it in AWS) |
+| Frontend | Unknown URLs return HTTP 200 ("soft 404"); `npm ci` fails on npm 10 (lockfile not in sync), so use Node 24 / npm 11 |
+| Data | Startup seeding of the admin user runs in every replica (move to a job); demo data is Development-only; `1.docs/SeedData.sql` is a legacy manual script that targets old database names and truncates tables |
+| Observability | Distributed tracing, alert rules/Alertmanager, dashboards as code, Postgres/Redis/nginx exporters; `/health/ready` returns verbose JSON (keep internal); MassTransit health option is configured in only two of seven services |
+| Language | Some code comments in `CommonService` and the Postman collection are still Vietnamese |
+| TLS | No TLS yet; the refresh-cookie `Secure` flag must be verified end to end once HTTPS is in front |
+
+</details>
+
+---
+
+## Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Run locally; single `.env`-driven configuration | Done |
+| 2 | Docker: hardened images, compose, health checks, edge proxy, frontend fixes | Done |
+| 3 | Observability: metrics, logs | Done |
+| 3.4 | Distributed tracing (Tempo) | Next |
+| 3.5 | Alerting (Alertmanager; email locally, SNS in AWS) | Planned |
+| 3.6 | Dashboards as code; Postgres, Redis and nginx exporters | Planned |
+| 4 | CI/CD with Azure DevOps (Classic, then YAML) | Planned |
+| 5 | CI/CD with Jenkins | Planned |
+| 6 | Kubernetes locally (manifests, then Helm/Kustomize, probes, HPA) | Planned |
+| 7 | GitOps with Argo CD | Planned |
+| 8 | Terraform on AWS (VPC, subnets, SGs, NACLs, IAM, ECR, remote state) | Planned |
+| 9 | AWS deployment (EKS, RDS, ElastiCache, S3, Secrets Manager) | Planned |
+| 10 | Domain, Route 53 (public/private zones), ACM/TLS | Planned |
+| 11 | Hardening: WAF, backups, cost controls, teardown | Planned |
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `docker compose up` fails binding port 8080 ("access permissions") | Something already holds it. On Windows an old `netsh interface portproxy` rule can; check `netsh interface portproxy show all`. Set `EDGE_PORT` in `.env` to another port (the repo uses 8088) |
+| Compose says `no such service: prometheus` | The monitoring overlay is not in the loaded file list. Use the three `-f` flags or set `COMPOSE_FILE` in `.env`. An undefined PowerShell splat variable silently expands to nothing |
+| Services start in `Development` mode unexpectedly | A shell-level `ASPNETCORE_ENVIRONMENT` overrides `.env`. Clear it: `Remove-Item Env:ASPNETCORE_ENVIRONMENT` |
+| Shop is empty after a fresh start | Expected in Production mode: demo data is Development-only (see [Demo data](#4-demo-data)) |
+| `password authentication failed` | The PostgreSQL init script runs only on a **new** volume. If `.env` passwords changed afterwards, restore the old values or recreate the volume (destroys data) |
+| `PendingModelChangesWarning` from a migration job | The EF model and the migration snapshot disagree (for example, seed data edited in one place only). Make them identical and add a migration if the model really changed |
+| Parallel build fails with `Could not find file ... .nuget/packages` | Shared NuGet cache race; the Dockerfile uses `sharing=locked` to prevent it |
+| A container is `unhealthy` but works | The healthcheck tool may be missing from the image (Loki is distroless; its container has no healthcheck by design) |
+| Browser shows an old page after a deployment | Hard-refresh. HTML is `no-cache`, but a browser that cached an older build keeps it until revalidated |
+| `Cannot load library libgssapi_krb5.so.2` in migration output | Harmless Npgsql/Kerberos probe; migrations still succeed |
+| PowerShell: script "is not digitally signed" | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` |
+
+---
+
+## Contributing and conventions
+
+- Work on a feature branch and open a pull request; commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:`).
+- Line endings are LF everywhere (`.gitattributes`). Do not reformat files you are not changing.
+- Run `docker compose config --quiet` after editing compose files.
+- A [gitleaks](https://github.com/gitleaks/gitleaks) pre-commit hook is configured (`.pre-commit-config.yaml`). Never commit `.env` or real credentials.
+
+---
 
 ## License
 

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CommonService.Annotations;
 
 namespace CustomerService.Models.Request;
 
@@ -9,8 +10,8 @@ public class UpdateCustomerRequest
     public string FullName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Phone number is required.")]
-    [Phone(ErrorMessage = "Phone number is invalid.")]
-    [MaxLength(15)]
+    [PhoneNumber(ErrorMessage = "Phone number must contain 7-15 digits and use only standard phone-number characters.")]
+    [MaxLength(20)]
     public string Phone { get; set; } = string.Empty;
 
     [EmailAddress(ErrorMessage = "Email address is invalid.")]

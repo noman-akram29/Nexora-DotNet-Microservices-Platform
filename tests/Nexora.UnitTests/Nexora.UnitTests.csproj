@@ -15,5 +15,6 @@
     <ProjectReference Include="../../OrderService/OrderService.csproj" />
     <ProjectReference Include="../../CustomerService/CustomerService.csproj" />
     <ProjectReference Include="../../AuthService/AuthService.csproj" />
-    <ProjectReference Include="../../NotificationService/NotificationService.csproj" /></ItemGroup>
+    <ProjectReference Include="../../NotificationService/NotificationService.csproj" />
+    <ProjectReference Include="../../AggregatorService/AggregatorService.csproj" /></ItemGroup>
 </Project>

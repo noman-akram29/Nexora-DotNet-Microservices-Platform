@@ -55,7 +55,7 @@ public class ProductPageAggregatorServiceTests
         var result = await service.GetProductPageAsync(request);
 
         Assert.Equal(200, result.StatusCode);
-        var productRequest = Assert.Single(handler.Requests.Where(r => r.AbsolutePath.EndsWith("/api/v1/products", StringComparison.Ordinal)));
+        var productRequest = Assert.Single(handler.Requests, r => r.AbsolutePath.EndsWith("/api/v1/products", StringComparison.Ordinal));
         var query = System.Web.HttpUtility.ParseQueryString(productRequest.Query);
         Assert.Equal("3", query["pageNumber"]);
         Assert.Equal("25", query["pageSize"]);

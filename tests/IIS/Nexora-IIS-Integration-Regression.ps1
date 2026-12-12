@@ -98,19 +98,16 @@ if (-not (Test-Path -LiteralPath $OcelotConfigPath)) {
         Write-Host "========== ALL STATIC ROUTE AUTHORIZATION REGRESSION ==========" -ForegroundColor Cyan
         foreach ($route in $routes) {
             $template = [string]$route.UpstreamPathTemplate
+            $probePath = [regex]::Replace($template, '\\{[^}]+\\}', 'nexora-route-probe')
             $methods = @($route.UpstreamHttpMethod)
             $isBearer = ($route.AuthenticationOptions.AuthenticationProviderKey -eq "Bearer")
-            if ($template -match "\{") {
-                Add-Skip ("Route template " + $template) "Dynamic path template: configuration validated; no concrete identifier supplied."
-                continue
-            }
             foreach ($method in $methods) {
                 if ($isBearer) {
-                    $status = Get-HttpStatus ($GatewayBaseUrl + $template) $method
+                    $status = Get-HttpStatus ($GatewayBaseUrl + $probePath) $method
                     if ($status -eq 401) { Add-Pass ("No-token " + $method + " " + $template) "HTTP 401 as required by Bearer policy" }
                     else { Add-Fail ("No-token " + $method + " " + $template) "Expected 401; received HTTP $status" }
                 } elseif ($method -eq "GET") {
-                    $status = Get-HttpStatus ($GatewayBaseUrl + $template) "GET"
+                    $status = Get-HttpStatus ($GatewayBaseUrl + $probePath) "GET"
                     if ($status -in 200..299) { Add-Pass ("Anonymous GET " + $template) "HTTP $status" }
                     elseif ($status -in 400,404,405,422) { Add-Pass ("Anonymous GET " + $template) "Reached anonymous endpoint; HTTP $status (endpoint-level response)" }
                     else { Add-Fail ("Anonymous GET " + $template) "Unexpected HTTP $status" }

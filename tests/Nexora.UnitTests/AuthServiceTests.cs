@@ -5,6 +5,7 @@ using AuthService.Services;
 using AuthService.Services.Interface;
 using CommonService.Caching;
 using CommonService.Exceptions;
+using CommonService.Events;
 using MassTransit;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -219,5 +220,63 @@ public sealed class AuthServiceTests
         _users.Verify(x => x.Update(It.IsAny<AppUser>()), Times.Never);
         _users.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         _cache.Verify(x => x.RemoveAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdateEmailAsync_SameEmailWithPasswordChange_UpdatesPasswordAndRevokesRefreshToken()
+    {
+        const string currentPassword = "Current-Password-123!";
+        const string newPassword = "New-Password-456!";
+        var user = new AppUser
+        {
+            Id = Guid.NewGuid(),
+            Email = "admin@nexora.com",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(currentPassword),
+            RefreshToken = "existing-refresh-token"
+        };
+        _users.Setup(x => x.GetByIdAsync(user.Id)).ReturnsAsync(user);
+        _users.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+        await _service.UpdateEmailAsync(user.Id, new UpdateEmailRequestDTO
+        {
+            Email = user.Email,
+            CurrentPassword = currentPassword,
+            NewPassword = newPassword
+        });
+
+        Assert.True(BCrypt.Net.BCrypt.Verify(newPassword, user.PasswordHash));
+        Assert.False(BCrypt.Net.BCrypt.Verify(currentPassword, user.PasswordHash));
+        Assert.Null(user.RefreshToken);
+        _users.Verify(x => x.Update(user), Times.Once);
+        _users.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _users.Verify(x => x.EmailExistsAsync(It.IsAny<string>()), Times.Never);
+        _publisher.Verify(x => x.Publish(It.IsAny<UserEmailUpdatedEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdateEmailAsync_SameEmailWithIncorrectCurrentPassword_RejectsWithoutPersistence()
+    {
+        var user = new AppUser
+        {
+            Id = Guid.NewGuid(),
+            Email = "admin@nexora.com",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Correct-Password-123!"),
+            RefreshToken = "existing-refresh-token"
+        };
+        _users.Setup(x => x.GetByIdAsync(user.Id)).ReturnsAsync(user);
+
+        await Assert.ThrowsAsync<BadRequestException>(() => _service.UpdateEmailAsync(
+            user.Id,
+            new UpdateEmailRequestDTO
+            {
+                Email = user.Email,
+                CurrentPassword = "Wrong-Password-123!",
+                NewPassword = "New-Password-456!"
+            }));
+
+        Assert.True(BCrypt.Net.BCrypt.Verify("Correct-Password-123!", user.PasswordHash));
+        Assert.Equal("existing-refresh-token", user.RefreshToken);
+        _users.Verify(x => x.Update(It.IsAny<AppUser>()), Times.Never);
+        _users.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

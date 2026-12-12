@@ -38,7 +38,7 @@ function Get-HttpStatus {
         $request.AllowAutoRedirect = $true
         if ($Headers) {
             foreach ($key in $Headers.Keys) {
-                if ($key -ieq "Authorization") { $request.Headers[[System.Net.HttpRequestHeader]::Authorization] = [string]$Headers[$key] }
+                if ($key -ieq "Authorization") { $request.Headers["Authorization"] = [string]$Headers[$key] }
                 else { $request.Headers[[string]$key] = [string]$Headers[$key] }
             }
         }

@@ -70,7 +70,7 @@ public class GatewayAndAuthenticationContractTests
         Assert.Equal(issuer, validation.ValidIssuer);
         Assert.Equal(audience, validation.ValidAudience);
         Assert.Equal(TimeSpan.Zero, validation.ClockSkew);
-        Assert.Equal(Encoding.UTF8.GetBytes(secret), validation.IssuerSigningKey!.Key);
+        Assert.Equal(Encoding.UTF8.GetBytes(secret), Assert.IsType<SymmetricSecurityKey>(validation.IssuerSigningKey).Key);
     }
 
     [Theory]

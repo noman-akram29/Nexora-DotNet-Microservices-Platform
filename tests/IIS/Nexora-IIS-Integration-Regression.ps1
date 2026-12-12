@@ -26,7 +26,7 @@ function Add-Fail { param([string]$Name,[string]$Detail) Add-Result $Name "FAIL"
 function Add-Skip { param([string]$Name,[string]$Detail) Add-Result $Name "SKIP" $Detail }
 
 function Get-HttpStatus {
-    param([string]$Uri,[string]$Method="GET",[hashtable]$Headers,[string]$Body)
+    param([string]$Uri,[string]$Method="GET",[hashtable]$Headers,[AllowNull()][string]$Body=$null)
     $request = $null
     $response = $null
     try {
@@ -42,7 +42,10 @@ function Get-HttpStatus {
                 else { $request.Headers[[string]$key] = [string]$Headers[$key] }
             }
         }
-        if ($null -ne $Body) {
+        # PowerShell binds an omitted [string] parameter as an empty string unless
+        # a null default is explicit. Never open a request stream for bodyless verbs.
+        if ($Method -notin @("GET", "HEAD", "OPTIONS", "TRACE") -and
+            -not [string]::IsNullOrEmpty($Body)) {
             $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
             $request.ContentType = "application/json"
             $request.ContentLength = $bytes.Length

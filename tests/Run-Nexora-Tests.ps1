@@ -7,6 +7,11 @@ Write-Host "========== .NET UNIT TESTS ==========" -ForegroundColor Cyan
 dotnet test (Join-Path $PSScriptRoot "Nexora.UnitTests/Nexora.UnitTests.csproj") --configuration Release
 if ($LASTEXITCODE -ne 0) { $failed = $true }
 
+if ($failed) {
+    Write-Error "Unit tests failed; integration tests were not started."
+    exit 1
+}
+
 if (-not $SkipIntegration) {
     Write-Host "========== IIS INTEGRATION / REGRESSION ==========" -ForegroundColor Cyan
     $script = Join-Path $PSScriptRoot "IIS/Nexora-IIS-Integration-Regression.ps1"

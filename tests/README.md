@@ -11,7 +11,7 @@ The suite has one entry point and one shared unit-test project. The integration/
 | Contract | Integration run | JSON response validity, product envelope/data shape, product ID consistency |
 | Regression | Integration run | Public catalog endpoints, anonymous access to protected profile rejected with 401, frontend product route |
 | Smoke | Integration run | Gateway and frontend availability |
-| End-to-end | Integration run | Public frontend product page renders a product returned by the API |
+| SSR/API journey | Integration run | Public frontend product page renders a product returned by the API |
 
 The IIS adapter additionally audits the deployed Ocelot configuration and all configured route authorization policies. The shared test runner retains the existing IIS checks.
 

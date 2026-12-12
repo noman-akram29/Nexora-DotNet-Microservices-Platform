@@ -73,9 +73,9 @@ if ($hasProducts) {
 
 Write-Host "========== ANGULAR SSR / PUBLIC IIS ==========" -ForegroundColor Cyan
 Test-Get "Frontend SSR healthz" ($FrontendBaseUrl + "/healthz") | Out-Null
-$home = Test-Get "Public HTTPS homepage" ($PublicBaseUrl + "/")
-if ($null -ne $home) {
-    Add-Result "Homepage contains server-rendered seeded product" ([string]$home -match "Classic Oxford Shirt") "Expected known seeded product text in HTML."
+$homepageContent = Test-Get "Public HTTPS homepage" ($PublicBaseUrl + "/")
+if ($null -ne $homepageContent) {
+    Add-Result "Homepage contains server-rendered seeded product" ([string]$homepageContent -match "Classic Oxford Shirt") "Expected known seeded product text in HTML."
 }
 if ($hasProducts -and $null -ne $productItems[0].id) {
     $id = "$($productItems[0].id)"

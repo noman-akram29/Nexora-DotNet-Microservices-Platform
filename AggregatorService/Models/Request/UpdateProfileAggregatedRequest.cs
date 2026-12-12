@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using CommonService.Annotations;
 
 namespace AggregatorService.Models.Request;
 
@@ -18,8 +19,8 @@ public class UpdateProfileAggregatedRequest : IValidatableObject
     public string FullName { get; set; } = string.Empty;
 
     [Required]
-    [Phone]
-    [MaxLength(15)]
+    [PhoneNumber(ErrorMessage = "Phone number must contain 7-15 digits and use only standard phone-number characters.")]
+    [MaxLength(20)]
     public string Phone { get; set; } = string.Empty;
 
     [MaxLength(255)]

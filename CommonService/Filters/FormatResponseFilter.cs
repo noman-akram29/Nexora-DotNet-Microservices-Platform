@@ -70,6 +70,19 @@ public class FormatResponseFilter : IAsyncResultFilter
         if (value == null) return null;
         if (value is string str) return str;
 
+        // Preserve field-level ApiController validation errors rather than hiding
+        // them behind the generic response.
+        if (value is ValidationProblemDetails validationProblem)
+        {
+            var validationMessages = validationProblem.Errors
+                .SelectMany(error => error.Value.Select(message => error.Key + ": " + message))
+                .Where(message => !string.IsNullOrWhiteSpace(message))
+                .ToArray();
+
+            if (validationMessages.Length > 0)
+                return string.Join(" ", validationMessages);
+        }
+
         var prop = value.GetType().GetProperty("Message") ?? value.GetType().GetProperty("message");
         return prop?.GetValue(value)?.ToString();
     }

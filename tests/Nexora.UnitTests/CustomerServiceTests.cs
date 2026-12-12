@@ -1,3 +1,5 @@
+using AggregatorService.Models.Request;
+using System.ComponentModel.DataAnnotations;
 using CommonService.Exceptions;
 using CommonService.Interface;
 using CommonService.Specifications;
@@ -244,5 +246,70 @@ public sealed class CustomerServiceTests
         var id = Guid.NewGuid();
 
         await Assert.ThrowsAsync<NotFoundException>(() => _service.GetCustomerByIdAsync(id));
+    }
+
+    [Theory]
+    [InlineData("03001234567")]
+    [InlineData("+923001234567")]
+    public void UpdateCustomerRequest_AcceptsPakistaniLocalAndInternationalPhoneFormats(string phone)
+    {
+        var request = new UpdateCustomerRequest
+        {
+            FullName = "Admin User",
+            Phone = phone,
+            Email = "",
+            Address = ""
+        };
+        var validationResults = new List<ValidationResult>();
+        var isValid = Validator.TryValidateObject(
+            request,
+            new ValidationContext(request),
+            validationResults,
+            validateAllProperties: true);
+
+        Assert.True(isValid, string.Join("; ", validationResults.Select(result => result.ErrorMessage)));
+    }
+
+    [Theory]
+    [InlineData("abc1234567")]
+    [InlineData("+92-abc-123")]
+    public void UpdateCustomerRequest_RejectsNonNumericPhoneContent(string phone)
+    {
+        var request = new UpdateCustomerRequest
+        {
+            FullName = "Admin User",
+            Phone = phone,
+            Email = "",
+            Address = ""
+        };
+        var validationResults = new List<ValidationResult>();
+
+        Assert.False(Validator.TryValidateObject(
+            request,
+            new ValidationContext(request),
+            validationResults,
+            validateAllProperties: true));
+    }
+
+    [Theory]
+    [InlineData("03001234567")]
+    [InlineData("+923001234567")]
+    public void UpdateProfileAggregatedRequest_AcceptsPakistaniPhoneFormats(string phone)
+    {
+        var request = new UpdateProfileAggregatedRequest
+        {
+            Email = "admin@nexora.com",
+            FullName = "Admin User",
+            Phone = phone,
+            Address = ""
+        };
+        var validationResults = new List<ValidationResult>();
+
+        Assert.True(Validator.TryValidateObject(
+            request,
+            new ValidationContext(request),
+            validationResults,
+            validateAllProperties: true),
+            string.Join("; ", validationResults.Select(result => result.ErrorMessage)));
     }
 }

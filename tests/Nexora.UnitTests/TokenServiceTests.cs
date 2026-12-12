@@ -4,6 +4,7 @@ using AuthService.Models;
 using AuthService.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
 using Xunit;
 
 namespace Nexora.UnitTests;

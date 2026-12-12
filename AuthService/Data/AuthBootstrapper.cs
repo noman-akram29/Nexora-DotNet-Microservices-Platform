@@ -1,6 +1,8 @@
 using AuthService.Models;
 using AuthService.Data;
 using Microsoft.EntityFrameworkCore;
+using CommonService.Events;
+using MassTransit;
 
 namespace AuthService.Data;
 
@@ -89,7 +91,7 @@ public static class AuthBootstrapper
         ("Reset user password", "/api/v1/users/{id}/reset-password", "PATCH", "USER")
     ];
 
-    public static async Task SeedAsync(AuthDbContext db, IConfiguration configuration)
+    public static async Task SeedAsync(AuthDbContext db, IConfiguration configuration, IPublishEndpoint publishEndpoint)
     {
         await db.Database.CanConnectAsync();
 
@@ -174,6 +176,8 @@ public static class AuthBootstrapper
 
         var anyAdmin = await db.Users.AnyAsync(u => u.RoleId == adminRole.Id);
 
+        AppUser? newlyCreatedAdmin = null;
+
         if (!anyAdmin)
         {
             if (string.IsNullOrWhiteSpace(adminEmail) ||
@@ -187,7 +191,7 @@ public static class AuthBootstrapper
 
             var username = adminEmail.Split('@')[0];
 
-            db.Users.Add(new AppUser
+            newlyCreatedAdmin = new AppUser
             {
                 Id = Guid.NewGuid(),
                 Username = username,
@@ -197,6 +201,29 @@ public static class AuthBootstrapper
                 IsEmailVerified = true,
                 CreatedAt = DateTime.UtcNow,
                 RoleId = adminRole.Id
+            };
+            db.Users.Add(newlyCreatedAdmin);
+        }
+
+        // Re-publish the bootstrap admin identities on every AuthService start.
+        // The EF bus outbox stores these events in this same transaction; the
+        // CustomerService consumer is idempotent, so this also repairs profiles
+        // when the original registration event was missed or the profile was absent.
+        var adminUsers = await db.Users
+            .Where(u => u.RoleId == adminRole.Id)
+            .ToListAsync();
+
+        if (newlyCreatedAdmin != null && adminUsers.All(u => u.Id != newlyCreatedAdmin.Id))
+            adminUsers.Add(newlyCreatedAdmin);
+
+        foreach (var adminUser in adminUsers)
+        {
+            await publishEndpoint.Publish(new UserRegisteredEvent
+            {
+                UserId = adminUser.Id,
+                Username = adminUser.Username,
+                Email = adminUser.Email,
+                RegisteredAt = adminUser.CreatedAt
             });
         }
 

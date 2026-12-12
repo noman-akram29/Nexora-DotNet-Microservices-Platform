@@ -44,13 +44,18 @@ function Get-HttpStatus {
         }
         # PowerShell binds an omitted [string] parameter as an empty string unless
         # a null default is explicit. Never open a request stream for bodyless verbs.
-        if ($Method -notin @("GET", "HEAD", "OPTIONS", "TRACE") -and
-            -not [string]::IsNullOrEmpty($Body)) {
-            $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
-            $request.ContentType = "application/json"
-            $request.ContentLength = $bytes.Length
-            $requestStream = $request.GetRequestStream()
-            try { $requestStream.Write($bytes, 0, $bytes.Length) } finally { $requestStream.Dispose() }
+        if ($Method -notin @("GET", "HEAD", "OPTIONS", "TRACE")) {
+            if (-not [string]::IsNullOrEmpty($Body)) {
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
+                $request.ContentType = "application/json"
+                $request.ContentLength = $bytes.Length
+                $requestStream = $request.GetRequestStream()
+                try { $requestStream.Write($bytes, 0, $bytes.Length) } finally { $requestStream.Dispose() }
+            } else {
+                # IIS rejects body-capable verbs without Content-Length (411).
+                # An explicit zero-length body lets the Gateway evaluate JWT policy.
+                $request.ContentLength = 0
+            }
         }
         try {
             $response = [System.Net.HttpWebResponse]$request.GetResponse()

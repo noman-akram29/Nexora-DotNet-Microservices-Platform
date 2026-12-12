@@ -1,3 +1,4 @@
+using AggregatorService.Models.Request;
 using System.ComponentModel.DataAnnotations;
 using CommonService.Exceptions;
 using CommonService.Interface;
@@ -288,5 +289,27 @@ public sealed class CustomerServiceTests
             new ValidationContext(request),
             validationResults,
             validateAllProperties: true));
+    }
+
+    [Theory]
+    [InlineData("03001234567")]
+    [InlineData("+923001234567")]
+    public void UpdateProfileAggregatedRequest_AcceptsPakistaniPhoneFormats(string phone)
+    {
+        var request = new UpdateProfileAggregatedRequest
+        {
+            Email = "admin@nexora.com",
+            FullName = "Admin User",
+            Phone = phone,
+            Address = ""
+        };
+        var validationResults = new List<ValidationResult>();
+
+        Assert.True(Validator.TryValidateObject(
+            request,
+            new ValidationContext(request),
+            validationResults,
+            validateAllProperties: true),
+            string.Join("; ", validationResults.Select(result => result.ErrorMessage)));
     }
 }

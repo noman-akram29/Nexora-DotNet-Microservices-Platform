@@ -1,23 +1,49 @@
 [CmdletBinding()]
-param([switch]$SkipIntegration, [switch]$SkipReadiness)
+param(
+    [switch]$SkipIntegration,
+    [switch]$SkipReadiness
+)
 $ErrorActionPreference = "Stop"
-$failed = $false
+$unitExit = 0
+$integrationExit = 0
 
-Write-Host "========== .NET UNIT TESTS ==========" -ForegroundColor Cyan
-dotnet test (Join-Path $PSScriptRoot "Nexora.UnitTests/Nexora.UnitTests.csproj") --configuration Release
-if ($LASTEXITCODE -ne 0) { $failed = $true }
+Write-Host "========== NEXORA CONSOLIDATED TEST SUITE ==========" -ForegroundColor Cyan
+Write-Host "Stages: Unit (all services + API Gateway/Auth), IIS integration, Gateway route/auth regression." -ForegroundColor Gray
 
-if ($failed) {
-    Write-Error "Unit tests failed; integration tests were not started."
-    exit 1
+Write-Host "========== UNIT TESTS ==========" -ForegroundColor Cyan
+$unitProject = Join-Path $PSScriptRoot "Nexora.UnitTests/Nexora.UnitTests.csproj"
+& dotnet test $unitProject --configuration Release --logger "console;verbosity=minimal"
+$unitExit = $LASTEXITCODE
+if ($unitExit -eq 0) {
+    Write-Host "UNIT: PASS" -ForegroundColor Green
+} else {
+    Write-Host "UNIT: FAIL (exit $unitExit)" -ForegroundColor Red
 }
 
 if (-not $SkipIntegration) {
     Write-Host "========== IIS INTEGRATION / REGRESSION ==========" -ForegroundColor Cyan
-    $script = Join-Path $PSScriptRoot "IIS/Nexora-IIS-Integration-Regression.ps1"
-    if ($SkipReadiness) { & $script -SkipReadiness } else { & $script }
-    if ($LASTEXITCODE -ne 0) { $failed = $true }
+    $integrationScript = Join-Path $PSScriptRoot "IIS/Nexora-IIS-Integration-Regression.ps1"
+    if ($SkipReadiness) {
+        & $integrationScript -SkipReadiness
+    } else {
+        & $integrationScript
+    }
+    $integrationExit = $LASTEXITCODE
+    if ($integrationExit -eq 0) {
+        Write-Host "IIS INTEGRATION / REGRESSION: PASS" -ForegroundColor Green
+    } else {
+        Write-Host "IIS INTEGRATION / REGRESSION: FAIL (exit $integrationExit)" -ForegroundColor Red
+    }
+} else {
+    Write-Host "IIS INTEGRATION / REGRESSION: SKIPPED BY PARAMETER" -ForegroundColor Yellow
 }
-if ($failed) { Write-Error "Nexora test suite failed."; exit 1 }
-Write-Host "All selected Nexora test stages passed." -ForegroundColor Green
+
+Write-Host "========== FINAL CONSOLIDATED RESULT ==========" -ForegroundColor Cyan
+Write-Host ("Unit exit code: {0}" -f $unitExit)
+Write-Host ("IIS integration exit code: {0}" -f $integrationExit)
+if ($unitExit -ne 0 -or $integrationExit -ne 0) {
+    Write-Host "NEXORA TEST SUITE: FAIL" -ForegroundColor Red
+    exit 1
+}
+Write-Host "NEXORA TEST SUITE: PASS" -ForegroundColor Green
 exit 0

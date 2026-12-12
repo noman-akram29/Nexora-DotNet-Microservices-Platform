@@ -16,7 +16,7 @@ public class UpdateCustomerRequest
 
     [EmailAddress(ErrorMessage = "Email address is invalid.")]
     [MaxLength(100)]
-    public string Email { get; set; } = string.Empty;
+    public string? Email { get; set; }
 
     [MaxLength(255)]
     public string Address { get; set; } = string.Empty;

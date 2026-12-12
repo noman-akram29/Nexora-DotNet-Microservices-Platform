@@ -21,10 +21,24 @@ public class UserRegisteredConsumer : IConsumer<UserRegisteredEvent>
         var msg = context.Message;
         _logger.LogInformation($"[CustomerService] Received event UserRegistered for User: {msg.Email} (ID: {msg.UserId})");
 
-        var existing = await _customerRepo.GetByEmailAsync(msg.Email);
-        if (existing != null)
+        // The user ID is the cross-service identity key. Check it first so
+        // repeated outbox deliveries (including bootstrap repair events) are safe.
+        var existingById = await _customerRepo.GetByIdAsync(msg.UserId);
+        if (existingById != null)
         {
-            _logger.LogWarning($"[CustomerService] Customer with email {msg.Email} already exists! Skipping creation.");
+            _logger.LogInformation(
+                "[CustomerService] Profile already exists for User ID {UserId}; duplicate event ignored.",
+                msg.UserId);
+            return;
+        }
+
+        // Never attach an existing customer's email to a different AuthService ID.
+        var existingByEmail = await _customerRepo.GetByEmailAsync(msg.Email);
+        if (existingByEmail != null)
+        {
+            _logger.LogError(
+                "[CustomerService] Cannot provision User ID {UserId}: email {Email} is already linked to Customer ID {CustomerId}.",
+                msg.UserId, msg.Email, existingByEmail.Id);
             return;
         }
 

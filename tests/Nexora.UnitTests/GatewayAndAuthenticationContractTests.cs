@@ -127,6 +127,11 @@ public class GatewayAndAuthenticationContractTests
                     context.Response.StatusCode = statusCode;
                     if (contentType is not null)
                         context.Response.ContentType = contentType;
+
+                    // Start the response even when there is no downstream body.
+                    // This executes the middleware's OnStarting callback under TestServer.
+                    await context.Response.StartAsync();
+
                     if (body is not null)
                         await context.Response.WriteAsync(body);
                 });

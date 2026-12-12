@@ -2,7 +2,7 @@
 param(
     [string]$PublicBaseUrl = "https://nexora.local",
     [string]$FrontendBaseUrl = "http://127.0.0.1:8101",
-    [string]$GatewayBaseUrl = "https://nexora.local",
+    [string]$GatewayBaseUrl = "http://127.0.0.1:8099",
     [string]$OcelotConfigPath = "C:\inetpub\Nexora\releases\ApiGateway\20261212-095317\ocelot.json",
     [switch]$SkipReadiness
 )
@@ -98,16 +98,16 @@ if (-not (Test-Path -LiteralPath $OcelotConfigPath)) {
         Write-Host "========== ALL STATIC ROUTE AUTHORIZATION REGRESSION ==========" -ForegroundColor Cyan
         foreach ($route in $routes) {
             $template = [string]$route.UpstreamPathTemplate
-            $probePath = [regex]::Replace($template, '\\{[^}]+\\}', 'nexora-route-probe')
+            $probePath = [regex]::Replace($template, '\{[^}]+\}', 'nexora-route-probe')
             $methods = @($route.UpstreamHttpMethod)
             $isBearer = ($route.AuthenticationOptions.AuthenticationProviderKey -eq "Bearer")
             foreach ($method in $methods) {
                 if ($isBearer) {
-                    $status = Get-HttpStatus ($GatewayBaseUrl + $probePath) $method
+                    $status = Get-HttpStatus ($PublicBaseUrl + $probePath) $method
                     if ($status -eq 401) { Add-Pass ("No-token " + $method + " " + $template) "HTTP 401 as required by Bearer policy" }
                     else { Add-Fail ("No-token " + $method + " " + $template) "Expected 401; received status $status (0 means transport failure; -1 means no HTTP response)." }
                 } elseif ($method -eq "GET") {
-                    $status = Get-HttpStatus ($GatewayBaseUrl + $probePath) "GET"
+                    $status = Get-HttpStatus ($PublicBaseUrl + $probePath) "GET"
                     if ($status -in 200..299) { Add-Pass ("Anonymous GET " + $template) "HTTP $status" }
                     elseif ($status -in 400,404,405,422) { Add-Pass ("Anonymous GET " + $template) "Reached anonymous endpoint; HTTP $status (endpoint-level response)" }
                     else { Add-Fail ("Anonymous GET " + $template) "Unexpected status $status (0 means transport failure; -1 means no HTTP response)." }
@@ -162,15 +162,15 @@ if ([string]::IsNullOrWhiteSpace($username) -or [string]::IsNullOrWhiteSpace($pa
 } else {
     try {
         $loginBody = @{ Username=$username; Password=$password } | ConvertTo-Json -Compress
-        $login = Invoke-RestMethod -Uri ($GatewayBaseUrl + "/api/v1/auth/login") -Method Post -ContentType "application/json" -Body $loginBody -TimeoutSec 20 -ErrorAction Stop
+        $login = Invoke-RestMethod -Uri ($PublicBaseUrl + "/api/v1/auth/login") -Method Post -ContentType "application/json" -Body $loginBody -TimeoutSec 20 -ErrorAction Stop
         $accessToken = $login.AccessToken
         if ([string]::IsNullOrWhiteSpace($accessToken)) { throw "Login response did not contain AccessToken." }
         Add-Pass "AuthService issues access token through Gateway" "AccessToken received; token value withheld."
         $headers = @{ Authorization = "Bearer $accessToken" }
-        $status = Get-HttpStatus ($GatewayBaseUrl + "/api/v1/profile") "GET" $headers
+        $status = Get-HttpStatus ($PublicBaseUrl + "/api/v1/profile") "GET" $headers
         if ($status -ne 401) { Add-Pass "Authenticated profile forwarding" "HTTP $status; request passed Gateway authentication." }
         else { Add-Fail "Authenticated profile forwarding" "Valid issued access token was rejected with HTTP 401." }
-        $status = Get-HttpStatus ($GatewayBaseUrl + "/api/v1/admin/products-page") "GET" $headers
+        $status = Get-HttpStatus ($PublicBaseUrl + "/api/v1/admin/products-page") "GET" $headers
         if ($status -ne 401) { Add-Pass "Authenticated admin route forwarding" "HTTP $status; request passed Gateway authentication." }
         else { Add-Fail "Authenticated admin route forwarding" "Valid issued access token was rejected with HTTP 401." }
     } catch { Add-Fail "Valid JWT issuance and authenticated forwarding" $_.Exception.Message }

@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 using System.Text;
+using Xunit;
 using ApiGateway.Config;
 using AuthService.Models.Request;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -96,10 +96,10 @@ public class GatewayAndAuthenticationContractTests
         var body = await reader.ReadToEndAsync();
 
         Assert.Equal("application/json", context.Response.ContentType);
-        Assert.Contains("\\\"statusCode\\\":" + statusCode, body);
-        Assert.Contains("\\\"error\\\":\\\"" + expectedError + "\\\"", body);
+        Assert.Contains("\\"statusCode\\":" + statusCode, body);
+        Assert.Contains("\\"error\\":\\"" + expectedError + "\\"", body);
         Assert.Contains(expectedMessage, body);
-        Assert.Contains("\\\"data\\\":null", body);
+        Assert.Contains("\\"data\\":null", body);
     }
 
     [Fact]

@@ -6,8 +6,7 @@ param(
     [Parameter(Mandatory=$true)]
     [uri]$BaseUrl,
     [uri]$GatewayHealthUrl = $null,
-    [switch]$SkipFrontend,
-    [switch]$SkipReadiness
+    [switch]$SkipFrontend
 )
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -46,9 +45,7 @@ function Get-BodyText($Response) {
 
 Write-Host "========== NEXORA GLOBAL $Environment INTEGRATION / REGRESSION ==========" -ForegroundColor Cyan
 if ($null -eq $GatewayHealthUrl) { $GatewayHealthUrl = [uri]::new($BaseUrl, "/health/live") }
-if (-not $SkipReadiness) {
-    Invoke-Check "Gateway liveness" $GatewayHealthUrl.AbsoluteUri | Out-Null
-}
+Invoke-Check "Gateway liveness" $GatewayHealthUrl.AbsoluteUri | Out-Null
 
 $productsResponse = Invoke-Check "Public products endpoint" ([uri]::new($BaseUrl,"/api/v1/products").AbsoluteUri)
 $products = $null

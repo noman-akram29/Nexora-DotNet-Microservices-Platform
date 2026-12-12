@@ -56,6 +56,7 @@ public class ProfileAggregatorService : IProfileAggregatorService
             return (false, 500, null, ex.Message, "A system error occurred.");
         }
     }
+
     public async Task<(bool IsSuccess, int StatusCode, object? Data, string? Error, string Message)> UpdateProfileAsync(
         UpdateProfileAggregatedRequest request, string token, string userId)
     {
@@ -88,20 +89,30 @@ public class ProfileAggregatorService : IProfileAggregatorService
             var authResponse = await authTask;
             var customerResponse = await customerTask;
 
+            var authBody = await authResponse.Content.ReadAsStringAsync();
+            var customerBody = await customerResponse.Content.ReadAsStringAsync();
+
             if (!authResponse.IsSuccessStatusCode)
             {
+                _logger.LogWarning(
+                    "Profile update rejected by AuthService. UserId={UserId}, Status={Status}, Response={Response}",
+                    userId, (int)authResponse.StatusCode, authBody);
 
-                return (false, (int)authResponse.StatusCode, null, "Downstream service request failed.", "Failed to update email or password.");
+                return (false, (int)authResponse.StatusCode, null, authBody,
+                    ExtractDownstreamMessage(authBody) ?? "Failed to update email or password.");
             }
 
             if (!customerResponse.IsSuccessStatusCode)
             {
+                _logger.LogWarning(
+                    "Profile update rejected by CustomerService. UserId={UserId}, Status={Status}, Response={Response}",
+                    userId, (int)customerResponse.StatusCode, customerBody);
 
-                return (false, (int)customerResponse.StatusCode, null, "Downstream service request failed.", "Failed to update customer information.");
+                return (false, (int)customerResponse.StatusCode, null, customerBody,
+                    ExtractDownstreamMessage(customerBody) ?? "Failed to update customer information.");
             }
 
-            var rawCustomerJson = await customerResponse.Content.ReadAsStringAsync();
-            using var jsonDoc = JsonDocument.Parse(rawCustomerJson);
+            using var jsonDoc = JsonDocument.Parse(customerBody);
             var root = jsonDoc.RootElement;
             var customerDataJson = root.TryGetProperty("data", out var dataProp) ? dataProp.GetRawText() : "{}";
             var customerData = JsonSerializer.Deserialize<object>(customerDataJson);
@@ -110,8 +121,52 @@ public class ProfileAggregatorService : IProfileAggregatorService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "An error occurred while updating the profile through the BFF.");
+            _logger.LogError(ex, "An error occurred while updating the profile through the BFF. UserId={UserId}", userId);
             return (false, 500, null, "Internal Server Error", "A system error occurred while updating the profile.");
         }
+    }
+
+    private static string? ExtractDownstreamMessage(string responseBody)
+    {
+        if (string.IsNullOrWhiteSpace(responseBody))
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(responseBody);
+            var root = document.RootElement;
+
+            if (root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
+            {
+                var validationMessages = errors.EnumerateObject()
+                    .SelectMany(property => property.Value.ValueKind == JsonValueKind.Array
+                        ? property.Value.EnumerateArray().Select(value => value.ToString())
+                        : new[] { property.Value.ToString() })
+                    .Where(message => !string.IsNullOrWhiteSpace(message))
+                    .ToArray();
+
+                if (validationMessages.Length > 0)
+                    return string.Join(" ", validationMessages);
+            }
+
+            if (root.TryGetProperty("message", out var messageElement) &&
+                messageElement.ValueKind == JsonValueKind.String)
+            {
+                var message = messageElement.GetString();
+                if (!string.IsNullOrWhiteSpace(message) &&
+                    !string.Equals(message, "An error occurred.", StringComparison.OrdinalIgnoreCase))
+                    return message;
+            }
+
+            if (root.TryGetProperty("title", out var titleElement) &&
+                titleElement.ValueKind == JsonValueKind.String)
+                return titleElement.GetString();
+        }
+        catch (JsonException)
+        {
+            // The downstream service returned plain text rather than JSON.
+        }
+
+        return responseBody.Length <= 500 ? responseBody : responseBody[..500];
     }
 }

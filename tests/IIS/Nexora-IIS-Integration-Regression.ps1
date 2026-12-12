@@ -212,9 +212,24 @@ if ([string]::IsNullOrWhiteSpace($username) -or [string]::IsNullOrWhiteSpace($pa
         if ([string]::IsNullOrWhiteSpace($accessToken)) { throw "Login response did not contain AccessToken." }
         Add-Pass "AuthService issues access token through Gateway" "AccessToken received; token value withheld."
         $headers = @{ Authorization = "Bearer $accessToken" }
-        $status = Get-HttpStatus ($PublicBaseUrl + "/api/v1/profile") "GET" $headers
-        if ($status -ge 200 -and $status -lt 500 -and $status -ne 401) { Add-Pass "Authenticated profile forwarding" "HTTP $status; request passed Gateway authentication." }
-        else { Add-Fail "Authenticated profile forwarding" "Expected a downstream response after authentication; received HTTP $status. $script:LastHttpError" }
+        $authenticatedUserId = [string]$login.User.Id
+        if ([string]::IsNullOrWhiteSpace($authenticatedUserId)) {
+            Add-Fail "Authenticated profile identity" "Login response did not contain User.Id."
+        } else {
+            try {
+                $profile = Invoke-RestMethod -Uri ($PublicBaseUrl + "/api/v1/profile") -Method Get -Headers $headers -TimeoutSec 20 -ErrorAction Stop
+                $profileJson = $profile | ConvertTo-Json -Depth 20 -Compress
+                if ($profileJson.Contains($authenticatedUserId)) {
+                    Add-Pass "Authenticated admin profile retrieval" "HTTP 200; profile contains authenticated user ID $authenticatedUserId."
+                } else {
+                    Add-Fail "Authenticated admin profile retrieval" "HTTP 200 but profile did not contain authenticated user ID $authenticatedUserId."
+                }
+            } catch {
+                $profileStatus = -1
+                if ($_.Exception.Response) { try { $profileStatus = [int]$_.Exception.Response.StatusCode } catch {} }
+                Add-Fail "Authenticated admin profile retrieval" "Expected HTTP 200 and matching user ID; received HTTP $profileStatus. $($_.Exception.GetBaseException().Message)"
+            }
+        }
         $status = Get-HttpStatus ($PublicBaseUrl + "/api/v1/admin/products-page") "GET" $headers
         if ($status -ge 200 -and $status -lt 500 -and $status -ne 401) { Add-Pass "Authenticated admin route forwarding" "HTTP $status; request passed Gateway authentication." }
         else { Add-Fail "Authenticated admin route forwarding" "Expected a downstream response after authentication; received HTTP $status. $script:LastHttpError" }

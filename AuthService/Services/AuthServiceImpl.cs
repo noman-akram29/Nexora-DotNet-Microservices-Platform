@@ -215,45 +215,56 @@ public class AuthServiceImpl : IAuthService
         if (hasCurrentPassword != hasNewPassword)
             throw new BadRequestException("Current password and new password must be provided together.");
 
-        // If the new email is the same as the current email, skip the update.
-        if (user.Email.Equals(request.Email, StringComparison.OrdinalIgnoreCase))
-            return;
+        var emailChanged = !user.Email.Equals(request.Email, StringComparison.OrdinalIgnoreCase);
+        var passwordChanged = hasCurrentPassword && hasNewPassword;
 
-        // If you want to change the password (optional)
-        if (!string.IsNullOrEmpty(request.CurrentPassword) && !string.IsNullOrEmpty(request.NewPassword))
-        {
-            if (!BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash))
-                throw new BadRequestException("The current password is incorrect.");
+        // Validate the current password even when the email address is unchanged.
+        if (passwordChanged &&
+            !BCrypt.Net.BCrypt.Verify(request.CurrentPassword!, user.PasswordHash))
+            throw new BadRequestException("The current password is incorrect.");
 
-            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
-            user.RefreshToken = null;
-}
-
-        // Check for duplicate email
-        if (await _userRepo.EmailExistsAsync(request.Email))
+        // Check uniqueness only when the email is actually changing.
+        if (emailChanged && await _userRepo.EmailExistsAsync(request.Email))
             throw new BadRequestException($"Email '{request.Email}' is already in use by another user.");
 
-        var previousEmail = user.Email;
-        user.Email = request.Email;
-        user.UpdatedAt = DateTime.UtcNow;
+        // A request with no effective changes is a safe no-op.
+        if (!emailChanged && !passwordChanged)
+            return;
 
+        var previousEmail = user.Email;
+        if (emailChanged)
+            user.Email = request.Email;
+
+        if (passwordChanged)
+        {
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword!);
+            user.RefreshToken = null;
+        }
+
+        user.UpdatedAt = DateTime.UtcNow;
         _userRepo.Update(user);
 
-        // Updated in memory. Publish BEFORE SaveChanges so the Outbox can capture the event.
-        await _publishEndpoint.Publish(new UserEmailUpdatedEvent
+        // Publish only when the email changes; SaveChanges flushes the outbox.
+        if (emailChanged)
         {
-            UserId = user.Id,
-            NewEmail = user.Email,
-            UpdatedAt = user.UpdatedAt ?? DateTime.UtcNow
-        });
+            await _publishEndpoint.Publish(new UserEmailUpdatedEvent
+            {
+                UserId = user.Id,
+                NewEmail = user.Email,
+                UpdatedAt = user.UpdatedAt.Value
+            });
+        }
 
         await _userRepo.SaveChangesAsync();
 
-        if (hasCurrentPassword && hasNewPassword)
+        if (passwordChanged)
             _httpContextAccessor.HttpContext?.Response.Cookies.Delete("refresh_token");
 
-        await _permissionCache.RemoveAsync(previousEmail);
-        await _permissionCache.RemoveAsync(user.Email);
+        if (emailChanged)
+        {
+            await _permissionCache.RemoveAsync(previousEmail);
+            await _permissionCache.RemoveAsync(user.Email);
+        }
     }
 
     // Change Password (user changes themselves)

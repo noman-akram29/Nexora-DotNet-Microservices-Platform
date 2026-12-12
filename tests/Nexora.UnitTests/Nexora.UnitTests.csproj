@@ -13,5 +13,6 @@
     <ProjectReference Include="../../PaymentService/PaymentService.csproj" />
     <ProjectReference Include="../../ProductService/ProductService.csproj" />
     <ProjectReference Include="../../OrderService/OrderService.csproj" />
-    <ProjectReference Include="../../CustomerService/CustomerService.csproj" /></ItemGroup>
+    <ProjectReference Include="../../CustomerService/CustomerService.csproj" />
+    <ProjectReference Include="../../AuthService/AuthService.csproj" /></ItemGroup>
 </Project>

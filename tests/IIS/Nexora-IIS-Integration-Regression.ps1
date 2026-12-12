@@ -30,20 +30,35 @@ function Get-HttpStatus {
     $request = $null
     $response = $null
     try {
-        $handler = New-Object System.Net.Http.HttpClientHandler
-        $handler.UseProxy = $false
-        $client = New-Object System.Net.Http.HttpClient($handler)
-        $client.Timeout = [TimeSpan]::FromSeconds(20)
-        $request = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::new($Method), $Uri)
+        $request = [System.Net.HttpWebRequest]::Create([uri]$Uri)
+        $request.Method = $Method
+        $request.Timeout = 20000
+        $request.ReadWriteTimeout = 20000
+        $request.Proxy = $null
+        $request.AllowAutoRedirect = $true
         if ($Headers) {
             foreach ($key in $Headers.Keys) {
-                [void]$request.Headers.TryAddWithoutValidation([string]$key, [string]$Headers[$key])
+                if ($key -ieq "Authorization") { $request.Headers[[System.Net.HttpRequestHeader]::Authorization] = [string]$Headers[$key] }
+                else { $request.Headers[[string]$key] = [string]$Headers[$key] }
             }
         }
         if ($null -ne $Body) {
-            $request.Content = New-Object System.Net.Http.StringContent($Body, [System.Text.Encoding]::UTF8, "application/json")
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
+            $request.ContentType = "application/json"
+            $request.ContentLength = $bytes.Length
+            $requestStream = $request.GetRequestStream()
+            try { $requestStream.Write($bytes, 0, $bytes.Length) } finally { $requestStream.Dispose() }
         }
-        $response = $client.SendAsync($request).GetAwaiter().GetResult()
+        try {
+            $response = [System.Net.HttpWebResponse]$request.GetResponse()
+        } catch [System.Net.WebException] {
+            if ($null -ne $_.Exception.Response) {
+                $response = [System.Net.HttpWebResponse]$_.Exception.Response
+            } else {
+                $script:LastHttpError = $_.Exception.GetBaseException().Message
+                return -1
+            }
+        }
         $script:LastHttpError = ""
         return [int]$response.StatusCode
     } catch {
@@ -51,9 +66,7 @@ function Get-HttpStatus {
         return -1
     } finally {
         if ($null -ne $response) { $response.Dispose() }
-        if ($null -ne $request) { $request.Dispose() }
-        if ($null -ne $client) { $client.Dispose() }
-        if ($null -ne $handler) { $handler.Dispose() }
+        if ($null -ne $request) { $request.Abort() }
     }
 }
 function Test-Get {

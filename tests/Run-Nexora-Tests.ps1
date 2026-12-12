@@ -44,7 +44,6 @@ if (-not $SkipIntegration) {
             $args = @{
                 Environment = $Environment
                 BaseUrl = $BaseUrl
-                SkipReadiness = $SkipReadiness
                 SkipFrontend = $SkipFrontend
             }
             if (-not [string]::IsNullOrWhiteSpace($GatewayHealthUrl)) { $args.GatewayHealthUrl = $GatewayHealthUrl }

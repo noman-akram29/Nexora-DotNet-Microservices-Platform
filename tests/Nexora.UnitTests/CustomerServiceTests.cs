@@ -270,6 +270,46 @@ public sealed class CustomerServiceTests
         Assert.True(isValid, string.Join("; ", validationResults.Select(result => result.ErrorMessage)));
     }
 
+    [Fact]
+    public void UpdateCustomerRequest_AllowsOmittedEmailForProfileUpdate()
+    {
+        var request = new UpdateCustomerRequest
+        {
+            FullName = "Admin User",
+            Phone = "03001234567",
+            Address = ""
+        };
+        var validationResults = new List<ValidationResult>();
+
+        Assert.True(Validator.TryValidateObject(
+            request,
+            new ValidationContext(request),
+            validationResults,
+            validateAllProperties: true),
+            string.Join("; ", validationResults.Select(result => result.ErrorMessage)));
+        Assert.Null(request.Email);
+    }
+
+    [Fact]
+    public void UpdateCustomerRequest_RejectsMalformedProvidedEmail()
+    {
+        var request = new UpdateCustomerRequest
+        {
+            FullName = "Admin User",
+            Phone = "03001234567",
+            Email = "not-an-email",
+            Address = ""
+        };
+        var validationResults = new List<ValidationResult>();
+
+        Assert.False(Validator.TryValidateObject(
+            request,
+            new ValidationContext(request),
+            validationResults,
+            validateAllProperties: true));
+        Assert.Contains(validationResults, result => result.ErrorMessage == "Email address is invalid.");
+    }
+
     [Theory]
     [InlineData("abc1234567")]
     [InlineData("+92-abc-123")]

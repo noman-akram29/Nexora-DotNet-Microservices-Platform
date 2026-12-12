@@ -12,7 +12,14 @@ export function app(): express.Express {
   const browserDistFolder = resolve(serverDistFolder, '../browser');
   const indexHtml = join(serverDistFolder, 'index.server.html');
 
-  const commonEngine = new CommonEngine();
+  // Angular SSR validates the request hostname to mitigate host-header/SSRF attacks.
+  // Keep local deployment hosts explicit; production hostnames must be supplied through NG_ALLOWED_HOSTS.
+  const allowedHosts = (process.env['NG_ALLOWED_HOSTS'] ?? 'localhost,127.0.0.1,nexora.local')
+    .split(',')
+    .map((host) => host.trim())
+    .filter(Boolean);
+
+  const commonEngine = new CommonEngine({ allowedHosts });
 
   // Do not advertise the server technology.
   server.disable('x-powered-by');

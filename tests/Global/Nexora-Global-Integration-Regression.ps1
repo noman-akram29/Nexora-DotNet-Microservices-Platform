@@ -88,9 +88,9 @@ Invoke-Check "Protected profile rejects anonymous request" ([uri]::new($BaseUrl,
 if ($SkipFrontend) {
     Add-Result "Frontend SSR checks" "SKIP" "SkipFrontend was requested for an API-only target."
 } else {
-    $home = Invoke-Check "Frontend homepage" ([uri]::new($BaseUrl,"/").AbsoluteUri)
-    if ($null -ne $home) {
-        $html = Get-BodyText $home
+    $homeResponse = Invoke-Check "Frontend homepage" ([uri]::new($BaseUrl,"/").AbsoluteUri)
+    if ($null -ne $homeResponse) {
+        $html = Get-BodyText $homeResponse
         if ($html -match "<html|<!doctype") { Add-Result "Frontend returns HTML document" "PASS" "HTML document detected" }
         else { Add-Result "Frontend returns HTML document" "FAIL" "Response did not contain an HTML document" }
     }

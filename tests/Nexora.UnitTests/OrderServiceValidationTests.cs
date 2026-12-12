@@ -145,7 +145,7 @@ public sealed class OrderServiceValidationTests : IDisposable
 
         Assert.Equal(320m, order.SubTotal);
         Assert.Equal(395m, order.TotalAmount);
-        Assert.Equal(155m, order.Items.Sum(x => x.Profit));
+        Assert.Equal(135m, order.Items.Sum(x => x.Profit));
         Assert.Equal(185m, order.Items.Sum(x => x.TotalCost));
     }
 

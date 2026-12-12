@@ -41,13 +41,13 @@ if (-not $SkipIntegration) {
                 $GatewayHealthUrl = "http://127.0.0.1:5000/health/live"
             }
             $integrationScript = Join-Path $PSScriptRoot "Global/Nexora-Global-Integration-Regression.ps1"
-            $args = @{
+            $globalArgs = @{
                 Environment = $Environment
                 BaseUrl = $BaseUrl
                 SkipFrontend = $SkipFrontend
             }
-            if (-not [string]::IsNullOrWhiteSpace($GatewayHealthUrl)) { $args.GatewayHealthUrl = $GatewayHealthUrl }
-            & $integrationScript @args
+            if (-not [string]::IsNullOrWhiteSpace($GatewayHealthUrl)) { $globalArgs.GatewayHealthUrl = $GatewayHealthUrl }
+            & $integrationScript @globalArgs
         }
     }
     $integrationExit = if ($integrationExit -ne 0) { $integrationExit } else { $LASTEXITCODE }

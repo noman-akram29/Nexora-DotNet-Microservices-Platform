@@ -2,7 +2,7 @@
 param(
     [string]$PublicBaseUrl = "https://nexora.local",
     [string]$FrontendBaseUrl = "http://127.0.0.1:8101",
-    [string]$GatewayBaseUrl = "http://127.0.0.1:8099",
+    [string]$GatewayBaseUrl = "https://nexora.local",
     [string]$OcelotConfigPath = "C:\inetpub\Nexora\releases\ApiGateway\20261212-095317\ocelot.json",
     [switch]$SkipReadiness
 )
@@ -30,7 +30,7 @@ function Get-HttpStatus {
         if ($null -ne $_.Exception.Response) {
             try { return [int]$_.Exception.Response.StatusCode } catch {}
         }
-        return 0
+        return -1
     }
 }
 function Test-Get {
@@ -83,10 +83,10 @@ if (-not (Test-Path -LiteralPath $OcelotConfigPath)) {
         if ($bad.Count -eq 0) { Add-Pass "All routes have path, methods and destination" "35 route definitions inspected" }
         else { Add-Fail "All routes have path, methods and destination" "$($bad.Count) invalid route definitions" }
 
-        $expectedPorts = @{8091="AuthService";8092="CustomerService";8093="ProductService";8094="OrderService";8095="PaymentService";8096="NotificationService";8097="AggregatorService";8098="ReportService"}
+        $expectedPorts = @{"8091"="AuthService";"8092"="CustomerService";"8093"="ProductService";"8094"="OrderService";"8095"="PaymentService";"8096"="NotificationService";"8097"="AggregatorService";"8098"="ReportService"}
         $usedPorts = @($routes | ForEach-Object { [string]$_.DownstreamHostAndPorts[0].Port } | Sort-Object -Unique)
         foreach ($port in $usedPorts) {
-            if ($expectedPorts.ContainsKey($port)) { Add-Pass "Route destination port $port" $expectedPorts[$port] }
+            if ($expectedPorts.ContainsKey("$port")) { Add-Pass "Route destination port $port" $expectedPorts["$port"] }
             else { Add-Fail "Route destination port $port" "No known IIS service binding for this port" }
         }
         $bearerRoutes = @($routes | Where-Object { $_.AuthenticationOptions.AuthenticationProviderKey -eq "Bearer" })
@@ -105,12 +105,12 @@ if (-not (Test-Path -LiteralPath $OcelotConfigPath)) {
                 if ($isBearer) {
                     $status = Get-HttpStatus ($GatewayBaseUrl + $probePath) $method
                     if ($status -eq 401) { Add-Pass ("No-token " + $method + " " + $template) "HTTP 401 as required by Bearer policy" }
-                    else { Add-Fail ("No-token " + $method + " " + $template) "Expected 401; received HTTP $status" }
+                    else { Add-Fail ("No-token " + $method + " " + $template) "Expected 401; received status $status (0 means transport failure; -1 means no HTTP response)." }
                 } elseif ($method -eq "GET") {
                     $status = Get-HttpStatus ($GatewayBaseUrl + $probePath) "GET"
                     if ($status -in 200..299) { Add-Pass ("Anonymous GET " + $template) "HTTP $status" }
                     elseif ($status -in 400,404,405,422) { Add-Pass ("Anonymous GET " + $template) "Reached anonymous endpoint; HTTP $status (endpoint-level response)" }
-                    else { Add-Fail ("Anonymous GET " + $template) "Unexpected HTTP $status" }
+                    else { Add-Fail ("Anonymous GET " + $template) "Unexpected status $status (0 means transport failure; -1 means no HTTP response)." }
                 } else {
                     Add-Skip ("Anonymous " + $method + " " + $template) "Not invoked to avoid mutating data (register/OTP/reset operations)."
                 }

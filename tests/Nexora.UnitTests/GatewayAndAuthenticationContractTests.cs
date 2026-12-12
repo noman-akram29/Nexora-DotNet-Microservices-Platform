@@ -81,67 +81,57 @@ public class GatewayAndAuthenticationContractTests
     public async Task GatewayErrorMiddleware_WrapsNonJsonErrorResponses(
         int statusCode, string expectedError, string expectedMessage)
     {
-        var context = new DefaultHttpContext();
-        context.Response.Body = new MemoryStream();
-        var middleware = new OcelotErrorResponseMiddleware(_ =>
-        {
-            context.Response.StatusCode = statusCode;
-            return Task.CompletedTask;
-        });
+        var result = await SendThroughGatewayMiddlewareAsync(statusCode);
 
-        await middleware.InvokeAsync(context);
-        await context.Response.StartAsync();
-        context.Response.Body.Position = 0;
-        using var reader = new StreamReader(context.Response.Body);
-        var body = await reader.ReadToEndAsync();
-
-        Assert.Equal("application/json", context.Response.ContentType);
-        Assert.Contains("\"statusCode\":" + statusCode, body);
-        Assert.Contains("\"error\":\"" + expectedError + "\"", body);
-        Assert.Contains(expectedMessage, body);
-        Assert.Contains("\"data\":null", body);
+        Assert.Equal(statusCode, result.StatusCode);
+        Assert.Equal("application/json", result.ContentType);
+        Assert.Contains("\"statusCode\":" + statusCode, result.Body);
+        Assert.Contains("\"error\":\"" + expectedError + "\"", result.Body);
+        Assert.Contains(expectedMessage, result.Body);
+        Assert.Contains("\"data\":null", result.Body);
     }
 
     [Fact]
     public async Task GatewayErrorMiddleware_DoesNotRewriteExistingJsonErrors()
     {
         const string original = "{\"error\":\"downstream\"}";
-        var context = new DefaultHttpContext();
-        context.Response.Body = new MemoryStream();
-        var middleware = new OcelotErrorResponseMiddleware(_ =>
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.ContentType = "application/json; charset=utf-8";
-            return context.Response.WriteAsync(original);
-        });
+        var result = await SendThroughGatewayMiddlewareAsync(
+            StatusCodes.Status401Unauthorized, "application/json; charset=utf-8", original);
 
-        await middleware.InvokeAsync(context);
-        await context.Response.StartAsync();
-        context.Response.Body.Position = 0;
-        using var reader = new StreamReader(context.Response.Body);
-
-        Assert.Equal(original, await reader.ReadToEndAsync());
+        Assert.Equal(original, result.Body);
+        Assert.Equal("application/json", result.ContentType);
     }
 
     [Fact]
     public async Task GatewayErrorMiddleware_DoesNotRewriteSuccessfulResponses()
     {
         const string original = "healthy";
-        var context = new DefaultHttpContext();
-        context.Response.Body = new MemoryStream();
-        var middleware = new OcelotErrorResponseMiddleware(_ =>
-        {
-            context.Response.StatusCode = StatusCodes.Status200OK;
-            return context.Response.WriteAsync(original);
-        });
+        var result = await SendThroughGatewayMiddlewareAsync(StatusCodes.Status200OK, null, original);
 
-        await middleware.InvokeAsync(context);
-        await context.Response.StartAsync();
-        context.Response.Body.Position = 0;
-        using var reader = new StreamReader(context.Response.Body);
+        Assert.Equal(StatusCodes.Status200OK, result.StatusCode);
+        Assert.Equal(original, result.Body);
+        Assert.Null(result.ContentType);
+    }
 
-        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
-        Assert.Equal(original, await reader.ReadToEndAsync());
-        Assert.Null(context.Response.ContentType);
+    private static async Task<(int StatusCode, string? ContentType, string Body)> SendThroughGatewayMiddlewareAsync(
+        int statusCode, string? contentType = null, string? body = null)
+    {
+        using var server = new Microsoft.AspNetCore.TestHost.TestServer(
+            new Microsoft.AspNetCore.Hosting.WebHostBuilder().Configure(app =>
+            {
+                app.UseMiddleware<OcelotErrorResponseMiddleware>();
+                app.Run(async context =>
+                {
+                    context.Response.StatusCode = statusCode;
+                    if (contentType is not null)
+                        context.Response.ContentType = contentType;
+                    if (body is not null)
+                        await context.Response.WriteAsync(body);
+                });
+            }));
+        using var client = server.CreateClient();
+        using var response = await client.GetAsync("/");
+        var responseBody = await response.Content.ReadAsStringAsync();
+        return ((int)response.StatusCode, response.Content.Headers.ContentType?.MediaType, responseBody);
     }
 }

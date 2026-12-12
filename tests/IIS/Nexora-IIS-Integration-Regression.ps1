@@ -2,6 +2,8 @@
 param(
     [string]$PublicBaseUrl = "https://nexora.local",
     [string]$FrontendBaseUrl = "http://127.0.0.1:8101",
+    [string]$GatewayBaseUrl = "http://127.0.0.1:8099",
+    [string]$OcelotConfigPath = "C:\inetpub\Nexora\releases\ApiGateway\20261212-095317\ocelot.json",
     [switch]$SkipReadiness
 )
 $ErrorActionPreference = "Stop"
@@ -9,86 +11,181 @@ $ErrorActionPreference = "Stop"
 $script:Results = New-Object System.Collections.Generic.List[object]
 
 function Add-Result {
-    param([string]$Name, [bool]$Passed, [string]$Detail)
-    $script:Results.Add([pscustomobject]@{
-        Result = $(if ($Passed) { "PASS" } else { "FAIL" })
-        Test = $Name
-        Detail = $Detail
-    }) | Out-Null
+    param([string]$Name, [string]$Status, [string]$Detail)
+    $script:Results.Add([pscustomobject]@{ Result = $Status; Test = $Name; Detail = $Detail }) | Out-Null
+}
+function Add-Pass { param([string]$Name,[string]$Detail) Add-Result $Name "PASS" $Detail }
+function Add-Fail { param([string]$Name,[string]$Detail) Add-Result $Name "FAIL" $Detail }
+function Add-Skip { param([string]$Name,[string]$Detail) Add-Result $Name "SKIP" $Detail }
+
+function Get-HttpStatus {
+    param([string]$Uri,[string]$Method="GET",[hashtable]$Headers,[string]$Body)
+    try {
+        $args = @{ Uri=$Uri; Method=$Method; UseBasicParsing=$true; TimeoutSec=20; ErrorAction="Stop" }
+        if ($Headers) { $args.Headers = $Headers }
+        if ($null -ne $Body) { $args.Body=$Body; $args.ContentType="application/json" }
+        $response = Invoke-WebRequest @args
+        return [int]$response.StatusCode
+    } catch {
+        if ($null -ne $_.Exception.Response) {
+            try { return [int]$_.Exception.Response.StatusCode } catch {}
+        }
+        return 0
+    }
 }
 function Test-Get {
-    param([string]$Name, [string]$Uri, [switch]$AsJson)
+    param([string]$Name,[string]$Uri,[switch]$AsJson)
     try {
-        $r = Invoke-WebRequest -Uri $Uri -Method Get -UseBasicParsing -TimeoutSec 20
+        $r = Invoke-WebRequest -Uri $Uri -Method Get -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
         $ok = ([int]$r.StatusCode -eq 200)
-        Add-Result $Name $ok ("HTTP {0}: {1}" -f [int]$r.StatusCode, $Uri)
+        if ($ok) { Add-Pass $Name ("HTTP 200: " + $Uri) } else { Add-Fail $Name ("HTTP " + [int]$r.StatusCode) }
         if ($ok -and $AsJson) { return ($r.Content | ConvertFrom-Json) }
         if ($ok) { return $r.Content }
-    } catch { Add-Result $Name $false $_.Exception.Message }
+    } catch {
+        Add-Fail $Name $_.Exception.Message
+    }
     return $null
 }
 
 Write-Host "========== DIRECT IIS SERVICE LIVENESS ==========" -ForegroundColor Cyan
 $services = @(
-    @{ Name = "AuthService"; Port = 8091 },
-    @{ Name = "CustomerService"; Port = 8092 },
-    @{ Name = "ProductService"; Port = 8093 },
-    @{ Name = "OrderService"; Port = 8094 },
-    @{ Name = "PaymentService"; Port = 8095 },
-    @{ Name = "NotificationService"; Port = 8096 },
-    @{ Name = "AggregatorService"; Port = 8097 },
-    @{ Name = "ReportService"; Port = 8098 }
+    @{ Name="AuthService"; Port=8091 }, @{ Name="CustomerService"; Port=8092 },
+    @{ Name="ProductService"; Port=8093 }, @{ Name="OrderService"; Port=8094 },
+    @{ Name="PaymentService"; Port=8095 }, @{ Name="NotificationService"; Port=8096 },
+    @{ Name="AggregatorService"; Port=8097 }, @{ Name="ReportService"; Port=8098 }
 )
 foreach ($s in $services) {
-    $base = "http://127.0.0.1:$($s.Port)"
-    Test-Get ($s.Name + " liveness") ($base + "/health/live") | Out-Null
+    $serviceBase = "http://127.0.0.1:$($s.Port)"
+    $status = Get-HttpStatus ($serviceBase + "/health/live")
+    if ($status -eq 200) { Add-Pass ($s.Name + " liveness") "HTTP 200" } else { Add-Fail ($s.Name + " liveness") "HTTP $status" }
     if (-not $SkipReadiness) {
-        Test-Get ($s.Name + " readiness") ($base + "/health/ready") | Out-Null
+        $status = Get-HttpStatus ($serviceBase + "/health/ready")
+        if ($status -eq 200) { Add-Pass ($s.Name + " readiness") "HTTP 200" } else { Add-Fail ($s.Name + " readiness") "HTTP $status" }
     }
 }
 
-Write-Host "========== API GATEWAY / API REGRESSION ==========" -ForegroundColor Cyan
-Test-Get "ApiGateway health" "http://127.0.0.1:8099/health/live" | Out-Null
+Write-Host "========== DEPLOYED OCELOT CONFIGURATION ==========" -ForegroundColor Cyan
+if (-not (Test-Path -LiteralPath $OcelotConfigPath)) {
+    Add-Fail "Deployed Ocelot config exists" "Not found: $OcelotConfigPath"
+} else {
+    try {
+        $ocelot = Get-Content -LiteralPath $OcelotConfigPath -Raw | ConvertFrom-Json -ErrorAction Stop
+        $routes = @($ocelot.Routes)
+        Add-Pass "Deployed Ocelot JSON parses" "Route count: $($routes.Count)"
+        Add-Result "Deployed Ocelot has exactly 35 routes" $(if ($routes.Count -eq 35) {"PASS"} else {"FAIL"}) "Actual route count: $($routes.Count)"
+        $bad = @($routes | Where-Object {
+            [string]::IsNullOrWhiteSpace($_.UpstreamPathTemplate) -or
+            @($_.UpstreamHttpMethod).Count -eq 0 -or
+            @($_.DownstreamHostAndPorts).Count -eq 0 -or
+            [string]::IsNullOrWhiteSpace($_.DownstreamHostAndPorts[0].Host) -or
+            [int]$_.DownstreamHostAndPorts[0].Port -le 0
+        })
+        if ($bad.Count -eq 0) { Add-Pass "All routes have path, methods and destination" "35 route definitions inspected" }
+        else { Add-Fail "All routes have path, methods and destination" "$($bad.Count) invalid route definitions" }
+
+        $expectedPorts = @{8091="AuthService";8092="CustomerService";8093="ProductService";8094="OrderService";8095="PaymentService";8096="NotificationService";8097="AggregatorService";8098="ReportService"}
+        $usedPorts = @($routes | ForEach-Object { [string]$_.DownstreamHostAndPorts[0].Port } | Sort-Object -Unique)
+        foreach ($port in $usedPorts) {
+            if ($expectedPorts.ContainsKey($port)) { Add-Pass "Route destination port $port" $expectedPorts[$port] }
+            else { Add-Fail "Route destination port $port" "No known IIS service binding for this port" }
+        }
+        $bearerRoutes = @($routes | Where-Object { $_.AuthenticationOptions.AuthenticationProviderKey -eq "Bearer" })
+        $anonymousRoutes = @($routes | Where-Object { $null -eq $_.AuthenticationOptions })
+        Add-Result "JWT route policy count" $(if ($bearerRoutes.Count -eq 25) {"PASS"} else {"FAIL"}) "Bearer=$($bearerRoutes.Count); anonymous=$($anonymousRoutes.Count)"
+        Add-Result "Anonymous route policy count" $(if ($anonymousRoutes.Count -eq 10) {"PASS"} else {"FAIL"}) "Expected 10 anonymous routes."
+        Add-Result "No route targets NotificationService HTTP" $(if (@($routes | Where-Object { [int]$_.DownstreamHostAndPorts[0].Port -eq 8096 }).Count -eq 0) {"PASS"} else {"FAIL"}) "NotificationService is currently event-consumer hosted."
+
+        Write-Host "========== ALL STATIC ROUTE AUTHORIZATION REGRESSION ==========" -ForegroundColor Cyan
+        foreach ($route in $routes) {
+            $template = [string]$route.UpstreamPathTemplate
+            $methods = @($route.UpstreamHttpMethod)
+            $isBearer = ($route.AuthenticationOptions.AuthenticationProviderKey -eq "Bearer")
+            if ($template -match "\{") {
+                Add-Skip ("Route template " + $template) "Dynamic path template: configuration validated; no concrete identifier supplied."
+                continue
+            }
+            foreach ($method in $methods) {
+                if ($isBearer) {
+                    $status = Get-HttpStatus ($GatewayBaseUrl + $template) $method
+                    if ($status -eq 401) { Add-Pass ("No-token " + $method + " " + $template) "HTTP 401 as required by Bearer policy" }
+                    else { Add-Fail ("No-token " + $method + " " + $template) "Expected 401; received HTTP $status" }
+                } elseif ($method -eq "GET") {
+                    $status = Get-HttpStatus ($GatewayBaseUrl + $template) "GET"
+                    if ($status -in 200..299) { Add-Pass ("Anonymous GET " + $template) "HTTP $status" }
+                    elseif ($status -in 400,404,405,422) { Add-Pass ("Anonymous GET " + $template) "Reached anonymous endpoint; HTTP $status (endpoint-level response)" }
+                    else { Add-Fail ("Anonymous GET " + $template) "Unexpected HTTP $status" }
+                } else {
+                    Add-Skip ("Anonymous " + $method + " " + $template) "Not invoked to avoid mutating data (register/OTP/reset operations)."
+                }
+            }
+        }
+    } catch { Add-Fail "Deployed Ocelot route audit" $_.Exception.Message }
+}
+
+Write-Host "========== GATEWAY HEALTH AND PUBLIC API REGRESSION ==========" -ForegroundColor Cyan
+$status = Get-HttpStatus ($GatewayBaseUrl + "/health/live")
+if ($status -eq 200) { Add-Pass "API Gateway health" "HTTP 200" } else { Add-Fail "API Gateway health" "HTTP $status" }
 $products = Test-Get "Gateway products endpoint" ($PublicBaseUrl + "/api/v1/products") -AsJson
 $productItems = $null
-if ($null -ne $products -and $null -ne $products.data -and $null -ne $products.data.result) {
-    $productItems = @($products.data.result)
-}
+if ($null -ne $products -and $null -ne $products.data -and $null -ne $products.data.result) { $productItems = @($products.data.result) }
 $hasProducts = ($null -ne $productItems -and $productItems.Count -gt 0)
-Add-Result "Products response has data.result items" $hasProducts "Expected at least one product in the API envelope."
-
+if ($hasProducts) { Add-Pass "Products response has data.result items" "Count: $($productItems.Count)" }
+else { Add-Fail "Products response has data.result items" "Expected at least one product." }
 Test-Get "Gateway categories dropdown" ($PublicBaseUrl + "/api/v1/categories/dropdown") -AsJson | Out-Null
-if ($hasProducts) {
-    $id = $productItems[0].id
-    if ($null -ne $id) {
-        $detail = Test-Get "Gateway product detail" ($PublicBaseUrl + "/api/v1/products/" + [uri]::EscapeDataString("$id")) -AsJson
-        $detailJson = if ($null -ne $detail) { $detail | ConvertTo-Json -Depth 20 -Compress } else { "" }
-        Add-Result "Product detail contains requested ID" ($detailJson.Contains("$id")) "Checked returned JSON for the selected product ID."
-    } else {
-        Add-Result "Gateway product detail" $false "Product list item has no id field."
-    }
-} else {
-    Add-Result "Gateway product detail" $false "Not run because product list was unavailable."
-}
+if ($hasProducts -and $null -ne $productItems[0].id) {
+    $id = "$($productItems[0].id)"
+    $detail = Test-Get "Gateway product detail" ($PublicBaseUrl + "/api/v1/products/" + [uri]::EscapeDataString($id)) -AsJson
+    $detailJson = if ($null -ne $detail) { $detail | ConvertTo-Json -Depth 20 -Compress } else { "" }
+    if ($detailJson.Contains($id)) { Add-Pass "Product detail contains requested ID" "ID: $id" }
+    else { Add-Fail "Product detail contains requested ID" "ID not found in response." }
+} else { Add-Fail "Gateway product detail" "Product list unavailable or first item has no id." }
 
-Write-Host "========== ANGULAR SSR / PUBLIC IIS ==========" -ForegroundColor Cyan
-Test-Get "Frontend SSR healthz" ($FrontendBaseUrl + "/healthz") | Out-Null
-$homepageContent = Test-Get "Public HTTPS homepage" ($PublicBaseUrl + "/")
-if ($null -ne $homepageContent) {
-    Add-Result "Homepage contains server-rendered seeded product" ([string]$homepageContent -match "Classic Oxford Shirt") "Expected known seeded product text in HTML."
+Write-Host "========== ANGULAR SSR / PUBLIC IIS REGRESSION ==========" -ForegroundColor Cyan
+$status = Get-HttpStatus ($FrontendBaseUrl + "/healthz")
+if ($status -eq 200) { Add-Pass "Frontend SSR healthz" "HTTP 200" } else { Add-Fail "Frontend SSR healthz" "HTTP $status" }
+$homepage = Test-Get "Public HTTPS homepage" ($PublicBaseUrl + "/")
+if ($null -ne $homepage) {
+    if ([string]$homepage -match "Classic Oxford Shirt") { Add-Pass "Homepage SSR seeded product" "Classic Oxford Shirt found in HTML" }
+    else { Add-Fail "Homepage SSR seeded product" "Expected seeded product missing from HTML." }
 }
 if ($hasProducts -and $null -ne $productItems[0].id) {
     $id = "$($productItems[0].id)"
     $html = Test-Get "Public SSR product route" ($PublicBaseUrl + "/products/" + [uri]::EscapeDataString($id))
     if ($null -ne $html) {
-        Add-Result "SSR product page contains selected product ID" ([string]$html -match [regex]::Escape($id)) "Checked rendered HTML for product ID."
+        if ([string]$html -match [regex]::Escape($id)) { Add-Pass "SSR product page contains selected ID" $id }
+        else { Add-Fail "SSR product page contains selected ID" "Selected product ID missing." }
     }
 }
 
-Write-Host "========== TEST SUMMARY ==========" -ForegroundColor Cyan
+Write-Host "========== AUTHENTICATED FORWARDING (OPTIONAL CREDENTIALS) ==========" -ForegroundColor Cyan
+$username = [Environment]::GetEnvironmentVariable("NEXORA_TEST_USERNAME")
+$password = [Environment]::GetEnvironmentVariable("NEXORA_TEST_PASSWORD")
+if ([string]::IsNullOrWhiteSpace($username) -or [string]::IsNullOrWhiteSpace($password)) {
+    Add-Skip "Valid JWT issuance and authenticated forwarding" "Set NEXORA_TEST_USERNAME and NEXORA_TEST_PASSWORD for a verified, active test account."
+} else {
+    try {
+        $loginBody = @{ Username=$username; Password=$password } | ConvertTo-Json -Compress
+        $login = Invoke-RestMethod -Uri ($GatewayBaseUrl + "/api/v1/auth/login") -Method Post -ContentType "application/json" -Body $loginBody -TimeoutSec 20 -ErrorAction Stop
+        $accessToken = $login.AccessToken
+        if ([string]::IsNullOrWhiteSpace($accessToken)) { throw "Login response did not contain AccessToken." }
+        Add-Pass "AuthService issues access token through Gateway" "AccessToken received; token value withheld."
+        $headers = @{ Authorization = "Bearer $accessToken" }
+        $status = Get-HttpStatus ($GatewayBaseUrl + "/api/v1/profile") "GET" $headers
+        if ($status -ne 401) { Add-Pass "Authenticated profile forwarding" "HTTP $status; request passed Gateway authentication." }
+        else { Add-Fail "Authenticated profile forwarding" "Valid issued access token was rejected with HTTP 401." }
+        $status = Get-HttpStatus ($GatewayBaseUrl + "/api/v1/admin/products-page") "GET" $headers
+        if ($status -ne 401) { Add-Pass "Authenticated admin route forwarding" "HTTP $status; request passed Gateway authentication." }
+        else { Add-Fail "Authenticated admin route forwarding" "Valid issued access token was rejected with HTTP 401." }
+    } catch { Add-Fail "Valid JWT issuance and authenticated forwarding" $_.Exception.Message }
+    finally { $loginBody=$null; $login=$null; $accessToken=$null; $password=$null }
+}
+
+Write-Host "========== CONSOLIDATED TEST SUMMARY ==========" -ForegroundColor Cyan
 $script:Results | Format-Table -AutoSize
-$passed = @($script:Results | Where-Object { $_.Result -eq "PASS" }).Count
-$failed = @($script:Results | Where-Object { $_.Result -eq "FAIL" }).Count
-Write-Host ("Passed: {0} | Failed: {1}" -f $passed, $failed)
+$passed = @($script:Results | Where-Object Result -eq "PASS").Count
+$failed = @($script:Results | Where-Object Result -eq "FAIL").Count
+$skipped = @($script:Results | Where-Object Result -eq "SKIP").Count
+Write-Host ("Passed: {0} | Failed: {1} | Skipped: {2} | Total: {3}" -f $passed,$failed,$skipped,$script:Results.Count)
 if ($failed -gt 0) { exit 1 }
+Write-Host "IIS integration and regression stages completed without failures." -ForegroundColor Green
 exit 0

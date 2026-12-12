@@ -87,7 +87,7 @@ Write-Host "========== DIRECT IIS SERVICE LIVENESS ==========" -ForegroundColor 
 $services = @(
     @{ Name="AuthService"; Port=8091 }, @{ Name="CustomerService"; Port=8092 },
     @{ Name="ProductService"; Port=8093 }, @{ Name="OrderService"; Port=8094 },
-    @{ Name="PaymentService"; Port=8095 }, @{ Name="NotificationService"; Port=8096 },
+    @{ Name="PaymentService"; Port=8095 },
     @{ Name="AggregatorService"; Port=8097 }, @{ Name="ReportService"; Port=8098 }
 )
 foreach ($s in $services) {
@@ -99,6 +99,8 @@ foreach ($s in $services) {
         if ($status -eq 200) { Add-Pass ($s.Name + " readiness") "HTTP 200" } elseif ($status -eq -1) { Add-Fail ($s.Name + " readiness") "No HTTP response from expected service port $($s.Port): $script:LastHttpError" } else { Add-Fail ($s.Name + " readiness") "HTTP $status" }
     }
 }
+
+Add-Skip "NotificationService direct HTTP health" "NotificationService is an event consumer, not an HTTP API; its runtime is validated by its host and messaging integration."
 
 Write-Host "========== DEPLOYED OCELOT CONFIGURATION ==========" -ForegroundColor Cyan
 if (-not (Test-Path -LiteralPath $OcelotConfigPath)) {

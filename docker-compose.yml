@@ -502,7 +502,7 @@ services:
       # Server-side rendering calls the gateway over the private network (browser calls stay relative: /api/v1/...)
       API_INTERNAL_URL: http://apigateway:8080
       # Angular SSR only renders for hostnames it is told to trust. Set your real domain(s) here/in .env later.
-      NG_ALLOWED_HOSTS: ${NG_ALLOWED_HOSTS:-localhost}
+      NG_ALLOWED_HOSTS: ${NG_ALLOWED_HOSTS:-localhost,127.0.0.1,nexora.local}
     networks:
       - microservice_network
     deploy:

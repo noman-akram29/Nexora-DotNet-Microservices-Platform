@@ -85,7 +85,9 @@ if ($null -ne $categoriesResponse) {
 
 Invoke-Check "Protected profile rejects anonymous request" ([uri]::new($BaseUrl,"/api/v1/profile").AbsoluteUri) "GET" @(401) | Out-Null
 
-if (-not $SkipFrontend) {
+if ($SkipFrontend) {
+    Add-Result "Frontend SSR checks" "SKIP" "SkipFrontend was requested for an API-only target."
+} else {
     $home = Invoke-Check "Frontend homepage" ([uri]::new($BaseUrl,"/").AbsoluteUri)
     if ($null -ne $home) {
         $html = Get-BodyText $home

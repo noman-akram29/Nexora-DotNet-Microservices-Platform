@@ -96,10 +96,10 @@ public class GatewayAndAuthenticationContractTests
         var body = await reader.ReadToEndAsync();
 
         Assert.Equal("application/json", context.Response.ContentType);
-        Assert.Contains($"\\"statusCode\\":{statusCode}", body);
-        Assert.Contains($"\\"error\\":\\"{expectedError}\\"", body);
+        Assert.Contains("\\\"statusCode\\\":" + statusCode, body);
+        Assert.Contains("\\\"error\\\":\\\"" + expectedError + "\\\"", body);
         Assert.Contains(expectedMessage, body);
-        Assert.Contains("\\"data\\":null", body);
+        Assert.Contains("\\\"data\\\":null", body);
     }
 
     [Fact]

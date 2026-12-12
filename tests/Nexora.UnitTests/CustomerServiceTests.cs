@@ -257,7 +257,7 @@ public sealed class CustomerServiceTests
         {
             FullName = "Admin User",
             Phone = phone,
-            Email = "",
+            Email = "admin@nexora.com",
             Address = ""
         };
         var validationResults = new List<ValidationResult>();

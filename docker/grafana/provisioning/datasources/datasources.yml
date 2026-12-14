@@ -20,3 +20,27 @@ datasources:
     editable: false
     jsonData:
       maxLines: 1000              # max log lines returned per query
+      derivedFields:              # turns the TraceId inside a JSON log line into a "View trace" link
+        - name: TraceID
+          matcherRegex: '"TraceId":"(\w+)"'
+          url: '$${__value.raw}'
+          datasourceUid: tempo
+          urlDisplayLabel: View trace
+
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: false
+    jsonData:
+      serviceMap:
+        datasourceUid: prometheus   # service graph is built from metrics Tempo writes to Prometheus
+      nodeGraph:
+        enabled: true
+      tracesToLogsV2:              # from a span, jump to the logs written during that trace
+        datasourceUid: loki
+        spanStartTimeShift: "-1m"
+        spanEndTimeShift: "1m"
+        customQuery: true
+        query: '{service=~".+"} |= "$${__trace.traceId}"'

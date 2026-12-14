@@ -40,4 +40,9 @@ scrape_configs:
       - targets: ["aggregators:8080"]
         labels: { service: aggregators }
 
+  # Tempo's own health and ingestion metrics.
+  - job_name: tempo
+    static_configs:
+      - targets: ["tempo:3200"]
+
   # Added in later steps: Postgres, Redis and the edge proxy (via exporters).

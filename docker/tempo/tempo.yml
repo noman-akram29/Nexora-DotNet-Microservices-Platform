@@ -1,0 +1,44 @@
+# Tempo: the trace database. Single-process mode (-target=all) with local disk storage.
+# In AWS the same config points at S3 instead of the local filesystem.
+stream_over_http_enabled: true
+
+server:
+  http_listen_port: 3200          # query API (Grafana talks to this)
+  log_level: warn
+
+# Applications send traces here (OTLP = the OpenTelemetry wire protocol). Private network only.
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: "0.0.0.0:4317"
+        http:
+          endpoint: "0.0.0.0:4318"
+
+# Derives METRICS from traces (request rate / errors / latency per service, and the service graph)
+# and writes them to Prometheus. Needs Prometheus to run with --web.enable-remote-write-receiver.
+metrics_generator:
+  registry:
+    external_labels:
+      source: tempo
+  storage:
+    path: /var/tempo/generator/wal
+    remote_write:
+      - url: http://prometheus:9090/api/v1/write
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+overrides:
+  defaults:
+    metrics_generator:
+      processors: ["span-metrics", "service-graphs"]
+
+usage_report:
+  reporting_enabled: false

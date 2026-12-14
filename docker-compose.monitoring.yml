@@ -5,6 +5,7 @@ volumes:
   grafana_data:
   loki_data:
   alloy_data:
+  tempo_data:
 
 services:
   # ------------------------------------------------------------------ metrics store
@@ -17,6 +18,7 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=7d      # keep 7 days of history ...
       - --storage.tsdb.retention.size=2GB     # ... but never more than 2 GB of disk
+      - --web.enable-remote-write-receiver    # lets Tempo write the metrics it derives from traces
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
@@ -141,5 +143,30 @@ services:
       start_period: 20s
     depends_on:
       loki:
-        # condition: service_healthy
         condition: service_started
+
+  # ------------------------------------------------------------------ trace store
+  tempo:
+    image: grafana/tempo:3.1.1
+    container_name: nexora-tempo
+    restart: unless-stopped
+    command: ["-target=all", "-config.file=/etc/tempo/tempo.yml"]
+    volumes:
+      - ./docker/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo_data:/var/tempo
+    networks:
+      - microservice_network
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+    # No healthcheck on purpose: like Loki, the Tempo image is distroless (no shell, wget or curl).
+    # Readiness is /ready on port 3200; on Kubernetes the kubelet probes it over HTTP.
+    depends_on:
+      prometheus:
+        condition: service_healthy

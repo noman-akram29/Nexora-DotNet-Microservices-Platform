@@ -54,6 +54,11 @@ x-dotnet-env: &dotnet-env
   Logging__Console__FormatterOptions__UseUtcTimestamp: "true"
   # EF Core logs every SQL command at Information. Keep SQL text out of normal logs; Warning+ still shows problems.
   Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
+  # Tracing: spans are exported only when OTEL_EXPORTER_OTLP_ENDPOINT is set (monitoring overlay: http://tempo:4318).
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_SAMPLER: parentbased_traceidratio
+  OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
 
 x-jwt-env: &jwt-env
   Jwt__SecretKey: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
@@ -284,6 +289,7 @@ services:
       NEXORA_ADMIN_PASSWORD: ${NEXORA_ADMIN_PASSWORD:?Set NEXORA_ADMIN_PASSWORD in .env}
       ConnectionStrings__AuthDb: "Host=postgres;Port=5432;Database=auth_db;Username=auth_service;Password=${AUTH_DB_PASSWORD}"
       Jwt__RefreshSecretKey: ${JWT_REFRESH_SECRET_KEY:?Set JWT_REFRESH_SECRET_KEY in .env}
+
     depends_on:
       migrate-auth:
         condition: service_completed_successfully

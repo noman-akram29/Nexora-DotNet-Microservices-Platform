@@ -40,7 +40,7 @@ export function app(): express.Express {
   server.get(
     '**',
     express.static(browserDistFolder, {
-      index: 'index.html',
+      index: false,
       cacheControl: false,
       setHeaders: (res, filePath) => {
         res.setHeader(

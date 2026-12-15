@@ -1,10 +1,10 @@
 # Nexora .NET Microservices Platform
 
-A containerized e-commerce platform built with **.NET 10**, **Angular 21 (SSR)** and independently deployable backend services, taken from "runs on my machine" to a **production-style, observable stack**: hardened containers, a single-entry reverse proxy, health-driven startup, and metrics + logs with Prometheus, Loki and Grafana.
+A containerized e-commerce platform built with **.NET 10**, **Angular 21 (SSR)** and independently deployable backend services, taken from "runs on my machine" to a **production-style, observable stack**: hardened containers, a single-entry reverse proxy, health-driven startup, and metrics, logs and distributed traces with Prometheus, Loki, Tempo and Grafana.
 
 This repository contains the Angular frontend, the API gateway, nine .NET services, the infrastructure definitions (Docker Compose, nginx, Prometheus, Loki, Alloy, Grafana), helper scripts and application smoke tests.
 
-> **Status:** the local/Docker platform and the observability stack (metrics and logs) are complete. CI/CD, Kubernetes, GitOps, Terraform and AWS deployment are on the [roadmap](#roadmap). See [Production-readiness status](#production-readiness-status) for what is done and what is still open.
+> **Status:** the local/Docker platform and the observability stack (metrics, logs and traces) are complete. CI/CD, Kubernetes, GitOps, Terraform and AWS deployment are on the [roadmap](#roadmap). See [Production-readiness status](#production-readiness-status) for what is done and what is still open.
 
 ---
 
@@ -45,6 +45,7 @@ The original application worked locally. This repository documents the engineeri
 | Health | None | `/health/live` and `/health/ready` on every service; Redis/RabbitMQ degrade, PostgreSQL fails readiness |
 | Metrics | None | OpenTelemetry in every service, scraped by **Prometheus** |
 | Logs | Per-container free text | **JSON** logs shipped by **Alloy** to **Loki**, searchable in **Grafana** |
+| Traces | None | **OpenTelemetry** spans (HTTP, SQL, RabbitMQ) sent to **Tempo**; one click between a trace and its logs |
 | Local setup | Drift between host and Docker configuration | Single `.env` drives both Docker and host runs via scripts |
 | Repo hygiene | Mixed line endings, committed dev password | `.gitattributes` (LF), secrets only in `.env`/user-secrets, gitleaks pre-commit |
 
@@ -102,12 +103,15 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    svc["9 .NET services<br/>GET /metrics"] -->|scrape every 15s| prom[Prometheus]
+    svc["9 .NET services"] -->|"GET /metrics (pull, 15s)"| prom[Prometheus]
+    svc -->|"spans via OTLP (push)"| tempo[Tempo]
     rmq[RabbitMQ metrics plugin] -->|scrape| prom
     docker[Docker container logs] --> alloy[Alloy collector]
     alloy -->|push| loki[Loki]
+    tempo -->|"metrics derived from traces"| prom
     prom --> grafana[Grafana]
     loki --> grafana
+    tempo --> grafana
 ```
 
 Key design rules:
@@ -115,7 +119,7 @@ Key design rules:
 - **One public door.** Only the edge proxy is published in the production-style stack. Services, databases and brokers are reachable only on the private Docker network. Dev-only host ports live in `docker-compose.override.yml`.
 - **Database per service**, each with its own least-privilege role.
 - **Events over RabbitMQ** (MassTransit with the transactional outbox), so a broker outage does not stop the API from accepting requests.
-- **Internal endpoints stay internal.** `/metrics` and `/health` are blocked by name at the edge.
+- **Internal endpoints stay internal.** `/metrics` and `/health` (with their sub-paths) are blocked by name at the edge.
 
 ---
 
@@ -153,6 +157,7 @@ Key design rules:
 | Containers | Docker, Docker Compose v2 |
 | Metrics | OpenTelemetry (.NET) 1.21, Prometheus 3.16 |
 | Logs | Grafana Alloy 1.22, Loki 3.7 |
+| Traces | OpenTelemetry (.NET) 1.21, Tempo 3.1 |
 | Dashboards | Grafana 13 |
 
 ---
@@ -174,6 +179,7 @@ Key design rules:
 │   ├── prometheus/prometheus.yml       # scrape targets
 │   ├── loki/loki-config.yml            # log store (7-day retention)
 │   ├── alloy/config.alloy              # log collector pipeline
+│   ├── tempo/tempo.yml                 # trace store (OTLP receivers, metrics-generator)
 │   └── grafana/provisioning/           # datasources as code
 ├── docker-compose.yml                  # production-style stack (no host ports except the edge)
 ├── docker-compose.override.yml        # local-development ports (loaded automatically)
@@ -193,9 +199,9 @@ Key design rules:
 
 ### Prerequisites
 
-- Docker Desktop with Docker Compose v2 (WSL2 backend on Windows; **16 GB RAM** machine recommended, ~12 GB available to Docker)
+- Docker Desktop with Docker Compose v2 (WSL2 backend on Windows). The core stack idles at roughly 2 GB and the observability overlay adds roughly 1 GB (measured before Tempo was added); allow **8 GB or more** for Docker
 - About **10 GB** of free disk for images and build cache
-- .NET 10 SDK (only for host builds) and Node.js 24 (only for local frontend development; Node 20.19+ also builds, but use **npm 11** because the lockfile is not in sync with npm 10)
+- .NET 10 SDK (only for host builds) and Node.js 24 with **npm 11** (only for local frontend development; this matches the Docker image. `npm ci` fails on npm 10 because the lockfile is not in sync with it)
 - PowerShell for the smoke-test and helper scripts
 
 ### 1. Configure the environment
@@ -233,7 +239,7 @@ To avoid typing this, set `COMPOSE_FILE` in your (untracked) `.env`:
 COMPOSE_FILE=docker-compose.yml;docker-compose.override.yml;docker-compose.monitoring.yml
 ```
 
-Grafana requires `GRAFANA_ADMIN_PASSWORD` in `.env` (it refuses the default `admin/admin`).
+Grafana requires `GRAFANA_ADMIN_PASSWORD` in `.env` (it refuses the default `admin/admin`). To send traces to Tempo, also set `OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318` in `.env`; with it unset, trace export is off and nothing else changes.
 
 ### 4. Demo data
 
@@ -274,6 +280,7 @@ All host ports are bound to `127.0.0.1` only.
 | Prometheus | http://localhost:9090 | Monitoring overlay |
 | Grafana | http://localhost:3030 | Monitoring overlay; user `admin`, password from `.env` |
 | Alloy UI | http://localhost:12345 | Monitoring overlay; shows the log pipeline graph |
+| Tempo | not published | Private network only: query API `tempo:3200`, OTLP `tempo:4317` (gRPC) and `tempo:4318` (HTTP). Use it through Grafana |
 
 The Angular dev server (`npm start`) still uses http://localhost:4200 and talks to the gateway on `localhost:5000`; the containerized frontend is reached through the edge.
 
@@ -281,7 +288,7 @@ The Angular dev server (`npm start`) still uses http://localhost:4200 and talks 
 
 ## Observability
 
-Metrics and logs are implemented. Distributed tracing and alerting are next on the roadmap.
+Metrics, logs and traces are implemented. Alerting is next on the roadmap.
 
 ### Metrics (Prometheus + OpenTelemetry)
 
@@ -314,9 +321,39 @@ In Grafana **Explore → Loki**:
 
 Keep labels **low-cardinality** (service, level). Search everything else at query time with `| json`.
 
+### Traces (Tempo + OpenTelemetry)
+
+A **trace** is one request followed across services; it is made of **spans** (the gateway handling it, a service handling it, a SQL command, a message published to RabbitMQ). The gateway starts the trace and passes the trace ID to each service in the W3C `traceparent` header; MassTransit carries it through RabbitMQ message headers, so an asynchronous hop (Auth, then RabbitMQ, then Notification) stays in the same trace.
+
+- **Instrumented:** incoming HTTP (ASP.NET Core), outgoing HTTP, SQL commands (Npgsql) and MassTransit publish/consume. Health probes and `/metrics` scrapes are excluded so real requests are not buried.
+- **Transport:** every service pushes spans over OTLP/HTTP to Tempo. Export is **off unless** `OTEL_EXPORTER_OTLP_ENDPOINT` is set (compose passes it to all nine services from `.env`).
+- **Sampling:** `OTEL_TRACES_SAMPLER=parentbased_traceidratio` with `OTEL_TRACES_SAMPLER_ARG` (default `1.0`, keep every trace). Lower it (for example `0.1`) under real load.
+- **Storage:** Tempo keeps data on the local filesystem; in AWS the same config points at S3.
+- **Derived metrics:** Tempo's metrics-generator writes service-graph and span metrics to Prometheus (`traces_service_graph_request_total`, `traces_spanmetrics_calls_total`, `traces_spanmetrics_latency_*`), which powers Grafana's **Service Graph**.
+
+In Grafana **Explore → Tempo**:
+
+| Goal | How |
+|---|---|
+| Find recent traces | **Search**, Service Name = `ApiGateway`, run the query, open a trace to see the waterfall |
+| Search by condition | TraceQL, for example `{ resource.service.name = "AuthService" && duration > 200ms }` |
+| See which services call which | Query type **Service Graph** |
+| Jump from a span to its logs | **Logs for this span** (searches Loki for the trace ID) |
+| Jump from a log line to its trace | In **Explore → Loki**, expand a line and use **View trace** next to the `TraceID` field |
+
+**Search lag:** a new trace becomes *searchable* after roughly 30 seconds, but looking it up **by trace ID** is immediate. To test the pipeline without waiting, send a request with your own trace ID and fetch it directly:
+
+```powershell
+$tid = -join ((1..32) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
+curl.exe -s -o NUL -H "traceparent: 00-$tid-0123456789abcdef-01" http://localhost:8088/api/v1/categories/dropdown
+docker compose exec alloy bash -c "exec 3<>/dev/tcp/tempo/3200 && printf 'GET /api/traces/$tid HTTP/1.0\r\nHost: x\r\n\r\n' >&3 && head -n1 <&3"
+```
+
+`HTTP/1.0 200 OK` means the trace reached Tempo.
+
 ### Security notes for observability
 
-- `/metrics` is for the private network only; the edge returns 404 for `/metrics` and `/health*`.
+- `/metrics` is for the private network only; the edge returns 404 for `/metrics` and `/health` (and their sub-paths). Tempo's OTLP and query ports are not published to the host.
 - Alloy mounts the Docker socket to discover containers, which is root-equivalent on the host. **Local development only.** On Kubernetes/AWS the agent reads pod log files instead.
 - Grafana's admin password is required from the environment, never defaulted.
 
@@ -356,7 +393,7 @@ The readiness response is detailed JSON (including broker host and user). **Keep
 - `/api/*` goes to the gateway; everything else to the Angular SSR server.
 - Forwards `X-Forwarded-For/Proto/Host`; services honor them (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`).
 - `client_max_body_size 20m`, hidden version, baseline security headers.
-- Blocks `/metrics` and `/health*` by name.
+- Blocks `/metrics` and `/health` (and their sub-paths) by name; the edge's own `/healthz` stays available.
 
 **Frontend.** The production build calls a relative `/api/v1` (same origin, so no CORS). During server-side rendering, an HTTP interceptor sends `/api/*` calls straight to the gateway over the private network (`API_INTERNAL_URL`). HTML is served `no-cache`; only content-hashed assets are cached for a year. SSR renders only for hostnames listed in `NG_ALLOWED_HOSTS`. Products without an image show a bundled local placeholder instead of a third-party image host.
 
@@ -376,6 +413,7 @@ Set in `.env` (see `.env.example`). Names only; never commit values.
 | Admin bootstrap | `NEXORA_ADMIN_EMAIL`, `NEXORA_ADMIN_PASSWORD` |
 | Edge / frontend | `EDGE_PORT`, `NG_ALLOWED_HOSTS` |
 | Monitoring | `GRAFANA_ADMIN_PASSWORD` (required with the overlay), `GRAFANA_ADMIN_USER`, `PROMETHEUS_PORT`, `GRAFANA_PORT`, `ALLOY_PORT` |
+| Tracing | `OTEL_EXPORTER_OTLP_ENDPOINT` (set to `http://tempo:4318` to export; unset = off), `OTEL_TRACES_SAMPLER_ARG` (sampling ratio, default `1.0`) |
 | Runtime | `ASPNETCORE_ENVIRONMENT` (defaults to `Production`; `Development` enables demo seeding and Swagger) |
 
 Compose fails fast (`${VAR:?...}`) if a required value is missing. The initial ADMIN account is created by the AuthService bootstrapper when none exists.
@@ -413,7 +451,7 @@ npm start        # http://localhost:4200, calls the gateway on localhost:5000
 Through the edge, the API base URL is `http://localhost:8088/api/v1` (direct gateway: `http://localhost:5000/api/v1`).
 
 - `POST /api/v1/auth/login`, `GET /api/v1/auth/account`, plus registration, OTP verification, refresh, logout, password reset and email update.
-- Authenticated calls use `Authorization: Bearer <access token>`; refresh uses an HTTP-only cookie.
+- Authenticated calls use `Authorization: Bearer <access token>`; session refresh uses a refresh-token cookie.
 - JWT issuer/audience defaults are in `.env.example` (`Nexora.Identity`, `Nexora.Api`). Use unique signing secrets outside local development.
 
 A Postman collection is in the repository root and `1.docs/`.
@@ -445,8 +483,8 @@ There are currently **no automated unit tests** (see the status table). The smok
 - Single public entry point; services not published; internal endpoints blocked at the edge
 - Hardened, non-root, read-only containers with resource limits; one shared Dockerfile
 - Readiness-driven startup; migrations as one-shot jobs; auto-migrate opt-in
-- Production mode by default; reverse-proxy headers honored
-- Metrics (Prometheus/OpenTelemetry) and structured logs (Alloy/Loki) with Grafana
+- Production mode by default; forwarded-headers handling enabled (end-to-end cookie behaviour still to be verified once TLS is in place)
+- Metrics (Prometheus/OpenTelemetry), structured logs (Alloy/Loki) and distributed traces (Tempo) in Grafana, with trace-to-log links in both directions
 - Reproducible clean-room rebuild verified (no volumes, cold build cache)
 
 <details>
@@ -454,12 +492,12 @@ There are currently **no automated unit tests** (see the status table). The smok
 
 | Area | Item |
 |---|---|
-| Security | No rate limiting yet (planned at the edge for login/register/OTP); gateway CORS is hard-coded to localhost origins (now unneeded for same-origin, to be made configurable); all services share one symmetric JWT secret (asymmetric signing planned); refresh endpoint is a `GET`; a binding default of `guest/guest` exists if RabbitMQ settings are missing |
+| Security | No rate limiting yet (planned at the edge for login/register/OTP); gateway CORS is hard-coded to localhost origins (now unneeded for same-origin, to be made configurable); all services share one symmetric JWT secret (asymmetric signing planned); refresh endpoint is a `GET`; services fall back to `guest/guest` RabbitMQ credentials if the settings are missing instead of failing |
 | Delivery | No CI/CD pipeline yet; no unit/integration tests; no dependency or image scanning |
 | Images | Third-party image tags are not yet pinned to digests; MinIO image is a community fork (S3 replaces it in AWS) |
 | Frontend | Unknown URLs return HTTP 200 ("soft 404"); `npm ci` fails on npm 10 (lockfile not in sync), so use Node 24 / npm 11 |
 | Data | Startup seeding of the admin user runs in every replica (move to a job); demo data is Development-only; `1.docs/SeedData.sql` is a legacy manual script that targets old database names and truncates tables |
-| Observability | Distributed tracing, alert rules/Alertmanager, dashboards as code, Postgres/Redis/nginx exporters; `/health/ready` returns verbose JSON (keep internal); MassTransit health option is configured in only two of seven services |
+| Observability | Alert rules/Alertmanager, dashboards as code, Postgres/Redis/nginx exporters; `/health/ready` returns verbose JSON (keep internal); MassTransit health option is configured in only two of seven services |
 | Language | Some code comments in `CommonService` and the Postman collection are still Vietnamese |
 | TLS | No TLS yet; the refresh-cookie `Secure` flag must be verified end to end once HTTPS is in front |
 
@@ -473,9 +511,9 @@ There are currently **no automated unit tests** (see the status table). The smok
 |---|---|---|
 | 1 | Run locally; single `.env`-driven configuration | Done |
 | 2 | Docker: hardened images, compose, health checks, edge proxy, frontend fixes | Done |
-| 3 | Observability: metrics, logs | Done |
-| 3.4 | Distributed tracing (Tempo) | Next |
-| 3.5 | Alerting (Alertmanager; email locally, SNS in AWS) | Planned |
+| 3 | Observability: metrics, logs, traces | Done |
+| 3.4 | Distributed tracing (Tempo) | Done |
+| 3.5 | Alerting (Alertmanager; email locally, SNS in AWS) | Next |
 | 3.6 | Dashboards as code; Postgres, Redis and nginx exporters | Planned |
 | 4 | CI/CD with Azure DevOps (Classic, then YAML) | Planned |
 | 5 | CI/CD with Jenkins | Planned |
@@ -499,8 +537,10 @@ There are currently **no automated unit tests** (see the status table). The smok
 | `password authentication failed` | The PostgreSQL init script runs only on a **new** volume. If `.env` passwords changed afterwards, restore the old values or recreate the volume (destroys data) |
 | `PendingModelChangesWarning` from a migration job | The EF model and the migration snapshot disagree (for example, seed data edited in one place only). Make them identical and add a migration if the model really changed |
 | Parallel build fails with `Could not find file ... .nuget/packages` | Shared NuGet cache race; the Dockerfile uses `sharing=locked` to prevent it |
-| A container is `unhealthy` but works | The healthcheck tool may be missing from the image (Loki is distroless; its container has no healthcheck by design) |
+| A container is `unhealthy` but works | The healthcheck tool may be missing from the image (Loki and Tempo are distroless; they have no container healthcheck by design) |
 | Browser shows an old page after a deployment | Hard-refresh. HTML is `no-cache`, but a browser that cached an older build keeps it until revalidated |
+| Tempo search is empty right after generating traffic | A new trace becomes searchable after roughly 30 seconds. Look it up by trace ID for an immediate answer (see [Traces](#traces-tempo--opentelemetry)), and set the Grafana time range to the last 15 minutes |
+| One service never appears in Tempo | It is not exporting. Check `docker compose exec <service> printenv OTEL_EXPORTER_OTLP_ENDPOINT` (expect `http://tempo:4318`) and that the image was rebuilt (`ls /app` contains `OpenTelemetry.Exporter.OpenTelemetryProtocol.dll`). Also check `tempo_distributor_spans_received_total` |
 | `Cannot load library libgssapi_krb5.so.2` in migration output | Harmless Npgsql/Kerberos probe; migrations still succeed |
 | PowerShell: script "is not digitally signed" | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` |
 

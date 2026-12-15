@@ -173,7 +173,8 @@ app.UseCommonMetrics();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var authDb = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
-    await AuthBootstrapper.SeedAsync(authDb, builder.Configuration);
+    var publishEndpoint = scope.ServiceProvider.GetRequiredService<IPublishEndpoint>();
+    await AuthBootstrapper.SeedAsync(authDb, builder.Configuration, publishEndpoint);
 }
 
 app.UseCommonErrorHandling("AuthService");

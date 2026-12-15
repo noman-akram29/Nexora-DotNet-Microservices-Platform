@@ -162,9 +162,13 @@ public class MediaServiceImpl : IMediaService
     /// <summary>Create a public URL pointing to MinIO: http(s)://{endpoint}/{bucket}/{objectKey}</summary>
     private string BuildPublicUrl(string objectKey)
     {
-        var scheme = _settings.UseSSL ? "https" : "http";
-        var endpoint = string.IsNullOrWhiteSpace(_settings.PublicEndpoint) ? _settings.Endpoint : _settings.PublicEndpoint;
-        return $"{scheme}://{endpoint}/{_settings.BucketName}/{objectKey}";
+        var endpoint = string.IsNullOrWhiteSpace(_settings.PublicEndpoint)
+            ? $"{(_settings.UseSSL ? "https" : "http")}://{_settings.Endpoint}"
+            : _settings.PublicEndpoint.Contains("://")
+                ? _settings.PublicEndpoint
+                : $"{(_settings.UseSSL ? "https" : "http")}://{_settings.PublicEndpoint}";
+
+        return $"{endpoint.TrimEnd('/')}/{_settings.BucketName}/{objectKey.TrimStart('/')}";
     }
 
     /// <summary>Get the object key (path on MinIO) from the public URL.</summary>
@@ -173,27 +177,49 @@ public class MediaServiceImpl : IMediaService
         if (!Uri.TryCreate(fileUrl, UriKind.Absolute, out var uri))
             return string.Empty;
 
-        var scheme = _settings.UseSSL ? "https" : "http";
-        var allowedEndpoints = new[]
+        if (uri.Scheme != Uri.UriSchemeHttp &&
+            uri.Scheme != Uri.UriSchemeHttps)
+            return string.Empty;
+
+        var defaultScheme = _settings.UseSSL ? "https" : "http";
+
+        var allowedAuthorities = new[]
         {
             _settings.PublicEndpoint,
             _settings.Endpoint
-        };
+        }
+        .Where(endpoint => !string.IsNullOrWhiteSpace(endpoint))
+        .Select(endpoint =>
+        {
+            var normalizedEndpoint = endpoint.Contains("://")
+                ? endpoint
+                : $"{defaultScheme}://{endpoint.Trim('/')}";
 
-        if (!string.Equals(uri.Scheme, scheme, StringComparison.OrdinalIgnoreCase))
-            return string.Empty;
+            return Uri.TryCreate(
+                normalizedEndpoint,
+                UriKind.Absolute,
+                out var endpointUri)
+                    ? endpointUri.Authority
+                    : string.Empty;
+        })
+        .Where(authority => !string.IsNullOrWhiteSpace(authority));
 
-        if (!allowedEndpoints.Any(endpoint =>
-            !string.IsNullOrWhiteSpace(endpoint) &&
-            string.Equals(uri.Authority, endpoint, StringComparison.OrdinalIgnoreCase)))
+        if (!allowedAuthorities.Any(authority =>
+            string.Equals(
+                uri.Authority,
+                authority,
+                StringComparison.OrdinalIgnoreCase)))
             return string.Empty;
 
         var expectedPrefix = $"/{_settings.BucketName}/";
 
-        if (!uri.AbsolutePath.StartsWith(expectedPrefix, StringComparison.Ordinal))
+        if (!uri.AbsolutePath.StartsWith(
+            expectedPrefix,
+            StringComparison.Ordinal))
             return string.Empty;
 
-        return Uri.UnescapeDataString(uri.AbsolutePath[expectedPrefix.Length..]);
+        return Uri.UnescapeDataString(
+            uri.AbsolutePath[expectedPrefix.Length..]);
     }
 
     /// <summary>

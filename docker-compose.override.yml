@@ -23,3 +23,6 @@ services:
   apigateway:
     ports:
       - "127.0.0.1:5000:8080"
+  productservice:
+    environment:
+      ProductCatalog__SeedDemoData: ${PRODUCT_CATALOG_SEED_DEMO_DATA:-true}

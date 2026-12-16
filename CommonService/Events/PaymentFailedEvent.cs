@@ -1,15 +1,13 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using CommonService.Interface;
 
-namespace CommonService.Events
+namespace CommonService.Events;
+
+/// <summary>
+/// Emitted by PaymentService when a payment attempt fails.
+/// </summary>
+public class PaymentFailedEvent : IEvent
 {
-    public class PaymentFailedEvent
-    {
-        public Guid OrderId { get; set; }
-        public string Reason { get; set; } = string.Empty;
-        public DateTime ProcessedAt { get; set; }
-    }
+    public Guid OrderId { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public DateTime ProcessedAt { get; set; }
 }

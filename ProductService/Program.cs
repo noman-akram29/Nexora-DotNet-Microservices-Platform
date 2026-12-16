@@ -53,7 +53,16 @@ builder.Services.AddMassTransit(x =>
     x.SetKebabCaseEndpointNameFormatter();
 
     // Register Consumers
+    x.AddConsumer<OrderCreatedConsumer, ProductOrderCreatedConsumerDefinition>();
     x.AddConsumer<OrderStatusChangedConsumer>();
+
+    // Transactional Outbox: events (e.g. ProductStockChanged) are written in the same
+    // DB transaction as inventory changes, then dispatched by the bus outbox worker.
+    x.AddEntityFrameworkOutbox<ProductDbContext>(o =>
+    {
+        o.UsePostgres();
+        o.UseBusOutbox();
+    });
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -125,7 +134,11 @@ app.UseCommonMetrics();
 // =========================================================
 // DEVELOPMENT DATA SEEDING
 // =========================================================
-if (app.Environment.IsDevelopment())
+var seedDemoCatalog =
+    app.Environment.IsDevelopment() ||
+    app.Configuration.GetValue<bool>("ProductCatalog:SeedDemoData");
+
+if (seedDemoCatalog)
 {
     await using var scope = app.Services.CreateAsyncScope();
 

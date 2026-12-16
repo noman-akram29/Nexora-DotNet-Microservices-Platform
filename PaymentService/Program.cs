@@ -32,7 +32,15 @@ builder.Services.AddMassTransit(x =>
     x.SetKebabCaseEndpointNameFormatter();
 
     // Register Consumers
-    x.AddConsumer<OrderCreatedConsumer>();
+    x.AddConsumer<OrderCreatedConsumer, PaymentOrderCreatedConsumerDefinition>();
+
+    // Transactional Outbox: PaymentSucceeded / PaymentFailed are stored with the
+    // payment row and only dispatched after the local transaction commits.
+    x.AddEntityFrameworkOutbox<PaymentDbContext>(o =>
+    {
+        o.UsePostgres();
+        o.UseBusOutbox();
+    });
 
     x.UsingRabbitMq((context, cfg) =>
     {

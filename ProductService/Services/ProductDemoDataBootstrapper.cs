@@ -117,9 +117,14 @@ public static class ProductDemoDataBootstrapper
 
             if (item.Discontinued)
             {
-                await productService.ToggleProductStatusAsync(
-                    created.Id,
-                    ProductStatus.Discontinued);
+                var trackedProduct = await db.Products
+                    .IgnoreQueryFilters()
+                    .FirstAsync(p => p.Id == created.Id);
+
+                trackedProduct.Status = ProductStatus.Discontinued;
+                trackedProduct.UpdatedAt = DateTime.UtcNow;
+
+                await db.SaveChangesAsync();
             }
 
             added++;

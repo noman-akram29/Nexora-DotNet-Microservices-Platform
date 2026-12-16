@@ -1,18 +1,17 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using CommonService.Interface;
 
-namespace CommonService.Events
+namespace CommonService.Events;
+
+/// <summary>
+/// Emitted by PaymentService when a payment succeeds.
+/// Consumed by OrderService (advance status) and CustomerService (clear COD debt).
+/// </summary>
+public class PaymentSucceededEvent : IEvent
 {
-    public class PaymentSucceededEvent
-    {
-        public Guid OrderId { get; set; }
-        public Guid? CustomerId { get; set; }         // ← so CustomerService knows whose debt to delete
-        public decimal Amount { get; set; }           // ← so that CustomerService knows how many to delete
-        public string PaymentMethod { get; set; } = string.Empty; // ← Only if it's 'COD' is there a debt that needs to be cleared
-        public string TransactionId { get; set; } = string.Empty;
-        public DateTime ProcessedAt { get; set; }
-    }
+    public Guid OrderId { get; set; }
+    public Guid? CustomerId { get; set; }
+    public decimal Amount { get; set; }
+    public string PaymentMethod { get; set; } = string.Empty;
+    public string TransactionId { get; set; } = string.Empty;
+    public DateTime ProcessedAt { get; set; }
 }

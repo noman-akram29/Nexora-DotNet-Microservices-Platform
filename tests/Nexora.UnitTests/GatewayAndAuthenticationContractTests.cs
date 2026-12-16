@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -118,27 +119,35 @@ public class GatewayAndAuthenticationContractTests
     private static async Task<(int StatusCode, string? ContentType, string Body)> SendThroughGatewayMiddlewareAsync(
         int statusCode, string? contentType = null, string? body = null)
     {
-        using var server = new Microsoft.AspNetCore.TestHost.TestServer(
-            new Microsoft.AspNetCore.Hosting.WebHostBuilder().Configure(app =>
-            {
-                app.UseMiddleware<OcelotErrorResponseMiddleware>();
-                app.Run(async context =>
-                {
-                    context.Response.StatusCode = statusCode;
-                    if (contentType is not null)
-                        context.Response.ContentType = contentType;
+        var builder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
 
-                    // Start the response even when there is no downstream body.
-                    // This executes the middleware's OnStarting callback under TestServer.
-                    await context.Response.StartAsync();
+        var app = builder.Build();
+        app.UseMiddleware<OcelotErrorResponseMiddleware>();
+        app.Run(async context =>
+        {
+            context.Response.StatusCode = statusCode;
+            if (contentType is not null)
+                context.Response.ContentType = contentType;
 
-                    if (body is not null)
-                        await context.Response.WriteAsync(body);
-                });
-            }));
-        using var client = server.CreateClient();
+            await context.Response.StartAsync();
+
+            if (body is not null)
+                await context.Response.WriteAsync(body);
+        });
+
+        await app.StartAsync();
+
+        using var client = app.GetTestClient();
         using var response = await client.GetAsync("/");
         var responseBody = await response.Content.ReadAsStringAsync();
-        return ((int)response.StatusCode, response.Content.Headers.ContentType?.MediaType, responseBody);
+
+        await app.StopAsync();
+        await app.DisposeAsync();
+
+        return (
+            (int)response.StatusCode,
+            response.Content.Headers.ContentType?.MediaType,
+            responseBody);
     }
 }

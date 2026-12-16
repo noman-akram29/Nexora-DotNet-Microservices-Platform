@@ -115,7 +115,7 @@ public sealed class ProfileProvisioningRegressionTests
     }
 
     [Fact]
-    public async Task UserRegisteredConsumer_EmailBelongsToDifferentUser_DoesNotCreateIncorrectLink()
+    public async Task UserRegisteredConsumer_EmailBelongsToDifferentUser_FaultsWithoutCreatingIncorrectLink()
     {
         var conflictingCustomer = new Customer
         {
@@ -139,8 +139,10 @@ public sealed class ProfileProvisioningRegressionTests
             RegisteredAt = DateTime.UtcNow
         });
 
-        await consumer.Consume(context.Object);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => consumer.Consume(context.Object));
 
+        Assert.Contains("already linked", exception.Message);
         repository.Verify(x => x.AddAsync(It.IsAny<Customer>(), It.IsAny<CancellationToken>()), Times.Never);
         repository.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }

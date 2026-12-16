@@ -79,8 +79,9 @@ public class ProductServiceImpl : IProductService
     public async Task<ProductResponse> CreateProductAsync(CreateProductRequest request)
     {
         // Check existing category
-        var categorySpec = new CategoryByIdSpec(request.CategoryId, includeDeleted: true);
-        var category = await _categoryRepo.GetEntityWithSpec(categorySpec)
+        var category = await _db.Categories
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.Id == request.CategoryId)
             ?? throw new NotFoundException($"Category not found with ID: {request.CategoryId}");
 
         // Handle SKU â€” automatically generate if not entered
@@ -137,8 +138,9 @@ public class ProductServiceImpl : IProductService
             ?? throw new NotFoundException($"Product not found with ID: {id}");
 
         // Check if the category exists
-        var categorySpec = new CategoryByIdSpec(request.CategoryId, includeDeleted: true);
-        var category = await _categoryRepo.GetEntityWithSpec(categorySpec)
+        var category = await _db.Categories
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.Id == request.CategoryId)
             ?? throw new NotFoundException($"Category not found with ID: {request.CategoryId}");
 
         // Check if the SKU is duplicated with another product

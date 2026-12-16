@@ -39,7 +39,8 @@ public class UserRegisteredConsumer : IConsumer<UserRegisteredEvent>
             _logger.LogError(
                 "[CustomerService] Cannot provision User ID {UserId}: email {Email} is already linked to Customer ID {CustomerId}.",
                 msg.UserId, msg.Email, existingByEmail.Id);
-            return;
+            throw new InvalidOperationException(
+                $"Cannot provision User ID {msg.UserId}: email {msg.Email} is already linked to Customer ID {existingByEmail.Id}.");
         }
 
         var customer = new Customer

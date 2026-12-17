@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Order, OrderFilter } from '../models/order.model';
+import { CreateOrderRequest, Order, OrderFilter } from '../models/order.model';
 import { PagedResult } from '../models/api-response.model';
 
 interface Envelope<T> {
@@ -54,6 +54,11 @@ export class OrderService {
 
   getOrder(id: string): Observable<Order> {
     return this.http.get<Envelope<Order>>(`${this.baseUrl}/${id}`)
+      .pipe(map(response => response.data));
+  }
+
+  createOrder(request: CreateOrderRequest): Observable<Order> {
+    return this.http.post<Envelope<Order>>(this.baseUrl, request)
       .pipe(map(response => response.data));
   }
 

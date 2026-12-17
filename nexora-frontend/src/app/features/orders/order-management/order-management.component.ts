@@ -1,9 +1,13 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { Store } from '@ngrx/store';
-import { Order } from '../../../core/models/order.model';
+import { take } from 'rxjs';
+import { CreateOrderRequest, Order } from '../../../core/models/order.model';
+import { Product } from '../../../core/models/product.model';
+import { AggregatorProfileService } from '../../../core/services/aggregator-profile.service';
 import { OrderService } from '../../../core/services/order.service';
+import { ProductService } from '../../../core/services/product.service';
 import { selectCurrentUser } from '../../../store/auth/auth.selectors';
 
 @Component({
@@ -18,7 +22,12 @@ import { selectCurrentUser } from '../../../store/auth/auth.selectors';
             ? 'Review customer orders and manage their status.'
           : 'View your order history and order details.' }}</p>
         </div>
-        <button (click)="load()">Refresh</button>
+        <div class="header-actions">
+          @if ((user$ | async)?.role?.name !== 'ADMIN') {
+            <button class="primary" (click)="openCreateOrder()">Create order</button>
+          }
+          <button (click)="load()">Refresh</button>
+        </div>
       </header>
 
       <div class="toolbar">
@@ -41,6 +50,121 @@ import { selectCurrentUser } from '../../../store/auth/auth.selectors';
       @if (success) {
         <div class="notice success">{{ success }}</div>
       }
+
+      @if (createOpen) {
+        <div class="modal-backdrop" (click)="closeCreateOrder()">
+          <section class="order-modal" role="dialog" aria-modal="true"
+            aria-labelledby="create-order-title" (click)="$event.stopPropagation()">
+            <header class="modal-header">
+              <div>
+                <h2 id="create-order-title">Create an order</h2>
+                <p>Choose products and confirm your delivery details.</p>
+              </div>
+              <button type="button" aria-label="Close" [disabled]="creating"
+                (click)="closeCreateOrder()">×</button>
+            </header>
+
+            @if (createError) {
+              <div class="notice error">{{ createError }}</div>
+            }
+            @if (productsLoading || profileLoading) {
+              <div class="loading">Loading products and saved details...</div>
+            }
+
+            <form #orderForm="ngForm" (ngSubmit)="createOrder(orderForm)">
+              <div class="form-grid">
+                <label>Customer name
+                  <input name="customerName" [(ngModel)]="customerName" maxlength="100">
+                </label>
+                <label>Phone
+                  <input name="customerPhone" [(ngModel)]="customerPhone"
+                    required maxlength="15" autocomplete="tel">
+                </label>
+              </div>
+              <label>Shipping address
+                <textarea name="shippingAddress" [(ngModel)]="shippingAddress"
+                  required maxlength="255" rows="2" autocomplete="street-address"></textarea>
+              </label>
+              <div class="form-grid">
+                <label>Payment method
+                  <select name="paymentMethod" [(ngModel)]="paymentMethod">
+                    <option [ngValue]="0">Cash on delivery (COD)</option>
+                    <option [ngValue]="1">Bank transfer</option>
+                    <option [ngValue]="2">VNPay</option>
+                    <option [ngValue]="3">Momo</option>
+                  </select>
+                </label>
+                <label>Order note (optional)
+                  <input name="note" [(ngModel)]="orderNote" maxlength="500">
+                </label>
+              </div>
+
+              <div class="add-item">
+                <label>Product
+                  <select name="selectedProduct" [(ngModel)]="selectedProductId">
+                    <option value="">Select a product</option>
+                    @for (product of availableProducts; track product.id) {
+                      <option [value]="product.id">
+                        {{ product.name }} · {{ product.price | currency:'USD' }}
+                        ({{ product.stockQuantity }} in stock)
+                      </option>
+                    }
+                  </select>
+                </label>
+                <label class="quantity-field">Qty
+                  <input name="itemQuantity" type="number" min="1"
+                    [max]="selectedProduct?.stockQuantity ?? 1"
+                    [(ngModel)]="itemQuantity">
+                </label>
+                <button type="button" (click)="addOrderItem()"
+                  [disabled]="!selectedProduct || productsLoading || creating">
+                  Add item
+                </button>
+              </div>
+
+              @if (availableProducts.length === 0 && !productsLoading) {
+                <p class="empty-products">No in-stock products are available right now.</p>
+              }
+
+              @if (draftItems.length > 0) {
+                <div class="draft-items">
+                  @for (item of draftItems; track item.product.id) {
+                    <div class="draft-item">
+                      <div class="draft-product">
+                        <strong>{{ item.product.name }}</strong>
+                        <small>{{ item.product.price | currency:'USD' }} each</small>
+                      </div>
+                      <input type="number" min="1" [max]="item.product.stockQuantity"
+                        aria-label="Quantity"
+                        [(ngModel)]="item.quantity"
+                        [ngModelOptions]="{standalone: true}">
+                      <strong>{{ item.product.price * item.quantity | currency:'USD' }}</strong>
+                      <button type="button" aria-label="Remove item"
+                        [disabled]="creating" (click)="removeOrderItem(item.product.id)">Remove</button>
+                    </div>
+                  }
+                  <div class="draft-total">
+                    <strong>Estimated total</strong>
+                    <strong>{{ orderTotal | currency:'USD' }}</strong>
+                  </div>
+                  <small class="total-hint">Final prices and stock are confirmed when the order is submitted.</small>
+                </div>
+              }
+
+              <footer class="modal-actions">
+                <button type="button" [disabled]="creating" (click)="closeCreateOrder()">
+                  Cancel
+                </button>
+                <button class="primary" type="submit"
+                  [disabled]="creating || productsLoading || profileLoading || draftItems.length === 0">
+                  {{ creating ? 'Creating order...' : 'Create order' }}
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      }
+
       @if (loading) {
         <div class="loading">Loading orders...</div>
       }
@@ -131,6 +255,7 @@ import { selectCurrentUser } from '../../../store/auth/auth.selectors';
     styles: [`
     .orders-page{max-width:1250px;margin:32px auto;padding:0 20px;color:#222}
     .page-header,.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .header-actions{display:flex;gap:8px}
     h1{margin:0 0 6px}.page-header p{color:#777;margin:0 0 20px}
     button{border:1px solid #d9d9d9;background:white;border-radius:5px;padding:9px 13px;cursor:pointer}
     button:disabled{opacity:.5;cursor:not-allowed}
@@ -157,11 +282,39 @@ import { selectCurrentUser } from '../../../store/auth/auth.selectors';
     .notice{padding:10px;margin:12px 0;border-radius:5px}
     .error{background:#fff2f0;color:#cf1322}.success{background:#f6ffed;color:#389e0d}
     .loading{text-align:center;padding:30px}
-    @media(max-width:650px){.page-header{align-items:flex-start;flex-direction:column}}
+    .modal-backdrop{position:fixed;inset:0;z-index:1000;background:#0007;display:flex;
+      align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+    .order-modal{background:#fff;border-radius:12px;padding:24px;width:min(760px,100%);
+      max-height:calc(100vh - 40px);overflow-y:auto;box-shadow:0 16px 48px #0003}
+    .modal-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+    .modal-header h2{margin:0 0 6px}.modal-header p{margin:0 0 18px;color:#777}
+    .order-modal form>label,.form-grid label,.add-item label{display:flex;flex-direction:column;
+      gap:6px;margin-bottom:14px;font-weight:500}
+    .order-modal input,.order-modal select,.order-modal textarea{width:100%;min-width:0;
+      box-sizing:border-box;padding:10px;border:1px solid #d9d9d9;border-radius:5px;font:inherit}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .add-item{display:grid;grid-template-columns:minmax(0,1fr) 90px auto;align-items:end;gap:10px}
+    .quantity-field{max-width:90px}
+    .draft-items{border:1px solid #eee;border-radius:8px;padding:0 12px;margin:6px 0 18px}
+    .draft-item{display:grid;grid-template-columns:minmax(0,1fr) 72px auto auto;align-items:center;
+      gap:12px;padding:12px 0;border-bottom:1px solid #eee}
+    .draft-product{display:flex;flex-direction:column;gap:4px}.draft-product small,.total-hint{color:#888}
+    .draft-total{display:flex;justify-content:space-between;padding:12px 0}
+    .total-hint{display:block;padding-bottom:12px}
+    .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+    .empty-products{color:#888;text-align:center;padding:12px}
+    @media(max-width:650px){.page-header{align-items:flex-start;flex-direction:column}
+      .form-grid{grid-template-columns:1fr;gap:0}
+      .add-item{grid-template-columns:minmax(0,1fr) 72px}
+      .add-item>button{grid-column:1/-1}
+      .draft-item{grid-template-columns:minmax(0,1fr) 58px auto}
+      .draft-item>button{grid-column:1/-1}}
   `]
 })
 export class OrderManagementComponent implements OnInit {
   private readonly api = inject(OrderService);
+  private readonly productsApi = inject(ProductService);
+  private readonly profileApi = inject(AggregatorProfileService);
   private readonly store = inject(Store);
   readonly user$ = this.store.select(selectCurrentUser);
 
@@ -177,6 +330,30 @@ export class OrderManagementComponent implements OnInit {
   expandedId: string | null = null;
   statusDraft: Record<string, number> = {};
   updatingId: string | null = null;
+  createOpen = false;
+  productsLoading = false;
+  profileLoading = false;
+  creating = false;
+  createError = '';
+  availableProducts: Product[] = [];
+  selectedProductId = '';
+  itemQuantity = 1;
+  draftItems: { product: Product; quantity: number }[] = [];
+  customerName = '';
+  customerPhone = '';
+  shippingAddress = '';
+  paymentMethod = 0;
+  orderNote = '';
+
+  get selectedProduct(): Product | undefined {
+    return this.availableProducts.find(product => product.id === this.selectedProductId);
+  }
+
+  get orderTotal(): number {
+    return this.draftItems.reduce(
+      (total, item) => total + item.product.price * item.quantity, 0
+    );
+  }
 
   ngOnInit(): void {
     this.load();
@@ -215,6 +392,139 @@ export class OrderManagementComponent implements OnInit {
 
   toggleDetails(id: string): void {
     this.expandedId = this.expandedId === id ? null : id;
+  }
+
+  openCreateOrder(): void {
+    this.createOpen = true;
+    this.createError = '';
+    this.success = '';
+    this.availableProducts = [];
+    this.draftItems = [];
+    this.selectedProductId = '';
+    this.itemQuantity = 1;
+    this.customerPhone = '';
+    this.shippingAddress = '';
+    this.orderNote = '';
+    this.paymentMethod = 0;
+    this.profileLoading = true;
+    this.productsLoading = true;
+
+    this.store.select(selectCurrentUser).pipe(take(1)).subscribe(user => {
+      this.customerName = user?.username ?? '';
+    });
+
+    this.productsApi.getProducts({ pageNumber: 1, pageSize: 100, status: 0 }).subscribe({
+      next: result => {
+        this.availableProducts = result.items.filter(
+          product => !product.isDeleted && product.status === 0 && product.stockQuantity > 0
+        );
+        this.productsLoading = false;
+      },
+      error: err => {
+        this.createError = this.message(err);
+        this.productsLoading = false;
+      }
+    });
+
+    this.profileApi.getProfile().subscribe({
+      next: response => {
+        const profile = response?.data ?? response;
+        this.customerName = profile?.fullName ?? this.customerName;
+        this.customerPhone = profile?.phone ?? '';
+        this.shippingAddress = profile?.address ?? '';
+        this.profileLoading = false;
+      },
+      error: err => {
+        this.createError = this.message(err);
+        this.profileLoading = false;
+      }
+    });
+  }
+
+  closeCreateOrder(): void {
+    if (!this.creating) this.createOpen = false;
+  }
+
+  addOrderItem(): void {
+    const product = this.selectedProduct;
+    const quantity = Number(this.itemQuantity);
+    if (!product || !Number.isInteger(quantity) || quantity < 1 ||
+        quantity > product.stockQuantity) {
+      this.createError = 'Choose an available product and a valid quantity.';
+      return;
+    }
+
+    const existing = this.draftItems.find(item => item.product.id === product.id);
+    if (existing) {
+      if (existing.quantity + quantity > product.stockQuantity) {
+        this.createError = `Only ${product.stockQuantity} units of ${product.name} are in stock.`;
+        return;
+      }
+      existing.quantity += quantity;
+    } else {
+      this.draftItems = [...this.draftItems, { product, quantity }];
+    }
+
+    this.createError = '';
+    this.selectedProductId = '';
+    this.itemQuantity = 1;
+  }
+
+  removeOrderItem(productId: string): void {
+    this.draftItems = this.draftItems.filter(item => item.product.id !== productId);
+  }
+
+  createOrder(form: NgForm): void {
+    this.createError = '';
+    if (form.invalid) {
+      this.createError = 'Enter a phone number and shipping address to continue.';
+      return;
+    }
+    if (!this.customerPhone.trim() || !this.shippingAddress.trim()) {
+      this.createError = 'Phone number and shipping address cannot be blank.';
+      return;
+    }
+    if (this.draftItems.length === 0) {
+      this.createError = 'Add at least one product to the order.';
+      return;
+    }
+    if (this.draftItems.some(item =>
+      !Number.isInteger(item.quantity) || item.quantity < 1 ||
+      item.quantity > item.product.stockQuantity
+    )) {
+      this.createError = 'Check item quantities against the available stock.';
+      return;
+    }
+
+    const request: CreateOrderRequest = {
+      customerName: this.customerName.trim(),
+      customerPhone: this.customerPhone.trim(),
+      shippingAddress: this.shippingAddress.trim(),
+      paymentMethod: Number(this.paymentMethod),
+      shippingFee: 0,
+      note: this.orderNote.trim(),
+      items: this.draftItems.map(({ product, quantity }) => ({
+        productId: product.id,
+        productName: product.name,
+        quantity,
+        unitPrice: product.price
+      }))
+    };
+
+    this.creating = true;
+    this.api.createOrder(request).subscribe({
+      next: order => {
+        this.creating = false;
+        this.createOpen = false;
+        this.success = `Order ${order.id} created successfully.`;
+        this.page = 1;
+        this.load();
+      },
+      error: err => {
+        this.createError = this.message(err);
+        this.creating = false;
+      }
+    });
   }
 
   updateStatus(order: Order): void {

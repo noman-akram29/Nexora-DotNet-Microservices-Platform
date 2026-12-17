@@ -28,3 +28,20 @@ export interface OrderFilter {
   sortBy?: string;
   isDescending?: boolean;
 }
+
+export interface CreateOrderItemRequest {
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface CreateOrderRequest {
+  customerName: string;
+  customerPhone: string;
+  shippingAddress: string;
+  paymentMethod: number;
+  shippingFee: number;
+  note: string;
+  items: CreateOrderItemRequest[];
+}

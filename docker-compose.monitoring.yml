@@ -14,13 +14,14 @@ services:
     container_name: nexora-prometheus
     restart: unless-stopped
     command:
-      - --config.file=/etc/prometheus/prometheus.yml
+      - --config.file=/etc/prometheus/${PROMETHEUS_CONFIG:-prometheus.yml}
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=7d      # keep 7 days of history ...
       - --storage.tsdb.retention.size=2GB     # ... but never more than 2 GB of disk
       - --web.enable-remote-write-receiver    # lets Tempo write the metrics it derives from traces
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./docker/prometheus/prometheus.docker.yml:/etc/prometheus/prometheus.docker.yml:ro
       - prometheus_data:/prometheus
     ports:
       - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
@@ -122,6 +123,7 @@ services:
       - /etc/alloy/config.alloy
     volumes:
       - ./docker/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - 'C:/ProgramData/Nexora/logs:/var/log/nexora:ro'
       - alloy_data:/var/lib/alloy/data      # remembers how far each log was read, so restarts do not re-send
       - /var/run/docker.sock:/var/run/docker.sock:ro
     ports:
@@ -156,6 +158,9 @@ services:
       - tempo_data:/var/tempo
     networks:
       - microservice_network
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
     cap_drop:
       - ALL
     security_opt:

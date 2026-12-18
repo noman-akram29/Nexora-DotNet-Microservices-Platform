@@ -16,11 +16,18 @@ export class ProductsEffects {
       switchMap(({ filter }) =>
         this.productService.getProducts(filter || { pageNumber: 1, pageSize: 12 }).pipe(
           map((result) => ProductsActions.loadProductsSuccess({ result })),
-          catchError((error) =>
-            of(ProductsActions.loadProductsFailure({
+          catchError((error) => {
+            console.error('[SSR-DIAG] Product list request failed:', {
+              name: error?.name,
+              message: error?.message,
+              cause: error?.cause,
+              stack: error?.stack,
+              error
+            });
+            return of(ProductsActions.loadProductsFailure({
               error: error?.error?.message || error?.message || 'Failed to load products'
-            }))
-          )
+            }));
+          })
         )
       )
     )

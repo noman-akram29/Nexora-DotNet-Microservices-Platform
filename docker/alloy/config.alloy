@@ -67,3 +67,25 @@ loki.write "default" {
 
   external_labels = { environment = "local" }
 }
+
+// 6) Collect Windows-hosted Nexora application logs through a read-only bind mount.
+local.file_match "windows_nexora" {
+  path_targets = [
+    { "__path__" = "/var/log/nexora/AuthService/*.out.log", "service" = "AuthService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/CustomerService/*.out.log", "service" = "CustomerService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/ProductService/*.out.log", "service" = "ProductService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/OrderService/*.out.log", "service" = "OrderService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/PaymentService/*.out.log", "service" = "PaymentService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/NotificationService/*.out.log", "service" = "NotificationService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/AggregatorService/*.out.log", "service" = "AggregatorService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/ReportService/*.out.log", "service" = "ReportService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/ApiGateway/*.out.log", "service" = "ApiGateway", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/Frontend/*.out.log", "service" = "Frontend", "job" = "nexora-windows" },
+  ]
+  sync_period = "5s"
+}
+
+loki.source.file "windows_nexora" {
+  targets    = local.file_match.windows_nexora.targets
+  forward_to = [loki.process.nexora.receiver]
+}

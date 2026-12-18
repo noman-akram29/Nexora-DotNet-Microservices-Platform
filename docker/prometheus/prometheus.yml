@@ -16,28 +16,26 @@ scrape_configs:
     static_configs:
       - targets: ["rabbitmq:15692"]
 
-  # Every .NET service exposes GET /metrics (OpenTelemetry, Prometheus format) on its container port 8080.
+  # Windows-hosted .NET HTTP services expose GET /metrics on their loopback service ports.
   # "service" label = the name you filter and group by in dashboards and alerts.
   - job_name: dotnet
     metrics_path: /metrics
     static_configs:
-      - targets: ["apigateway:8080"]
+      - targets: ["host.docker.internal:8099"]
         labels: { service: apigateway }
-      - targets: ["authservice:8080"]
+      - targets: ["host.docker.internal:8091"]
         labels: { service: authservice }
-      - targets: ["customerservice:8080"]
+      - targets: ["host.docker.internal:8092"]
         labels: { service: customerservice }
-      - targets: ["orderservice:8080"]
+      - targets: ["host.docker.internal:8094"]
         labels: { service: orderservice }
-      - targets: ["paymentservice:8080"]
+      - targets: ["host.docker.internal:8095"]
         labels: { service: paymentservice }
-      - targets: ["productservice:8080"]
+      - targets: ["host.docker.internal:8093"]
         labels: { service: productservice }
-      - targets: ["reportservice:8080"]
+      - targets: ["host.docker.internal:8098"]
         labels: { service: reportservice }
-      - targets: ["notificationservice:8080"]
-        labels: { service: notificationservice }
-      - targets: ["aggregators:8080"]
+      - targets: ["host.docker.internal:8097"]
         labels: { service: aggregators }
 
   # Tempo's own health and ingestion metrics.
@@ -46,3 +44,9 @@ scrape_configs:
       - targets: ["tempo:3200"]
 
   # Added in later steps: Postgres, Redis and the edge proxy (via exporters).
+  - job_name: windows
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['host.docker.internal:9182']
+        labels:
+          instance: nexora-windows

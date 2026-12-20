@@ -1,0 +1,14 @@
+@{
+    GUID = 'b69d1c55-947f-40e2-a6d5-5c2b4bb7a8b4'
+    Author = 'Nexora'
+    Description = 'Only exposes the Nexora allow-listed IIS release switch and rollback functions.'
+    ModulesToImport = @('NexoraIisJEA')
+    VisibleFunctions = @(
+        'Get-NexoraSiteRelease',
+        'Set-NexoraRelease',
+        'Restore-NexoraRelease'
+    )
+    VisibleCmdlets = @()
+    VisibleExternalCommands = @()
+    VisibleAliases = @()
+}

@@ -40,10 +40,10 @@ function Set-NexoraRelease {
         $service = $script:SiteMap[$siteName].Service
         $path = Join-Path (Join-Path (Join-Path $script:ReleaseRoot $service) 'releases') $ReleaseId
         if (-not (Test-Path -LiteralPath $path -PathType Container)) {
-            throw "Release directory missing for $siteName: $path"
+            throw "Release directory missing for ${siteName}: $path"
         }
         if (-not (Test-Path -LiteralPath (Join-Path $path 'web.config') -PathType Leaf)) {
-            throw "web.config missing for $siteName: $path"
+            throw "web.config missing for ${siteName}: $path"
         }
         $releasePaths[$siteName] = (Resolve-Path -LiteralPath $path).Path
     }
@@ -99,7 +99,7 @@ function Restore-NexoraRelease {
     foreach ($siteName in $script:SiteMap.Keys) {
         $oldPath = [string]$manifest.PreviousPaths.$siteName
         if ([string]::IsNullOrWhiteSpace($oldPath) -or -not (Test-Path -LiteralPath $oldPath -PathType Container)) {
-            throw "Previous release path is unavailable for $siteName: $oldPath"
+            throw "Previous release path is unavailable for ${siteName}: $oldPath"
         }
     }
     foreach ($siteName in $script:SiteMap.Keys) {

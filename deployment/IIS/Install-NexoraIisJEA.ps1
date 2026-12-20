@@ -20,9 +20,9 @@ Copy-Item (Join-Path $source 'RoleCapabilities\NexoraIisDeploy.psrc') (Join-Path
 
 $account = New-Object Security.Principal.NTAccount($DeploymentAccount)
 $sid = $account.Translate([Security.Principal.SecurityIdentifier]).Value
-$roleDefinitions = @{ $DeploymentAccount = @{ RoleCapabilities = 'NexoraIisDeploy' } }
+$canonicalAccount = $account.Translate([Security.Principal.NTAccount]).Value`n$roleDefinitions = @{ $canonicalAccount = @{ RoleCapabilities = 'NexoraIisDeploy' } }
 $sessionConfig = Join-Path $configRoot ($EndpointName + '.pssc')
-New-PSSessionConfigurationFile -Path $sessionConfig -SessionType RestrictedRemoteServer -RunAsVirtualAccount -ModulesToImport 'NexoraIisJEA' -RoleDefinitions $roleDefinitions -TranscriptDirectory (Join-Path $configRoot 'Transcripts')
+New-PSSessionConfigurationFile -Path $sessionConfig -SessionType RestrictedRemoteServer -RunAsVirtualAccount -ModulesToImport @('NexoraIisJEA','WebAdministration') -RoleDefinitions $roleDefinitions -TranscriptDirectory (Join-Path $configRoot 'Transcripts')
 
 # Only the deployment identity, local Administrators and SYSTEM may connect.
 # The connected identity receives only the three allow-listed JEA functions.

@@ -13,7 +13,7 @@
 .NOTES
   Run from the repository root in PowerShell.
   Expected local URLs:
-    Frontend:   http://localhost:4200
+    Frontend:   http://localhost:8080
     API Gateway:http://localhost:5000
 
   The login contract used here is POST /api/v1/auth/login with { username, password }.
@@ -23,7 +23,7 @@
 [CmdletBinding()]
 param(
     [string]$BaseUrl = "http://localhost:5000",
-    [string]$FrontendUrl = "http://localhost:4200",
+    [string]$FrontendUrl = "http://localhost:8080",
     [string]$AdminEmail = "admin@nexora.com",
     [string]$UserEmail = "",
     [switch]$SkipDocker,

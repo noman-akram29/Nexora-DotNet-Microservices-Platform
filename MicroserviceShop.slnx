@@ -12,4 +12,5 @@
   <Project Path="PaymentService/PaymentService.csproj" />
   <Project Path="ProductService/ProductService.csproj" Id="8dbda7f4-bf19-47d0-84f7-ecc51da888f7" />
   <Project Path="ReportService/ReportService.csproj" />
+  <Project Path="tests/Nexora.UnitTests/Nexora.UnitTests.csproj" />
 </Solution>

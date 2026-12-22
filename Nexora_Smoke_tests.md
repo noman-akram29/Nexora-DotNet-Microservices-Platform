@@ -4,7 +4,7 @@
 **Frontend:** Angular 18.2.1 (NgRx 18.1.1; NG-ZORRO 18.2.1)  
 **Backend:** .NET 10 microservices  
 **API Gateway:** `http://localhost:5000`  
-**Frontend URL:** `http://localhost:4200`  
+**Frontend URL:** `http://localhost:8080`
 **Checklist updated:** 2026-12-03
 
 > Purpose: Run this checklist after code changes, builds, container restarts, or before an application release. Mark each item PASS, FAIL, or BLOCKED and record the date, tester, and evidence.
@@ -43,7 +43,7 @@
 | PRE-04 | Run `npm audit --omit=dev --audit-level=high` | No high or critical production dependency vulnerabilities | |
 | PRE-05 | Run `docker compose config -q` | Compose configuration validates successfully | |
 | PRE-06 | Run `docker compose ps` | Required containers are running and healthy | |
-| PRE-07 | Open `http://localhost:4200/` | Frontend loads | |
+| PRE-07 | Open `http://localhost:8080/` | Frontend loads through the Docker edge | |
 | PRE-08 | Open `http://localhost:5000` or the configured gateway health endpoint | Gateway is reachable | |
 
 **Commands**
@@ -124,7 +124,7 @@ Use the current API contract for registration, OTP, refresh, logout, password re
 
 ## 4. Frontend navigation and authorization
 
-Run these tests in a browser at `http://localhost:4200/`.
+Run these tests in a browser at `http://localhost:8080/` through the Docker edge.
 
 ### 4.1 Logged-out visitor
 

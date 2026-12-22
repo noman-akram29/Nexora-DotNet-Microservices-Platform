@@ -57,71 +57,8 @@ var app = builder.Build();
 // Serve /metrics BEFORE Ocelot (Ocelot would otherwise try to route it downstream).
 app.UseOpenTelemetryPrometheusScrapingEndpoint();
 
-// Process liveness does not depend on downstream services.
-app.MapGet("/health/live", () => Results.Ok(new
-{
-    status = "Healthy"
-}));
-
-// Readiness checks every unique downstream host used by the Ocelot route configuration.
-app.MapGet("/health/ready", async (IHttpClientFactory httpClientFactory) =>
-{
-    var routes = app.Configuration.GetSection("Routes").Get<List<OcelotRouteProbe>>() ?? [];
-    var targets = routes
-        .SelectMany(route => (route.DownstreamHostAndPorts ?? [])
-            .Where(target => !string.IsNullOrWhiteSpace(target.Host))
-            .Select(target =>
-            {
-                var scheme = string.IsNullOrWhiteSpace(route.DownstreamScheme)
-                    ? "http"
-                    : route.DownstreamScheme;
-                var port = target.Port > 0 ? $":{target.Port}" : string.Empty;
-                return new
-                {
-                    Name = target.Host ?? "unknown",
-                    Url = $"{scheme}://{target.Host}{port}/health/ready"
-                };
-            }))
-        .DistinctBy(target => target.Url)
-        .ToList();
-
-    var entries = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-    var hasUnhealthyTarget = false;
-
-    foreach (var target in targets)
-    {
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            using var response = await httpClientFactory.CreateClient("HealthProbe")
-                .GetAsync(target.Url, timeout.Token);
-
-            hasUnhealthyTarget |= !response.IsSuccessStatusCode;
-            entries[target.Name] = new
-            {
-                status = response.IsSuccessStatusCode ? "Healthy" : "Unhealthy",
-                url = target.Url,
-                httpStatus = (int)response.StatusCode
-            };
-        }
-        catch (Exception ex)
-        {
-            hasUnhealthyTarget = true;
-            entries[target.Name] = new
-            {
-                status = "Unhealthy",
-                url = target.Url,
-                error = ex.GetType().Name
-            };
-        }
-    }
-
-    var isHealthy = entries.Count == targets.Count && !hasUnhealthyTarget;
-
-    return isHealthy
-        ? Results.Ok(new { status = "Healthy", entries })
-        : Results.Json(new { status = "Unhealthy", entries }, statusCode: StatusCodes.Status503ServiceUnavailable);
-});
+// Handle health requests before Ocelot, which otherwise treats them as unrouted gateway requests.
+app.MapApiGatewayHealth(app.Configuration);
 
 app.UseCors(CorsConfiguration.PolicyName);
 app.UseAuthentication();
@@ -137,15 +74,3 @@ app.MapControllers();
 await app.UseOcelot();
 
 app.Run();
-
-internal sealed class OcelotRouteProbe
-{
-    public string? DownstreamScheme { get; set; }
-    public List<OcelotHostProbe>? DownstreamHostAndPorts { get; set; }
-}
-
-internal sealed class OcelotHostProbe
-{
-    public string? Host { get; set; }
-    public int Port { get; set; }
-}

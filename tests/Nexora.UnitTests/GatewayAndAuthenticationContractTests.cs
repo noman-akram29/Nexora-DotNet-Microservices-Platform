@@ -116,6 +116,31 @@ public class GatewayAndAuthenticationContractTests
         Assert.Null(result.ContentType);
     }
 
+    [Fact]
+    public async Task GatewayLivenessHealth_BypassesUnmatchedGatewayMiddleware()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        var app = builder.Build();
+        app.MapApiGatewayHealth(new ConfigurationBuilder().Build());
+        app.Run(context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return Task.CompletedTask;
+        });
+
+        await app.StartAsync();
+
+        using var client = app.GetTestClient();
+        using var response = await client.GetAsync("/health/live");
+
+        Assert.Equal(StatusCodes.Status200OK, (int)response.StatusCode);
+        Assert.Contains("Healthy", await response.Content.ReadAsStringAsync());
+
+        await app.StopAsync();
+        await app.DisposeAsync();
+    }
+
     private static async Task<(int StatusCode, string? ContentType, string Body)> SendThroughGatewayMiddlewareAsync(
         int statusCode, string? contentType = null, string? body = null)
     {

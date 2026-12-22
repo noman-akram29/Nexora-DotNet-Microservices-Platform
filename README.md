@@ -233,6 +233,8 @@ The observability stack is an overlay file. Passing `-f` disables Compose's auto
 docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.monitoring.yml up -d --build
 ```
 
+The default scrape config, `prometheus.yml`, targets Windows/IIS services. To scrape the .NET containers instead, set `PROMETHEUS_CONFIG=prometheus.docker.yml` in `.env` and restart Prometheus; the Docker config uses Compose service names.
+
 To avoid typing this, set `COMPOSE_FILE` in your (untracked) `.env`:
 
 ```text
@@ -297,7 +299,7 @@ Every .NET service exposes `GET /metrics` on its container port. Prometheus scra
 
 What is collected: HTTP server request rate/errors/latency, Kestrel, .NET runtime (GC, heap, thread pool, exceptions), outgoing HTTP, EF Core and Npgsql (`db_client_*`), MassTransit.
 
-Open **Status → Targets** in Prometheus: all 11 targets should be `UP`. Example queries (Prometheus or Grafana **Explore**):
+Open **Status → Targets** in Prometheus: all 13 configured targets should be `UP`, including all nine entries in the `dotnet` job. Example queries (Prometheus or Grafana **Explore**):
 
 | Signal | PromQL |
 |---|---|

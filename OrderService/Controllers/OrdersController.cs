@@ -3,8 +3,8 @@ using CommonService.Common;
 using Microsoft.AspNetCore.Mvc;
 using OrderService.Models.Request;
 using OrderService.Models.Response;
-using OrderService.Services.Interface;
-using OrderService.Utils.Enum;
+using OrderService.Services.Interfaces;
+using OrderService.Utils.Enums;
 
 using System.Security.Claims;
 using CommonService.Filters;

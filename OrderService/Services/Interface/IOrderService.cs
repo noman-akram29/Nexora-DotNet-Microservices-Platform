@@ -1,9 +1,9 @@
 using CommonService.Common;
 using OrderService.Models.Request;
 using OrderService.Models.Response;
-using OrderService.Utils.Enum;
+using OrderService.Utils.Enums;
 
-namespace OrderService.Services.Interface;
+namespace OrderService.Services.Interfaces;
 
 public interface IOrderService
 {

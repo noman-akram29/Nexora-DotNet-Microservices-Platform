@@ -1,4 +1,4 @@
-﻿using OrderService.Utils.Enum;
+﻿using OrderService.Utils.Enums;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace OrderService.Models

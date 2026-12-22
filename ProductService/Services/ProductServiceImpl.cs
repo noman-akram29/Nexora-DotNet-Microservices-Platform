@@ -4,7 +4,7 @@ using CommonService.Events;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using ProductService.Data;
-using CommonService.Interface;
+using CommonService.Interfaces;
 using ProductService.Models;
 using ProductService.Models.Request;
 using ProductService.Models.Response;

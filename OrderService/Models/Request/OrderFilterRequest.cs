@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using CommonService.Common;
-using OrderService.Utils.Enum;
+using OrderService.Utils.Enums;
 
 namespace OrderService.Models.Request;
 

@@ -1,6 +1,6 @@
 # Nexora .NET Microservices Platform
 
-A containerized e-commerce platform built with **.NET 10**, **Angular 21 (SSR)** and independently deployable backend services, taken from "runs on my machine" to a **production-style, observable stack**: hardened containers, a single-entry reverse proxy, health-driven startup, and metrics, logs and distributed traces with Prometheus, Loki, Tempo and Grafana.
+A containerized e-commerce platform built with **.NET 10**, **Angular 22 (SSR)** and independently deployable backend services, taken from "runs on my machine" to a **production-style, observable stack**: hardened containers, a single-entry reverse proxy, health-driven startup, and metrics, logs and distributed traces with Prometheus, Loki, Tempo and Grafana.
 
 This repository contains the Angular frontend, the API gateway, nine .NET services, the infrastructure definitions (Docker Compose, nginx, Prometheus, Loki, Alloy, Grafana), helper scripts and application smoke tests.
 
@@ -152,7 +152,7 @@ Key design rules:
 | Object storage | MinIO (S3-compatible) |
 | Authentication | JWT Bearer, BCrypt |
 | Email | MailKit / MimeKit; Mailpit for local development |
-| Frontend | Angular 21 with SSR, NgRx, NG-ZORRO |
+| Frontend | Angular 22 with SSR, NgRx, NG-ZORRO |
 | Edge | nginx (unprivileged) |
 | Containers | Docker, Docker Compose v2 |
 | Metrics | OpenTelemetry (.NET) 1.21, Prometheus 3.16 |
@@ -170,11 +170,12 @@ Key design rules:
 ├── OrderService/  PaymentService/  ReportService/
 ├── NotificationService/  AggregatorService/
 ├── CommonService/                      # shared library (health + metrics extensions live here)
-├── nexora-frontend/                    # Angular 21 SSR app (Dockerfile, server.ts)
+├── nexora-frontend/                    # Angular 22 SSR app (Dockerfile, server.ts)
 ├── docker/
 │   ├── dotnet-service/Dockerfile       # one Dockerfile for every .NET service (--build-arg SERVICE=...)
 │   ├── migrations/Dockerfile           # EF migration bundles (one-shot jobs)
-│   ├── postgres/init/                  # creates the per-service databases and roles
+│   ├── postgres/init/                  # creates the per-service databases and roles on a fresh volume
+│   ├── postgres/reconcile-roles.sh     # reconciles service-role passwords on every Compose startup
 │   ├── edge/nginx.conf                 # reverse proxy rules
 │   ├── prometheus/prometheus.yml       # scrape targets
 │   ├── loki/loki-config.yml            # log store (7-day retention)
@@ -201,7 +202,7 @@ Key design rules:
 
 - Docker Desktop with Docker Compose v2 (WSL2 backend on Windows). The core stack idles at roughly 2 GB and the observability overlay adds roughly 1 GB (measured before Tempo was added); allow **8 GB or more** for Docker
 - About **10 GB** of free disk for images and build cache
-- .NET 10 SDK (only for host builds) and Node.js 24 with **npm 11** (only for local frontend development; this matches the Docker image. `npm ci` fails on npm 10 because the lockfile is not in sync with it)
+- .NET 10 SDK (only for host builds) and Node.js 24.23.x with **npm 11** (only for local frontend development; this matches the Docker image. `npm ci` fails on npm 10 because the lockfile is not in sync with it)
 - PowerShell for the smoke-test and helper scripts
 
 ### 1. Configure the environment
@@ -220,7 +221,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-The first build takes several minutes. Startup is ordered by health: infrastructure, then six one-shot **migration jobs** (they exit with code 0), then the services, then the gateway, frontend and edge. Everything should reach `(healthy)` in about a minute.
+The first build takes several minutes. Startup is ordered by health: infrastructure, then the one-shot PostgreSQL role-reconciliation job, six one-shot **migration jobs** (they exit with code 0), then the services, gateway, frontend and edge. Everything should reach `(healthy)` in about a minute.
 
 Open **http://localhost:8088** (the edge proxy).
 
@@ -361,7 +362,7 @@ docker compose exec alloy bash -c "exec 3<>/dev/tcp/tempo/3200 && printf 'GET /a
 
 ## Health checks
 
-Every .NET service exposes two endpoints (the gateway answers `/health/*` itself, before routing):
+Every .NET service exposes `/health/live` and `/health/ready`. The gateway answers these before Ocelot routing: `/health/live` checks only the gateway process, while `/health/ready` probes the unique downstream hosts in its Ocelot routes and returns HTTP 503 if any are unavailable.
 
 | Endpoint | Question | Used for |
 |---|---|---|
@@ -395,7 +396,7 @@ The readiness response is detailed JSON (including broker host and user). **Keep
 - `client_max_body_size 20m`, hidden version, baseline security headers.
 - Blocks `/metrics` and `/health` (and their sub-paths) by name; the edge's own `/healthz` stays available.
 
-**Frontend.** The production build calls a relative `/api/v1` (same origin, so no CORS). During server-side rendering, an HTTP interceptor sends `/api/*` calls straight to the gateway over the private network (`API_INTERNAL_URL`). HTML is served `no-cache`; only content-hashed assets are cached for a year. SSR renders only for hostnames listed in `NG_ALLOWED_HOSTS`. Products without an image show a bundled local placeholder instead of a third-party image host.
+**Frontend.** The production build calls a relative `/api/v1` (same origin, so no CORS). Static prerendering is disabled because product pages require live API data; requests are rendered at runtime instead. During server-side rendering, an HTTP interceptor sends `/api/*` calls straight to the gateway over the private network (`API_INTERNAL_URL`). HTML is served `no-cache`; only content-hashed assets are cached for a year. SSR renders only for hostnames listed in `NG_ALLOWED_HOSTS`. Products without an image show a bundled local placeholder instead of a third-party image host.
 
 ---
 
@@ -412,7 +413,7 @@ Set in `.env` (see `.env.example`). Names only; never commit values.
 | Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME` |
 | Admin bootstrap | `NEXORA_ADMIN_EMAIL`, `NEXORA_ADMIN_PASSWORD` |
 | Edge / frontend | `EDGE_PORT`, `NG_ALLOWED_HOSTS` |
-| Monitoring | `GRAFANA_ADMIN_PASSWORD` (required with the overlay), `GRAFANA_ADMIN_USER`, `PROMETHEUS_PORT`, `GRAFANA_PORT`, `ALLOY_PORT` |
+| Monitoring | `GRAFANA_ADMIN_PASSWORD` (required with the overlay), `GRAFANA_ADMIN_USER`, `PROMETHEUS_CONFIG`, `PROMETHEUS_PORT`, `GRAFANA_PORT`, `ALLOY_PORT` |
 | Tracing | `OTEL_EXPORTER_OTLP_ENDPOINT` (set to `http://tempo:4318` to export; unset = off), `OTEL_TRACES_SAMPLER_ARG` (sampling ratio, default `1.0`) |
 | Runtime | `ASPNETCORE_ENVIRONMENT` (defaults to `Production`; `Development` enables demo seeding and Swagger) |
 
@@ -460,7 +461,15 @@ A Postman collection is in the repository root and `1.docs/`.
 
 ## Testing
 
-`Nexora_Smoke_tests.ps1` runs non-destructive checks: frontend routes, gateway reachability, unauthenticated protection, and ADMIN (and optionally USER) API access. `Nexora_Smoke_tests.md` is the manual checklist.
+The solution includes the `Nexora.UnitTests` project. Run its unit and regression tests with:
+
+```powershell
+dotnet test MicroserviceShop.slnx
+```
+
+`Nexora_Smoke_tests.ps1` separately runs non-destructive checks: frontend routes, gateway reachability, unauthenticated protection, and ADMIN (and optionally USER) API access. `Nexora_Smoke_tests.md` is the manual checklist.
+
+The frontend has no configured unit-test target; validate its dependencies and production SSR build with `npm ci` and `npm run build` from `nexora-frontend`.
 
 ```powershell
 # Everything through the edge (UI and API from one origin)
@@ -472,7 +481,7 @@ A Postman collection is in the repository root and `1.docs/`.
 
 On Windows PowerShell you may need `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first. Reports go to `test-results/` (ignored by Git); passwords and tokens are never written to them.
 
-There are currently **no automated unit tests** (see the status table). The smoke tests are the only automated gate.
+There is no CI pipeline yet, so run the test suite manually. The smoke tests provide separate runtime checks against a running stack.
 
 ---
 
@@ -493,7 +502,7 @@ There are currently **no automated unit tests** (see the status table). The smok
 | Area | Item |
 |---|---|
 | Security | No rate limiting yet (planned at the edge for login/register/OTP); gateway CORS is hard-coded to localhost origins (now unneeded for same-origin, to be made configurable); all services share one symmetric JWT secret (asymmetric signing planned); refresh endpoint is a `GET`; services fall back to `guest/guest` RabbitMQ credentials if the settings are missing instead of failing |
-| Delivery | No CI/CD pipeline yet; no unit/integration tests; no dependency or image scanning |
+| Delivery | No CI/CD pipeline yet; tests are not run by an automated pipeline; no dependency or image scanning |
 | Images | Third-party image tags are not yet pinned to digests; MinIO image is a community fork (S3 replaces it in AWS) |
 | Frontend | Unknown URLs return HTTP 200 ("soft 404"); `npm ci` fails on npm 10 (lockfile not in sync), so use Node 24 / npm 11 |
 | Data | Startup seeding of the admin user runs in every replica (move to a job); demo data is Development-only; `1.docs/SeedData.sql` is a legacy manual script that targets old database names and truncates tables |
@@ -534,7 +543,7 @@ There are currently **no automated unit tests** (see the status table). The smok
 | Compose says `no such service: prometheus` | The monitoring overlay is not in the loaded file list. Use the three `-f` flags or set `COMPOSE_FILE` in `.env`. An undefined PowerShell splat variable silently expands to nothing |
 | Services start in `Development` mode unexpectedly | A shell-level `ASPNETCORE_ENVIRONMENT` overrides `.env`. Clear it: `Remove-Item Env:ASPNETCORE_ENVIRONMENT` |
 | Shop is empty after a fresh start | Expected in Production mode: demo data is Development-only (see [Demo data](#4-demo-data)) |
-| `password authentication failed` | The PostgreSQL init script runs only on a **new** volume. If `.env` passwords changed afterwards, restore the old values or recreate the volume (destroys data) |
+| `password authentication failed` | The `postgres-credentials` one-shot job reconciles service-role passwords on Compose startup without recreating the volume. If `POSTGRES_PASSWORD` changed for an existing volume, update the PostgreSQL `postgres` role using its current password before changing the `.env` value. |
 | `PendingModelChangesWarning` from a migration job | The EF model and the migration snapshot disagree (for example, seed data edited in one place only). Make them identical and add a migration if the model really changed |
 | Parallel build fails with `Could not find file ... .nuget/packages` | Shared NuGet cache race; the Dockerfile uses `sharing=locked` to prevent it |
 | A container is `unhealthy` but works | The healthcheck tool may be missing from the image (Loki and Tempo are distroless; they have no container healthcheck by design) |

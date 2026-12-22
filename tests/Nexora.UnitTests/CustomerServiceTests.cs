@@ -1,7 +1,7 @@
 using AggregatorService.Models.Request;
 using System.ComponentModel.DataAnnotations;
 using CommonService.Exceptions;
-using CommonService.Interface;
+using CommonService.Interfaces;
 using CommonService.Specifications;
 using CustomerService.Models;
 using CustomerService.Models.Request;

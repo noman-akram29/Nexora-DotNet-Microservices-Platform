@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -22,6 +22,7 @@ import { selectIsAuthenticated, selectCurrentUser } from '../../store/auth/auth.
         NzDropdownModule,
         NzIconModule
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <nz-header style="background:#001529;padding:0 24px;display:flex;align-items:center;justify-content:space-between;">
       <div style="display:flex;align-items:center;gap:32px;">

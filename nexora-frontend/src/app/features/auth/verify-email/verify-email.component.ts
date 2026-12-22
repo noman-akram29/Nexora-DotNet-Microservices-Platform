@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -19,6 +19,7 @@ import { AuthService } from '../../../core/services/auth.service';
     NzButtonModule,
     NzAlertModule
 ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <div class="auth-card">
       <h2 style="text-align:center;margin-bottom:8px;">Verify Email</h2>

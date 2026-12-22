@@ -1,4 +1,4 @@
-﻿namespace OrderService.Utils.Enum
+﻿namespace OrderService.Utils.Enums
 {
     public enum PaymentMethod
     {

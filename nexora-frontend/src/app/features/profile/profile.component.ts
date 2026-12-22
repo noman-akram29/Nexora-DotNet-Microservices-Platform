@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
@@ -9,6 +9,7 @@ import { AggregatorProfileService } from '../../core/services/aggregator-profile
 @Component({
     selector: 'app-profile',
     imports: [FormsModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <section style="max-width:700px;margin:32px auto;padding:24px;background:#fff;border-radius:10px;">
       <h2>My Profile</h2>

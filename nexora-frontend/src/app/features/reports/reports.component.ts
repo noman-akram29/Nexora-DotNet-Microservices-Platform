@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
@@ -241,6 +241,7 @@ import { PagedResult } from '../../core/models/api-response.model';
 
     </main>
     `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
     .page{max-width:1400px;margin:30px auto;padding:0 20px;color:#222}
     .page-header,.section-header{display:flex;justify-content:space-between;align-items:center;gap:16px}

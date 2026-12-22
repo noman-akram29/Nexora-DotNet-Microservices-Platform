@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { RouterOutlet } from '@angular/router';
 import { NzLayoutModule } from 'ng-zorro-antd/layout';
@@ -14,6 +14,7 @@ import { LoadingService } from '../../core/services/loading.service';
     NzSpinModule,
     HeaderComponent
 ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <nz-layout style="min-height:100vh;">
       <app-header></app-header>

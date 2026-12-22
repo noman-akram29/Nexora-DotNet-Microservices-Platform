@@ -1,7 +1,7 @@
 using CommonService.Repository;
 using OrderService.Models;
 
-namespace OrderService.Repository.Interface;
+namespace OrderService.Repository.Interfaces;
 
 /// <summary>
 /// Inherit IGenericRepository to have CRUD + Specification available,

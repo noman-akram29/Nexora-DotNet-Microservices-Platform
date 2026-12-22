@@ -2,7 +2,7 @@
   "name": "nexora-shop",
   "version": "1.0.0",
   "engines": {
-    "node": "24.x",
+    "node": "24.23.x",
     "npm": "11.x"
   },
   "scripts": {
@@ -10,42 +10,46 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test",
     "serve:ssr:nexora-shop": "node dist/nexora-shop/server/server.mjs"
   },
   "private": true,
   "dependencies": {
-    "@angular/animations": "^21.2.27",
-    "@angular/common": "^21.2.27",
-    "@angular/compiler": "^21.2.27",
-    "@angular/core": "^21.2.27",
-    "@angular/forms": "^21.2.27",
-    "@angular/platform-browser": "^21.2.27",
-    "@angular/platform-browser-dynamic": "^21.2.27",
-    "@angular/platform-server": "^21.2.27",
-    "@angular/router": "^21.2.27",
-    "@angular/ssr": "^21.2.31",
+    "@angular/animations": "^22.3.4",
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/platform-server": "^22.3.4",
+    "@angular/router": "^22.3.4",
+    "@angular/ssr": "^22.3.2",
     "@ctrl/tinycolor": "^4.3.2",
-    "@ngrx/effects": "^21.1.1",
-    "@ngrx/store": "^21.1.1",
-    "@ngrx/store-devtools": "^21.1.1",
+    "@ngrx/effects": "^22.0.1",
+    "@ngrx/store": "^22.0.1",
+    "@ngrx/store-devtools": "^22.0.1",
     "express": "^4.18.2",
-    "ng-zorro-antd": "^21.3.3",
+    "ng-zorro-antd": "^22.2.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.1"
   },
   "devDependencies": {
-    "@angular/build": "^21.2.31",
-    "@angular/cli": "^21.2.31",
-    "@angular/compiler-cli": "^21.2.27",
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.4",
     "@types/express": "^4.17.17",
-    "@types/node": "^18.18.0",
-    "typescript": "~5.9.3"
+    "@types/node": "^24.19.5",
+    "typescript": "~6.0.3"
   },
   "overrides": {
     "tar": "8.0.2",
     "glob": "14.0.6",
-    "minimatch": "11.0.8"
+    "minimatch": "11.0.21"
+  },
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "lmdb": false,
+    "msgpackr-extract": false,
+    "esbuild@0.28.2": true
   }
 }

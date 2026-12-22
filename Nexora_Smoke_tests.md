@@ -1,11 +1,11 @@
 # Nexora Platform — Application Smoke Test & Verification Checklist
 
-**Project:** Nexora .NET Microservices Platform  
-**Frontend:** Angular 18.2.1 (NgRx 18.1.1; NG-ZORRO 18.2.1)  
-**Backend:** .NET 10 microservices  
-**API Gateway:** `http://localhost:5000`  
-**Frontend URL:** `http://localhost:8080`
-**Checklist updated:** 2026-12-03
+- **Project:** Nexora .NET Microservices Platform
+- **Frontend:** Angular 22.3.4 (NgRx 22.0.1; NG-ZORRO 22.2.1)
+- **Backend:** .NET 10 microservices
+- **API Gateway:** `http://localhost:5000`
+- **Frontend URL:** `http://localhost:8088` (`.env.example`; Compose fallback is 8080 when `EDGE_PORT` is unset)
+- **Checklist updated:** 2026-12-22
 
 > Purpose: Run this checklist after code changes, builds, container restarts, or before an application release. Mark each item PASS, FAIL, or BLOCKED and record the date, tester, and evidence.
 
@@ -38,12 +38,12 @@
 | ID | Test | Expected result | Status |
 |---|---|---|---|
 | PRE-01 | Run `dotnet build` from the solution root | All application projects build successfully | |
-| PRE-02 | Run `npm run build` from `nexora-frontend` | Angular 18.2 production/SSR build completes successfully | |
-| PRE-03 | Run `npm audit --audit-level=high` in `nexora-frontend` | No high or critical vulnerabilities | |
-| PRE-04 | Run `npm audit --omit=dev --audit-level=high` | No high or critical production dependency vulnerabilities | |
+| PRE-02 | Run `npm run build` from `nexora-frontend` | Angular 22 production/SSR build completes successfully | |
+| PRE-03 | Run `npm audit` in `nexora-frontend` | No dependency audit findings | |
+| PRE-04 | Run `npm audit --omit=dev` | No production dependency audit findings | |
 | PRE-05 | Run `docker compose config -q` | Compose configuration validates successfully | |
 | PRE-06 | Run `docker compose ps` | Required containers are running and healthy | |
-| PRE-07 | Open `http://localhost:8080/` | Frontend loads through the Docker edge | |
+| PRE-07 | Open `http://localhost:8088/` | Frontend loads through the Docker edge (`8080` if `EDGE_PORT` is unset) | |
 | PRE-08 | Open `http://localhost:5000` or the configured gateway health endpoint | Gateway is reachable | |
 
 **Commands**
@@ -56,8 +56,8 @@ dotnet build
 Push-Location .\nexora-frontend
 npm ci
 npm run build
-npm audit --audit-level=high
-npm audit --omit=dev --audit-level=high
+npm audit
+npm audit --omit=dev
 Pop-Location
 
 # Solution root
@@ -124,7 +124,7 @@ Use the current API contract for registration, OTP, refresh, logout, password re
 
 ## 4. Frontend navigation and authorization
 
-Run these tests in a browser at `http://localhost:8080/` through the Docker edge.
+Run these tests in a browser at `http://localhost:8088/` through the Docker edge (`8080` if `EDGE_PORT` is unset).
 
 ### 4.1 Logged-out visitor
 
@@ -367,7 +367,7 @@ Frontend guards improve navigation and user experience; backend authorization re
 
 ## 13. Verification history (previously reported results)
 
-These are historical results reported during development, not a substitute for rerunning the checklist against the current build. The frontend stack documented here is Angular 18.2.1, NgRx 18.1.1, and NG-ZORRO 18.2.1.
+These are historical results reported during development, not a substitute for rerunning the checklist against the current build. At the time of those reports, the frontend used Angular 18.2.1, NgRx 18.1.1, and NG-ZORRO 18.2.1; the current stack is listed at the top of this document.
 
 - .NET solution build: passed.
 - Angular 18.2 production build: passed; 13 static routes prerendered (historical result; rerun against the current commit).

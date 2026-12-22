@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { AggregatorService } from '../../core/services/aggregator.service';
@@ -84,6 +84,7 @@ import { selectCurrentUser } from '../../store/auth/auth.selectors';
 
     </main>
     `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
     .page{max-width:1200px;margin:32px auto;padding:0 20px;color:#222}
     header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}

@@ -122,6 +122,7 @@ jobs:
   - task: PowerShell@2
     displayName: Sign and verify Nexora deployment package
     inputs:
+      pwsh: true
       targetType: inline
       script: |
         $ErrorActionPreference = 'Stop'

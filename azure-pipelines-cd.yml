@@ -300,17 +300,17 @@ stages:
                 $wasRunning = $existing.State -eq 'Running'
                 if (Test-Path '$(ssrRoot)') {
                   robocopy '$(ssrRoot)' $backup /E /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
-                  if ($LASTEXITCODE -gt 7) { throw 'SSR backup failed' }
+                  if ($LASTEXITCODE -gt 7) { throw 'SSR backup failed' }; $global:LASTEXITCODE = 0
                 }
                 try {
                   if ($wasRunning) { Stop-Service -Name $service -Force; (Get-Service $service).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(60)) }
                   New-Item -ItemType Directory -Path '$(ssrRoot)' -Force | Out-Null
                   robocopy $serverSource (Join-Path '$(ssrRoot)' 'dist\server') /MIR /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
-                  if ($LASTEXITCODE -gt 7) { throw 'SSR server deployment failed' }
+                  if ($LASTEXITCODE -gt 7) { throw 'SSR server deployment failed' }; $global:LASTEXITCODE = 0
                   robocopy $browserSource (Join-Path '$(ssrRoot)' 'dist\browser') /MIR /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
-                  if ($LASTEXITCODE -gt 7) { throw 'SSR browser deployment failed' }
+                  if ($LASTEXITCODE -gt 7) { throw 'SSR browser deployment failed' }; $global:LASTEXITCODE = 0
                   robocopy (Join-Path $source 'node_modules') (Join-Path '$(ssrRoot)' 'node_modules') /MIR /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
-                  if ($LASTEXITCODE -gt 7) { throw 'SSR node_modules deployment failed' }
+                  if ($LASTEXITCODE -gt 7) { throw 'SSR node_modules deployment failed' }; $global:LASTEXITCODE = 0
                   Copy-Item (Join-Path $source 'package.json') '$(ssrRoot)' -Force
                   Copy-Item (Join-Path $source 'package-lock.json') '$(ssrRoot)' -Force
                   if ($wasRunning) { Start-Service -Name $service; (Get-Service $service).WaitForStatus('Running',[TimeSpan]::FromSeconds(60)) }
@@ -321,6 +321,7 @@ stages:
                     if ((Get-Service $service).Status -eq 'Running') { Stop-Service $service -Force }
                     if (Test-Path $backup) {
                       robocopy $backup '$(ssrRoot)' /MIR /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
+                      $global:LASTEXITCODE = 0
                     }
                     if ($wasRunning) { Start-Service $service }
                   } catch { Write-Warning "SSR rollback encountered an error: $($_.Exception.Message)" }

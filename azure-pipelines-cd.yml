@@ -363,8 +363,14 @@ stages:
                   New-Item -ItemType Directory -Path $serviceBackup -Force | Out-Null
                   Copy-Item -LiteralPath $configPath -Destination (Join-Path $serviceBackup 'web.config') -Force
                   [xml]$configXml = Get-Content -LiteralPath $configPath -Raw
-                  $environmentVariables = $configXml.SelectSingleNode('/configuration/system.webServer/aspNetCore/environmentVariables')
-                  if (-not $environmentVariables) { throw "ASP.NET Core environmentVariables missing in $configPath" }
+                  $aspNetCore = $configXml.SelectSingleNode('/configuration/system.webServer/aspNetCore')
+                  if (-not $aspNetCore) { throw "ASP.NET Core aspNetCore element missing in $configPath; refusing to modify an unexpected IIS configuration" }
+                  $environmentVariables = $aspNetCore.SelectSingleNode('environmentVariables')
+                  if (-not $environmentVariables) {
+                    $environmentVariables = $configXml.CreateElement('environmentVariables')
+                    [void]$aspNetCore.AppendChild($environmentVariables)
+                    Write-Host "Created missing ASP.NET Core environmentVariables element in $configPath"
+                  }
                   $password = [Environment]::GetEnvironmentVariable($map[$service].Password)
                   if ([string]::IsNullOrWhiteSpace($password)) { throw "Required database password is missing for $service" }
                   $connectionBuilder = New-Object System.Data.Common.DbConnectionStringBuilder
@@ -420,8 +426,14 @@ stages:
                 New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
                 Copy-Item $web (Join-Path $backupRoot ("NotificationService-web.config-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bak')) -Force
                 [xml]$xml = Get-Content -LiteralPath $web -Raw
-                $envs = $xml.SelectSingleNode('/configuration/system.webServer/aspNetCore/environmentVariables')
-                if (-not $envs) { throw 'NotificationService ASP.NET Core environmentVariables is missing' }
+                $aspNetCore = $xml.SelectSingleNode('/configuration/system.webServer/aspNetCore')
+                if (-not $aspNetCore) { throw 'NotificationService web.config is missing the ASP.NET Core aspNetCore element; refusing to modify an unexpected IIS configuration' }
+                $envs = $aspNetCore.SelectSingleNode('environmentVariables')
+                if (-not $envs) {
+                  $envs = $xml.CreateElement('environmentVariables')
+                  [void]$aspNetCore.AppendChild($envs)
+                  Write-Host 'Created missing ASP.NET Core environmentVariables element in NotificationService web.config'
+                }
                 $values = @{
                   'NEXORA_SMTP_HOST' = '$(NEXORA_SMTP_HOST)'
                   'NEXORA_SMTP_PORT' = '$(NEXORA_SMTP_PORT)'

@@ -8,7 +8,7 @@ pr: none
 resources:
   pipelines:
   - pipeline: nexoraCi
-    source: Nexora-Classic-CI
+    source: Nexora-CI-YAML
     trigger: none
 
 variables:
@@ -43,6 +43,7 @@ stages:
     displayName: Nexora IIS deployment
     # Define NEXORA_IIS_AGENT_POOL as a non-secret pipeline variable with
     # the name of the existing Windows agent pool behind Classic queue ID 157.
+    # Register the CI YAML pipeline in Azure DevOps with the name Nexora-CI-YAML.
     pool:
       name: $(NEXORA_IIS_AGENT_POOL)
       demands:
@@ -79,6 +80,7 @@ stages:
                 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
                 if ($manifest.schema -cne '$(expectedManifestSchema)') { throw "Unsupported manifest schema: $($manifest.schema)" }
                 if ($manifest.package -cne 'Nexora-CI.zip') { throw 'Manifest package name mismatch' }
+                if ([string]$manifest.definitionId -cne '$(resources.pipeline.nexoraCi.pipelineID)') { throw 'Manifest definitionId does not match the CI pipeline resource' }
                 if ([string]::IsNullOrWhiteSpace([string]$manifest.buildId) -or [string]::IsNullOrWhiteSpace([string]$manifest.sourceVersion)) { throw 'Manifest buildId/sourceVersion is missing' }
                 $actualHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
                 if ($actualHash -cne ([string]$manifest.sha256).ToLowerInvariant()) { throw 'Package SHA256 does not match signed manifest' }

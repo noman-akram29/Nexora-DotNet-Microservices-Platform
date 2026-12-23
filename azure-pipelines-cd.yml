@@ -324,49 +324,69 @@ stages:
               script: |
                 $ErrorActionPreference = 'Stop'
                 Import-Module WebAdministration -ErrorAction Stop
-                $map = [ordered]@{
-                  AuthService = @{ Pool='Nexora-AuthPool'; Password='AUTH_DB_PASSWORD' }
-                  CustomerService = @{ Pool='Nexora-CustomerPool'; Password='CUSTOMER_DB_PASSWORD' }
-                  ProductService = @{ Pool='Nexora-ProductPool'; Password='PRODUCT_DB_PASSWORD' }
-                  OrderService = @{ Pool='Nexora-OrderPool'; Password='ORDER_DB_PASSWORD' }
-                  PaymentService = @{ Pool='Nexora-PaymentPool'; Password='PAYMENT_DB_PASSWORD' }
-                  ReportService = @{ Pool='Nexora-ReportPool'; Password='REPORT_DB_PASSWORD' }
+                $dbHost = '$(NEXORA_DB_HOST)'
+                $dbPort = [int]'$(NEXORA_DB_PORT)'
+                $productServiceBaseUrl = '$(NEXORA_PRODUCT_SERVICE_BASE_URL)'
+                if ([string]::IsNullOrWhiteSpace($dbHost)) { throw 'NEXORA_DB_HOST is required' }
+                if ($dbPort -lt 1 -or $dbPort -gt 65535) { throw 'NEXORA_DB_PORT must be between 1 and 65535' }
+                $parsedProductUrl = $null
+                if (-not [Uri]::TryCreate($productServiceBaseUrl,[UriKind]::Absolute,[ref]$parsedProductUrl) -or $parsedProductUrl.Scheme -notin @('http','https')) {
+                  throw 'NEXORA_PRODUCT_SERVICE_BASE_URL must be an absolute HTTP or HTTPS URL'
                 }
-                $backupRoot = 'C:\ProgramData\Nexora\LocalRun\config-backups'
-                New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
+                $map = [ordered]@{
+                  AuthService = @{ Pool='Nexora-AuthPool'; Key='ConnectionStrings__AuthDb'; Database='auth_db'; Username='auth_service'; Password='AUTH_DB_PASSWORD' }
+                  CustomerService = @{ Pool='Nexora-CustomerPool'; Key='ConnectionStrings__Default'; Database='customer_db'; Username='customer_service'; Password='CUSTOMER_DB_PASSWORD' }
+                  ProductService = @{ Pool='Nexora-ProductPool'; Key='ConnectionStrings__Default'; Database='product_db'; Username='product_service'; Password='PRODUCT_DB_PASSWORD' }
+                  OrderService = @{ Pool='Nexora-OrderPool'; Key='ConnectionStrings__Default'; Database='order_db'; Username='order_service'; Password='ORDER_DB_PASSWORD' }
+                  PaymentService = @{ Pool='Nexora-PaymentPool'; Key='ConnectionStrings__Default'; Database='payment_db'; Username='payment_service'; Password='PAYMENT_DB_PASSWORD' }
+                  ReportService = @{ Pool='Nexora-ReportPool'; Key='ConnectionStrings__Default'; Database='report_db'; Username='report_service'; Password='REPORT_DB_PASSWORD' }
+                }
                 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+                $backupRoot = Join-Path 'C:\ProgramData\Nexora\LocalRun\config-backups' $stamp
+                New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
                 foreach ($service in $map.Keys) {
-                  $web = Join-Path (Join-Path '$(serviceRoot)' $service) 'web.config'
-                  if (-not (Test-Path $web)) { throw "Service web.config missing: $web" }
-                  $backup = Join-Path $backupRoot "$service-web.config-$stamp.bak"
-                  Copy-Item $web $backup -Force
-                  [xml]$xml = Get-Content -LiteralPath $web -Raw
-                  $envs = $xml.SelectSingleNode('/configuration/system.webServer/aspNetCore/environmentVariables')
-                  if (-not $envs) { throw "ASP.NET Core environmentVariables missing in $web" }
+                  $configPath = Join-Path (Join-Path '$(serviceRoot)' $service) 'web.config'
+                  if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) { throw "Service web.config missing: $configPath" }
+                  $serviceBackup = Join-Path $backupRoot $service
+                  New-Item -ItemType Directory -Path $serviceBackup -Force | Out-Null
+                  Copy-Item -LiteralPath $configPath -Destination (Join-Path $serviceBackup 'web.config') -Force
+                  [xml]$configXml = Get-Content -LiteralPath $configPath -Raw
+                  $environmentVariables = $configXml.SelectSingleNode('/configuration/system.webServer/aspNetCore/environmentVariables')
+                  if (-not $environmentVariables) { throw "ASP.NET Core environmentVariables missing in $configPath" }
                   $password = [Environment]::GetEnvironmentVariable($map[$service].Password)
-                  if ([string]::IsNullOrWhiteSpace($password)) { throw "Missing secret for $service" }
-                  $connectionNode = $envs.SelectSingleNode("environmentVariable[@name='ConnectionStrings__Default']")
-                  if (-not $connectionNode -or [string]::IsNullOrWhiteSpace($connectionNode.GetAttribute('value'))) {
-                    throw "Existing ConnectionStrings__Default is missing in $web; refusing to invent database name/user settings"
+                  if ([string]::IsNullOrWhiteSpace($password)) { throw "Required database password is missing for $service" }
+                  $connectionBuilder = New-Object System.Data.Common.DbConnectionStringBuilder
+                  $connectionBuilder['Host'] = $dbHost
+                  $connectionBuilder['Port'] = $dbPort
+                  $connectionBuilder['Database'] = $map[$service].Database
+                  $connectionBuilder['Username'] = $map[$service].Username
+                  $connectionBuilder['Password'] = $password
+                  $key = $map[$service].Key
+                  $node = $environmentVariables.SelectSingleNode("environmentVariable[@name='$key']")
+                  if (-not $node) {
+                    $node = $configXml.CreateElement('environmentVariable')
+                    $node.SetAttribute('name',$key)
+                    [void]$environmentVariables.AppendChild($node)
                   }
-                  $builder = New-Object System.Data.Common.DbConnectionStringBuilder
-                  $builder.ConnectionString = $connectionNode.GetAttribute('value')
-                  $builder['Host'] = '$(NEXORA_DB_HOST)'
-                  $builder['Port'] = '$(NEXORA_DB_PORT)'
-                  $builder['Password'] = $password
-                  $connectionNode.SetAttribute('value',$builder.ConnectionString)
-                  $xml.Save($web)
-                  $check = [xml](Get-Content -LiteralPath $web -Raw)
-                  $persisted = $check.SelectSingleNode("/configuration/system.webServer/aspNetCore/environmentVariables/environmentVariable[@name='ConnectionStrings__Default']")
-                  if (-not $persisted) { throw "Failed to persist database connection string in $web" }
-                  $verifyBuilder = New-Object System.Data.Common.DbConnectionStringBuilder
-                  $verifyBuilder.ConnectionString = $persisted.GetAttribute('value')
-                  if ([string]$verifyBuilder['Host'] -ne '$(NEXORA_DB_HOST)' -or [string]$verifyBuilder['Port'] -ne '$(NEXORA_DB_PORT)' -or [string]$verifyBuilder['Password'] -ne $password) {
-                    throw "Database connection string verification failed for $service"
+                  $node.SetAttribute('value',$connectionBuilder.ConnectionString)
+                  if ($service -eq 'OrderService') {
+                    $urlNode = $environmentVariables.SelectSingleNode("environmentVariable[@name='ProductService__BaseUrl']")
+                    if (-not $urlNode) {
+                      $urlNode = $configXml.CreateElement('environmentVariable')
+                      $urlNode.SetAttribute('name','ProductService__BaseUrl')
+                      [void]$environmentVariables.AppendChild($urlNode)
+                    }
+                    $urlNode.SetAttribute('value',$productServiceBaseUrl)
+                  }
+                  $configXml.Save($configPath)
+                  $verifyXml = [xml](Get-Content -LiteralPath $configPath -Raw)
+                  if (-not $verifyXml.SelectSingleNode("/configuration/system.webServer/aspNetCore/environmentVariables/environmentVariable[@name='$key']")) {
+                    throw "Database configuration verification failed for $service"
                   }
                   Restart-WebAppPool -Name $map[$service].Pool
+                  Write-Host "Configured database environment for $service."
                 }
-                Write-Host 'Database environment configuration applied; secrets were not logged.'
+                Write-Host 'Database configuration completed; secret values were not logged.'
             env:
               AUTH_DB_PASSWORD: $(AUTH_DB_PASSWORD)
               CUSTOMER_DB_PASSWORD: $(CUSTOMER_DB_PASSWORD)
@@ -374,7 +394,6 @@ stages:
               ORDER_DB_PASSWORD: $(ORDER_DB_PASSWORD)
               PAYMENT_DB_PASSWORD: $(PAYMENT_DB_PASSWORD)
               REPORT_DB_PASSWORD: $(REPORT_DB_PASSWORD)
-
           - task: PowerShell@2
             displayName: Apply NotificationService SMTP configuration
             inputs:

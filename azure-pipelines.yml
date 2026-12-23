@@ -111,7 +111,7 @@ steps:
   name: signingKey
   displayName: Download Nexora package signing key
   inputs:
-    secureFile: NexoraSigningKey.pem
+    secureFile: 423246ce-9265-4e55-9bb7-237b260a0e2e
 
 - task: PowerShell@2
   displayName: Sign and verify Nexora deployment package

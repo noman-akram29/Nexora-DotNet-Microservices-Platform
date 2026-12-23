@@ -363,7 +363,7 @@ stages:
                   New-Item -ItemType Directory -Path $serviceBackup -Force | Out-Null
                   Copy-Item -LiteralPath $configPath -Destination (Join-Path $serviceBackup 'web.config') -Force
                   [xml]$configXml = Get-Content -LiteralPath $configPath -Raw
-                  $aspNetCore = $configXml.SelectSingleNode('/configuration/system.webServer/aspNetCore')
+                  $aspNetCore = $configXml.SelectSingleNode('/configuration/system.webServer/aspNetCore | /configuration/location/system.webServer/aspNetCore')
                   if (-not $aspNetCore) { throw "ASP.NET Core aspNetCore element missing in $configPath; refusing to modify an unexpected IIS configuration" }
                   $environmentVariables = $aspNetCore.SelectSingleNode('environmentVariables')
                   if (-not $environmentVariables) {
@@ -398,7 +398,8 @@ stages:
                   }
                   $configXml.Save($configPath)
                   $verifyXml = [xml](Get-Content -LiteralPath $configPath -Raw)
-                  if (-not $verifyXml.SelectSingleNode("/configuration/system.webServer/aspNetCore/environmentVariables/environmentVariable[@name='$key']")) {
+                  $verifyAspNetCore = $verifyXml.SelectSingleNode('/configuration/system.webServer/aspNetCore | /configuration/location/system.webServer/aspNetCore')
+                  if (-not $verifyAspNetCore -or -not $verifyAspNetCore.SelectSingleNode("environmentVariables/environmentVariable[@name='$key']")) {
                     throw "Database configuration verification failed for $service"
                   }
                   Restart-WebAppPool -Name $map[$service].Pool
@@ -426,7 +427,7 @@ stages:
                 New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
                 Copy-Item $web (Join-Path $backupRoot ("NotificationService-web.config-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bak')) -Force
                 [xml]$xml = Get-Content -LiteralPath $web -Raw
-                $aspNetCore = $xml.SelectSingleNode('/configuration/system.webServer/aspNetCore')
+                $aspNetCore = $xml.SelectSingleNode('/configuration/system.webServer/aspNetCore | /configuration/location/system.webServer/aspNetCore')
                 if (-not $aspNetCore) { throw 'NotificationService web.config is missing the ASP.NET Core aspNetCore element; refusing to modify an unexpected IIS configuration' }
                 $envs = $aspNetCore.SelectSingleNode('environmentVariables')
                 if (-not $envs) {

@@ -59,8 +59,8 @@ steps:
     script: |
       $node = node --version
       $npm = npm --version
-      if ($node -notmatch '^v24\\.23\\.') { throw "Expected Node v24.23.x; found $node" }
-      if ($npm -notmatch '^11\\.') { throw "Expected npm 11.x; found $npm" }
+      if ($node -notmatch '^v24\.23\.') { throw "Expected Node v24.23.x; found $node" }
+      if ($npm -notmatch '^11\.') { throw "Expected npm 11.x; found $npm" }
       Write-Host "Node: $node; npm: $npm"
 
 - task: PowerShell@2
@@ -72,12 +72,16 @@ steps:
       $ErrorActionPreference = 'Stop'
       npm ci
       npm run build -- --configuration production
-      $server = Join-Path $PWD 'dist/nexora-shop/server/server.mjs'
-      if (-not (Test-Path $server)) { throw "SSR server entry missing: $server" }
+      $distRoot = Join-Path $PWD 'dist/nexora-shop'
+      foreach ($relative in @('server/server.mjs','server/index.server.html','browser/index.csr.html')) {
+        $required = Join-Path $distRoot $relative
+        if (-not (Test-Path $required -PathType Leaf)) { throw "Required Angular SSR output missing: $required" }
+      }
       npm prune --omit=dev
       $dest = "$(Build.ArtifactStagingDirectory)\\Nexora\\frontend"
-      New-Item -ItemType Directory -Force -Path $dest | Out-Null
-      Copy-Item 'dist' -Destination $dest -Recurse -Force
+      $distDest = Join-Path $dest 'dist'
+      New-Item -ItemType Directory -Force -Path $distDest | Out-Null
+      Copy-Item (Join-Path $distRoot '*') -Destination $distDest -Recurse -Force
       Copy-Item 'package.json','package-lock.json' -Destination $dest -Force
       Copy-Item 'node_modules' -Destination $dest -Recurse -Force
 
@@ -105,7 +109,7 @@ steps:
       $ErrorActionPreference = 'Stop'
       $packageDir = "$(Build.ArtifactStagingDirectory)\\Nexora-CI-Package"
       New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
-      Compress-Archive -Path "$(Build.ArtifactStagingDirectory)\\Nexora" -DestinationPath (Join-Path $packageDir 'Nexora-CI.zip') -CompressionLevel Optimal -Force
+      Compress-Archive -Path "$(Build.ArtifactStagingDirectory)\\Nexora\\*" -DestinationPath (Join-Path $packageDir 'Nexora-CI.zip') -CompressionLevel Optimal -Force
 
 - task: DownloadSecureFile@1
   name: signingKey
@@ -140,15 +144,23 @@ steps:
         }
         $manifestPath = Join-Path $packageDir 'Nexora-CI.manifest.json'
         $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $manifestPath
-        $signature = $rsa.SignData([IO.File]::ReadAllBytes($zip), [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
-        [IO.File]::WriteAllBytes((Join-Path $packageDir 'Nexora-CI.sig'), $signature)
+        $manifestBytes = [IO.File]::ReadAllBytes($manifestPath)
+        $signature = $rsa.SignData($manifestBytes, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        [IO.File]::WriteAllBytes((Join-Path $packageDir 'Nexora-CI.manifest.sig'), $signature)
         $verify = [System.Security.Cryptography.RSA]::Create()
         try {
           $verify.ImportFromPem($publicPem)
-          if (-not $verify.VerifyData([IO.File]::ReadAllBytes($zip), $signature, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)) {
-            throw 'Detached signature self-verification failed'
+          if (-not $verify.VerifyData($manifestBytes, $signature, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)) {
+            throw 'Manifest detached signature self-verification failed'
           }
         } finally { $verify.Dispose() }
+        $publicDer = Join-Path $packageDir 'Nexora-CI.public.der'
+        [IO.File]::WriteAllBytes($publicDer, $rsa.ExportSubjectPublicKeyInfo())
+        $fingerprint = (Get-FileHash -LiteralPath $publicDer -Algorithm SHA256).Hash.ToUpperInvariant()
+        Remove-Item -LiteralPath $publicDer -Force
+        if ($fingerprint -cne '4CC3A8A0172268993323745F6D510AA095FC1A76814B100FDC5B54FE2E0E59E8') {
+          throw "Signing key fingerprint does not match the CD trust pin: $fingerprint"
+        }
       } finally { $rsa.Dispose() }
 
 - task: PublishPipelineArtifact@1

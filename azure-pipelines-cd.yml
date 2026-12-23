@@ -83,10 +83,9 @@ stages:
                 $actualHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
                 if ($actualHash -cne ([string]$manifest.sha256).ToLowerInvariant()) { throw 'Package SHA256 does not match signed manifest' }
                 $openssl = (Get-Command openssl.exe -ErrorAction Stop).Source
-                $pub = & $openssl pkey -pubin -in $publicKeyPath -outform DER 2>$null
-                if ($LASTEXITCODE -ne 0 -or -not $pub) { throw 'Unable to parse package public key' }
                 $tmpDer = Join-Path $env:AGENT_TEMPDIRECTORY 'nexora-public-key.der'
-                [IO.File]::WriteAllBytes($tmpDer, [byte[]]$pub)
+                & $openssl pkey -pubin -in $publicKeyPath -outform DER -out $tmpDer 2>$null
+                if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tmpDer)) { throw 'Unable to parse package public key' }
                 $fingerprint = (Get-FileHash -LiteralPath $tmpDer -Algorithm SHA256).Hash.ToUpperInvariant()
                 if ($fingerprint -cne '$(expectedSigningKeyFingerprint)') { throw "Untrusted package signing key fingerprint: $fingerprint" }
                 $verifyResult = & $openssl dgst -sha256 -verify $publicKeyPath -signature $signaturePath $manifestPath 2>&1
@@ -344,19 +343,24 @@ stages:
                   if (-not $envs) { throw "ASP.NET Core environmentVariables missing in $web" }
                   $password = [Environment]::GetEnvironmentVariable($map[$service].Password)
                   if ([string]::IsNullOrWhiteSpace($password)) { throw "Missing secret for $service" }
-                  $values = @{
-                    'ConnectionStrings__DefaultConnection' = "Host=$(NEXORA_DB_HOST);Port=$(NEXORA_DB_PORT);Password=$password"
-                    'NEXORA_PRODUCT_SERVICE_BASE_URL' = '$(NEXORA_PRODUCT_SERVICE_BASE_URL)'
+                  $connectionNode = $envs.SelectSingleNode("environmentVariable[@name='ConnectionStrings__DefaultConnection']")
+                  if (-not $connectionNode -or [string]::IsNullOrWhiteSpace($connectionNode.GetAttribute('value'))) {
+                    throw "Existing ConnectionStrings__DefaultConnection is missing in $web; refusing to invent database name/user settings"
                   }
-                  foreach ($key in $values.Keys) {
-                    $node = $envs.SelectSingleNode("environmentVariable[@name='$key']")
-                    if (-not $node) { $node = $xml.CreateElement('environmentVariable'); $node.SetAttribute('name',$key); [void]$envs.AppendChild($node) }
-                    $node.SetAttribute('value',[string]$values[$key])
-                  }
+                  $builder = New-Object System.Data.Common.DbConnectionStringBuilder
+                  $builder.ConnectionString = $connectionNode.GetAttribute('value')
+                  $builder['Host'] = '$(NEXORA_DB_HOST)'
+                  $builder['Port'] = '$(NEXORA_DB_PORT)'
+                  $builder['Password'] = $password
+                  $connectionNode.SetAttribute('value',$builder.ConnectionString)
                   $xml.Save($web)
                   $check = [xml](Get-Content -LiteralPath $web -Raw)
-                  foreach ($key in $values.Keys) {
-                    if (-not $check.SelectSingleNode("/configuration/system.webServer/aspNetCore/environmentVariables/environmentVariable[@name='$key']")) { throw "Failed to persist $key in $web" }
+                  $persisted = $check.SelectSingleNode("/configuration/system.webServer/aspNetCore/environmentVariables/environmentVariable[@name='ConnectionStrings__DefaultConnection']")
+                  if (-not $persisted) { throw "Failed to persist database connection string in $web" }
+                  $verifyBuilder = New-Object System.Data.Common.DbConnectionStringBuilder
+                  $verifyBuilder.ConnectionString = $persisted.GetAttribute('value')
+                  if ([string]$verifyBuilder['Host'] -ne '$(NEXORA_DB_HOST)' -or [string]$verifyBuilder['Port'] -ne '$(NEXORA_DB_PORT)' -or [string]$verifyBuilder['Password'] -ne $password) {
+                    throw "Database connection string verification failed for $service"
                   }
                   Restart-WebAppPool -Name $map[$service].Pool
                 }

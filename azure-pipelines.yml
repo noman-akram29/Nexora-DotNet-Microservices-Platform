@@ -5,167 +5,169 @@ trigger:
 
 pr: none
 
-pool:
-  vmImage: windows-2022
-
-timeoutInMinutes: 60
-cancelTimeoutInMinutes: 5
-
 variables:
   buildConfiguration: Release
   solution: MicroserviceShop.slnx
   artifactName: Nexora-CI
 
-steps:
-- checkout: self
-  clean: true
+jobs:
+- job: BuildAndPackage
+  displayName: Build, test, and package Nexora
+  timeoutInMinutes: 60
+  cancelTimeoutInMinutes: 5
+  pool:
+    vmImage: windows-2022
 
-- task: UseDotNet@2
-  displayName: Install .NET SDK 10.0.100
-  inputs:
-    packageType: sdk
-    version: 10.0.100
-
-- task: DotNetCoreCLI@2
-  displayName: Restore NuGet packages
-  inputs:
-    command: restore
-    projects: $(solution)
-
-- task: DotNetCoreCLI@2
-  displayName: Build solution
-  inputs:
-    command: build
-    projects: $(solution)
-    arguments: --configuration $(buildConfiguration) --no-restore -p:AnalysisMode=Recommended
-
-- task: DotNetCoreCLI@2
-  displayName: Run Nexora unit tests
-  inputs:
-    command: test
-    projects: tests/Nexora.UnitTests/Nexora.UnitTests.csproj
-    publishTestResults: true
-    arguments: --configuration $(buildConfiguration) --no-build --no-restore
-
-- task: NodeTool@0
-  displayName: Install Node.js 24.23.x
-  inputs:
-    versionSpec: 24.23.x
-
-- task: PowerShell@2
-  displayName: Verify Node and npm versions
-  inputs:
-    targetType: inline
-    script: |
-      $node = node --version
-      $npm = npm --version
-      if ($node -notmatch '^v24\.23\.') { throw "Expected Node v24.23.x; found $node" }
-      if ($npm -notmatch '^11\.') { throw "Expected npm 11.x; found $npm" }
-      Write-Host "Node: $node; npm: $npm"
-
-- task: PowerShell@2
-  displayName: Build and package Angular SSR frontend
-  inputs:
-    targetType: inline
-    workingDirectory: nexora-frontend
-    script: |
-      $ErrorActionPreference = 'Stop'
-      npm ci
-      npm run build -- --configuration production
-      $distRoot = Join-Path $PWD 'dist/nexora-shop'
-      foreach ($relative in @('server/server.mjs','server/index.server.html','browser/index.csr.html')) {
-        $required = Join-Path $distRoot $relative
-        if (-not (Test-Path $required -PathType Leaf)) { throw "Required Angular SSR output missing: $required" }
-      }
-      npm prune --omit=dev
-      $dest = "$(Build.ArtifactStagingDirectory)\\Nexora\\frontend"
-      $distDest = Join-Path $dest 'dist'
-      New-Item -ItemType Directory -Force -Path $distDest | Out-Null
-      Copy-Item (Join-Path $distRoot '*') -Destination $distDest -Recurse -Force
-      Copy-Item 'package.json','package-lock.json' -Destination $dest -Force
-      Copy-Item 'node_modules' -Destination $dest -Recurse -Force
-
-- task: PowerShell@2
-  displayName: Publish nine Nexora .NET services
-  inputs:
-    targetType: inline
-    script: |
-      $ErrorActionPreference = 'Stop'
-      $services = @('AuthService','CustomerService','ProductService','OrderService','PaymentService','NotificationService','AggregatorService','ReportService','ApiGateway')
-      foreach ($service in $services) {
-        $project = Join-Path $service "$service.csproj"
-        if (-not (Test-Path $project)) { throw "Project not found: $project" }
-        $output = "$(Build.ArtifactStagingDirectory)\\Nexora\\services\\$service"
-        dotnet publish $project --configuration $(buildConfiguration) --no-restore --output $output -p:UseAppHost=false
-        if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $service" }
-        if (-not (Test-Path (Join-Path $output "$service.dll"))) { throw "Published DLL missing for $service" }
-      }
-
-- task: PowerShell@2
-  displayName: Compress Nexora deployment package
-  inputs:
-    targetType: inline
-    script: |
-      $ErrorActionPreference = 'Stop'
-      $packageDir = "$(Build.ArtifactStagingDirectory)\\Nexora-CI-Package"
-      New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
-      Compress-Archive -Path "$(Build.ArtifactStagingDirectory)\\Nexora\\*" -DestinationPath (Join-Path $packageDir 'Nexora-CI.zip') -CompressionLevel Optimal -Force
-
-- task: DownloadSecureFile@1
-  name: signingKey
-  displayName: Download Nexora package signing key
-  inputs:
-    secureFile: 423246ce-9265-4e55-9bb7-237b260a0e2e
-
-- task: PowerShell@2
-  displayName: Sign and verify Nexora deployment package
-  inputs:
-    targetType: inline
-    script: |
-      $ErrorActionPreference = 'Stop'
-      $packageDir = "$(Build.ArtifactStagingDirectory)\\Nexora-CI-Package"
-      $zip = Join-Path $packageDir 'Nexora-CI.zip'
-      $keyPath = "$(signingKey.secureFilePath)"
-      $rsa = [System.Security.Cryptography.RSA]::Create()
-      try {
-        $pem = Get-Content -Raw -Path $keyPath
-        $rsa.ImportFromPem($pem)
-        if ($rsa.KeySize -ne 3072) { throw "Signing key must be RSA-3072; found $($rsa.KeySize)" }
-        $publicPem = $rsa.ExportSubjectPublicKeyInfoPem()
-        [IO.File]::WriteAllText((Join-Path $packageDir 'Nexora-CI.public.pem'), $publicPem)
-        $sha = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
-        $manifest = [ordered]@{
-          schema = 'NEXORA-SIGNED-PACKAGE-V1'
-          package = 'Nexora-CI.zip'
-          sha256 = $sha
-          buildId = "$(Build.BuildId)"
-          sourceVersion = "$(Build.SourceVersion)"
-          definitionId = "$(System.DefinitionId)"
+  steps:
+  - checkout: self
+    clean: true
+  
+  - task: UseDotNet@2
+    displayName: Install .NET SDK 10.0.100
+    inputs:
+      packageType: sdk
+      version: 10.0.100
+  
+  - task: DotNetCoreCLI@2
+    displayName: Restore NuGet packages
+    inputs:
+      command: restore
+      projects: $(solution)
+  
+  - task: DotNetCoreCLI@2
+    displayName: Build solution
+    inputs:
+      command: build
+      projects: $(solution)
+      arguments: --configuration $(buildConfiguration) --no-restore -p:AnalysisMode=Recommended
+  
+  - task: DotNetCoreCLI@2
+    displayName: Run Nexora unit tests
+    inputs:
+      command: test
+      projects: tests/Nexora.UnitTests/Nexora.UnitTests.csproj
+      publishTestResults: true
+      arguments: --configuration $(buildConfiguration) --no-build --no-restore
+  
+  - task: NodeTool@0
+    displayName: Install Node.js 24.23.x
+    inputs:
+      versionSpec: 24.23.x
+  
+  - task: PowerShell@2
+    displayName: Verify Node and npm versions
+    inputs:
+      targetType: inline
+      script: |
+        $node = node --version
+        $npm = npm --version
+        if ($node -notmatch '^v24\.23\.') { throw "Expected Node v24.23.x; found $node" }
+        if ($npm -notmatch '^11\.') { throw "Expected npm 11.x; found $npm" }
+        Write-Host "Node: $node; npm: $npm"
+  
+  - task: PowerShell@2
+    displayName: Build and package Angular SSR frontend
+    inputs:
+      targetType: inline
+      workingDirectory: nexora-frontend
+      script: |
+        $ErrorActionPreference = 'Stop'
+        npm ci
+        npm run build -- --configuration production
+        $distRoot = Join-Path $PWD 'dist/nexora-shop'
+        foreach ($relative in @('server/server.mjs','server/index.server.html','browser/index.csr.html')) {
+          $required = Join-Path $distRoot $relative
+          if (-not (Test-Path $required -PathType Leaf)) { throw "Required Angular SSR output missing: $required" }
         }
-        $manifestPath = Join-Path $packageDir 'Nexora-CI.manifest.json'
-        $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $manifestPath
-        $manifestBytes = [IO.File]::ReadAllBytes($manifestPath)
-        $signature = $rsa.SignData($manifestBytes, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
-        [IO.File]::WriteAllBytes((Join-Path $packageDir 'Nexora-CI.manifest.sig'), $signature)
-        $verify = [System.Security.Cryptography.RSA]::Create()
+        npm prune --omit=dev
+        $dest = "$(Build.ArtifactStagingDirectory)\\Nexora\\frontend"
+        $distDest = Join-Path $dest 'dist'
+        New-Item -ItemType Directory -Force -Path $distDest | Out-Null
+        Copy-Item (Join-Path $distRoot '*') -Destination $distDest -Recurse -Force
+        Copy-Item 'package.json','package-lock.json' -Destination $dest -Force
+        Copy-Item 'node_modules' -Destination $dest -Recurse -Force
+  
+  - task: PowerShell@2
+    displayName: Publish nine Nexora .NET services
+    inputs:
+      targetType: inline
+      script: |
+        $ErrorActionPreference = 'Stop'
+        $services = @('AuthService','CustomerService','ProductService','OrderService','PaymentService','NotificationService','AggregatorService','ReportService','ApiGateway')
+        foreach ($service in $services) {
+          $project = Join-Path $service "$service.csproj"
+          if (-not (Test-Path $project)) { throw "Project not found: $project" }
+          $output = "$(Build.ArtifactStagingDirectory)\\Nexora\\services\\$service"
+          dotnet publish $project --configuration $(buildConfiguration) --no-restore --output $output -p:UseAppHost=false
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $service" }
+          if (-not (Test-Path (Join-Path $output "$service.dll"))) { throw "Published DLL missing for $service" }
+        }
+  
+  - task: PowerShell@2
+    displayName: Compress Nexora deployment package
+    inputs:
+      targetType: inline
+      script: |
+        $ErrorActionPreference = 'Stop'
+        $packageDir = "$(Build.ArtifactStagingDirectory)\\Nexora-CI-Package"
+        New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+        Compress-Archive -Path "$(Build.ArtifactStagingDirectory)\\Nexora\\*" -DestinationPath (Join-Path $packageDir 'Nexora-CI.zip') -CompressionLevel Optimal -Force
+  
+  - task: DownloadSecureFile@1
+    name: signingKey
+    displayName: Download Nexora package signing key
+    inputs:
+      secureFile: 423246ce-9265-4e55-9bb7-237b260a0e2e
+  
+  - task: PowerShell@2
+    displayName: Sign and verify Nexora deployment package
+    inputs:
+      targetType: inline
+      script: |
+        $ErrorActionPreference = 'Stop'
+        $packageDir = "$(Build.ArtifactStagingDirectory)\\Nexora-CI-Package"
+        $zip = Join-Path $packageDir 'Nexora-CI.zip'
+        $keyPath = "$(signingKey.secureFilePath)"
+        $rsa = [System.Security.Cryptography.RSA]::Create()
         try {
-          $verify.ImportFromPem($publicPem)
-          if (-not $verify.VerifyData($manifestBytes, $signature, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)) {
-            throw 'Manifest detached signature self-verification failed'
+          $pem = Get-Content -Raw -Path $keyPath
+          $rsa.ImportFromPem($pem)
+          if ($rsa.KeySize -ne 3072) { throw "Signing key must be RSA-3072; found $($rsa.KeySize)" }
+          $publicPem = $rsa.ExportSubjectPublicKeyInfoPem()
+          [IO.File]::WriteAllText((Join-Path $packageDir 'Nexora-CI.public.pem'), $publicPem)
+          $sha = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
+          $manifest = [ordered]@{
+            schema = 'NEXORA-SIGNED-PACKAGE-V1'
+            package = 'Nexora-CI.zip'
+            sha256 = $sha
+            buildId = "$(Build.BuildId)"
+            sourceVersion = "$(Build.SourceVersion)"
+            definitionId = "$(System.DefinitionId)"
           }
-        } finally { $verify.Dispose() }
-        $publicDer = Join-Path $packageDir 'Nexora-CI.public.der'
-        [IO.File]::WriteAllBytes($publicDer, $rsa.ExportSubjectPublicKeyInfo())
-        $fingerprint = (Get-FileHash -LiteralPath $publicDer -Algorithm SHA256).Hash.ToUpperInvariant()
-        Remove-Item -LiteralPath $publicDer -Force
-        if ($fingerprint -cne '4CC3A8A0172268993323745F6D510AA095FC1A76814B100FDC5B54FE2E0E59E8') {
-          throw "Signing key fingerprint does not match the CD trust pin: $fingerprint"
-        }
-      } finally { $rsa.Dispose() }
-
-- task: PublishPipelineArtifact@1
-  displayName: Publish Nexora CI artifact
-  inputs:
-    targetPath: $(Build.ArtifactStagingDirectory)/Nexora-CI-Package
-    artifact: $(artifactName)
-    publishLocation: pipeline
+          $manifestPath = Join-Path $packageDir 'Nexora-CI.manifest.json'
+          $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $manifestPath
+          $manifestBytes = [IO.File]::ReadAllBytes($manifestPath)
+          $signature = $rsa.SignData($manifestBytes, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+          [IO.File]::WriteAllBytes((Join-Path $packageDir 'Nexora-CI.manifest.sig'), $signature)
+          $verify = [System.Security.Cryptography.RSA]::Create()
+          try {
+            $verify.ImportFromPem($publicPem)
+            if (-not $verify.VerifyData($manifestBytes, $signature, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)) {
+              throw 'Manifest detached signature self-verification failed'
+            }
+          } finally { $verify.Dispose() }
+          $publicDer = Join-Path $packageDir 'Nexora-CI.public.der'
+          [IO.File]::WriteAllBytes($publicDer, $rsa.ExportSubjectPublicKeyInfo())
+          $fingerprint = (Get-FileHash -LiteralPath $publicDer -Algorithm SHA256).Hash.ToUpperInvariant()
+          Remove-Item -LiteralPath $publicDer -Force
+          if ($fingerprint -cne '4CC3A8A0172268993323745F6D510AA095FC1A76814B100FDC5B54FE2E0E59E8') {
+            throw "Signing key fingerprint does not match the CD trust pin: $fingerprint"
+          }
+        } finally { $rsa.Dispose() }
+  
+  - task: PublishPipelineArtifact@1
+    displayName: Publish Nexora CI artifact
+    inputs:
+      targetPath: $(Build.ArtifactStagingDirectory)/Nexora-CI-Package
+      artifact: $(artifactName)
+      publishLocation: pipeline

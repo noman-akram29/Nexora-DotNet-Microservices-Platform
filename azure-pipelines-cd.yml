@@ -63,7 +63,7 @@ stages:
             displayName: Extract and validate signed Nexora package
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
                 Set-StrictMode -Version Latest
@@ -114,7 +114,7 @@ stages:
             displayName: Pipeline agent diagnostic
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
                 Write-Host "Computer: $env:COMPUTERNAME"
@@ -132,7 +132,7 @@ stages:
             displayName: Preflight current Nexora IIS deployment
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
                 Import-Module WebAdministration -ErrorAction Stop
@@ -159,7 +159,7 @@ stages:
             displayName: Audit Nexora deployment inputs
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
                 $required = @('AUTH_DB_PASSWORD','CUSTOMER_DB_PASSWORD','PRODUCT_DB_PASSWORD','ORDER_DB_PASSWORD','PAYMENT_DB_PASSWORD','REPORT_DB_PASSWORD','NEXORA_PRODUCT_SERVICE_BASE_URL','NEXORA_DB_HOST','NEXORA_DB_PORT','NEXORA_SMTP_HOST','NEXORA_SMTP_PORT','NEXORA_SMTP_SECURITY','NEXORA_SMTP_FROM_EMAIL')
@@ -189,7 +189,7 @@ stages:
             displayName: Deploy Nexora services and static frontend to IIS
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
                 Import-Module WebAdministration -ErrorAction Stop
@@ -251,7 +251,7 @@ stages:
             displayName: Pre-deploy Nexora frontend SSR verification
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
                 $server = Join-Path '$(NexoraPackageRoot)' 'frontend\dist\server\server.mjs'
@@ -268,7 +268,7 @@ stages:
             displayName: Deploy Nexora frontend SSR
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
                 $nssm = (Get-Command nssm.exe -ErrorAction Stop).Source
@@ -321,7 +321,7 @@ stages:
             displayName: Apply database configuration to IIS services
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
                 Import-Module WebAdministration -ErrorAction Stop
@@ -399,7 +399,7 @@ stages:
             displayName: Apply NotificationService SMTP configuration
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
                 Import-Module WebAdministration -ErrorAction Stop
@@ -432,7 +432,7 @@ stages:
             condition: always()
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 Import-Module WebAdministration -ErrorAction SilentlyContinue
                 if (Get-Module WebAdministration) {
@@ -451,7 +451,7 @@ stages:
             displayName: Nexora application health verification
             inputs:
               targetType: inline
-              pwsh: true
+              pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
                 $checks = @(

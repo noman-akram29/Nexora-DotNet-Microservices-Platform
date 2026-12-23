@@ -1,0 +1,460 @@
+# Nexora CD - IIS deployment
+# Migrated from Nexora-Classic-CD definition 1, revision 46.
+# Deployment is deliberately manual; no automatic trigger is configured here.
+
+trigger: none
+pr: none
+
+resources:
+  pipelines:
+  - pipeline: nexoraCi
+    source: Nexora-Classic-CI
+    trigger: none
+
+variables:
+- group: Nexora-IIS-CD-Production
+- name: artifactName
+  value: Nexora-CI
+- name: expectedManifestSchema
+  value: NEXORA-SIGNED-PACKAGE-V1
+- name: expectedSigningKeyFingerprint
+  value: 4CC3A8A0172268993323745F6D510AA095FC1A76814B100FDC5B54FE2E0E59E8
+- name: iisRoot
+  value: C:\inetpub\Nexora
+- name: serviceRoot
+  value: C:\inetpub\Nexora\Services
+- name: staticRoot
+  value: C:\inetpub\Nexora\Static-Staging
+- name: ssrRoot
+  value: C:\ProgramData\Nexora\FrontendSSR
+- name: deploymentBackupRoot
+  value: C:\ProgramData\Nexora\Deployment
+- name: ssrServiceName
+  value: NexoraFrontend
+- name: ssrHealthUrl
+  value: http://127.0.0.1:8101/healthz
+
+stages:
+- stage: Deploy
+  displayName: Deploy Nexora to IIS
+  condition: succeeded()
+  jobs:
+  - deployment: NexoraIISDeployment
+    displayName: Nexora IIS deployment
+    # Define NEXORA_IIS_AGENT_POOL as a non-secret pipeline variable with
+    # the name of the existing Windows agent pool behind Classic queue ID 157.
+    pool:
+      name: $(NEXORA_IIS_AGENT_POOL)
+      demands:
+      - Agent.OS -equals Windows_NT
+    environment: Nexora-IIS-Deployment
+    timeoutInMinutes: 90
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: none
+
+          - download: nexoraCi
+            artifact: $(artifactName)
+
+          - task: PowerShell@2
+            displayName: Extract and validate signed Nexora package
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                $ErrorActionPreference = 'Stop'
+                Set-StrictMode -Version Latest
+                $artifact = "$(Pipeline.Workspace)\nexoraCi\$(artifactName)"
+                $expected = @('Nexora-CI.zip','Nexora-CI.manifest.json','Nexora-CI.manifest.sig','Nexora-CI.public.pem')
+                foreach ($name in $expected) {
+                  $matches = @(Get-ChildItem -LiteralPath $artifact -File -Filter $name -ErrorAction Stop)
+                  if ($matches.Count -ne 1) { throw "Expected exactly one $name; found $($matches.Count)" }
+                }
+                $zip = Join-Path $artifact 'Nexora-CI.zip'
+                $manifestPath = Join-Path $artifact 'Nexora-CI.manifest.json'
+                $signaturePath = Join-Path $artifact 'Nexora-CI.manifest.sig'
+                $publicKeyPath = Join-Path $artifact 'Nexora-CI.public.pem'
+                $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+                if ($manifest.schema -cne '$(expectedManifestSchema)') { throw "Unsupported manifest schema: $($manifest.schema)" }
+                if ($manifest.package -cne 'Nexora-CI.zip') { throw 'Manifest package name mismatch' }
+                if ([string]::IsNullOrWhiteSpace([string]$manifest.buildId) -or [string]::IsNullOrWhiteSpace([string]$manifest.sourceVersion)) { throw 'Manifest buildId/sourceVersion is missing' }
+                $actualHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($actualHash -cne ([string]$manifest.sha256).ToLowerInvariant()) { throw 'Package SHA256 does not match signed manifest' }
+                $openssl = (Get-Command openssl.exe -ErrorAction Stop).Source
+                $pub = & $openssl pkey -pubin -in $publicKeyPath -outform DER 2>$null
+                if ($LASTEXITCODE -ne 0 -or -not $pub) { throw 'Unable to parse package public key' }
+                $tmpDer = Join-Path $env:AGENT_TEMPDIRECTORY 'nexora-public-key.der'
+                [IO.File]::WriteAllBytes($tmpDer, [byte[]]$pub)
+                $fingerprint = (Get-FileHash -LiteralPath $tmpDer -Algorithm SHA256).Hash.ToUpperInvariant()
+                if ($fingerprint -cne '$(expectedSigningKeyFingerprint)') { throw "Untrusted package signing key fingerprint: $fingerprint" }
+                $verifyResult = & $openssl dgst -sha256 -verify $publicKeyPath -signature $signaturePath $manifestPath 2>&1
+                if ($LASTEXITCODE -ne 0) { throw "Manifest signature verification failed: $verifyResult" }
+                $extract = Join-Path $env:AGENT_TEMPDIRECTORY 'Nexora-CD-Package'
+                if (Test-Path $extract) { Remove-Item -LiteralPath $extract -Recurse -Force }
+                New-Item -ItemType Directory -Path $extract -Force | Out-Null
+                Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
+                foreach ($path in @('services','frontend')) {
+                  if (-not (Test-Path (Join-Path $extract $path) -PathType Container)) { throw "Package root is missing $path" }
+                }
+                $services = @('AuthService','CustomerService','ProductService','OrderService','PaymentService','NotificationService','AggregatorService','ReportService','ApiGateway')
+                foreach ($service in $services) {
+                  if (-not (Test-Path (Join-Path $extract "services\$service\$service.dll"))) { throw "Published service DLL missing: $service" }
+                }
+                foreach ($path in @('frontend\dist\server\server.mjs','frontend\dist\server\index.server.html','frontend\dist\browser\index.csr.html','frontend\node_modules\@angular\ssr\package.json','frontend\node_modules\express\package.json')) {
+                  if (-not (Test-Path (Join-Path $extract $path))) { throw "Frontend package requirement missing: $path" }
+                }
+                Write-Host "Validated signed package build $( $manifest.buildId ) from $( $manifest.sourceVersion )."
+                Write-Host "##vso[task.setvariable variable=NexoraPackageRoot]$extract"
+                Write-Host "##vso[task.setvariable variable=NexoraPackageBuildId]$($manifest.buildId)"
+
+          - task: PowerShell@2
+            displayName: Pipeline agent diagnostic
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                $ErrorActionPreference = 'Stop'
+                Write-Host "Computer: $env:COMPUTERNAME"
+                Write-Host "Identity: $([Security.Principal.WindowsIdentity]::GetCurrent().Name)"
+                Write-Host "Agent: $env:AGENT_NAME"
+                Write-Host "Workspace: $(Pipeline.Workspace)"
+                if ($([Security.Principal.WindowsIdentity]::GetCurrent().Name) -notmatch '\\nexoradeploy$') {
+                  throw "Deployment must run as $env:COMPUTERNAME\nexoradeploy"
+                }
+                Import-Module WebAdministration -ErrorAction Stop
+                Get-Website | Select-Object Name,State,PhysicalPath
+                Get-ChildItem IIS:\AppPools | Select-Object Name,State
+
+          - task: PowerShell@2
+            displayName: Preflight current Nexora IIS deployment
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                $ErrorActionPreference = 'Stop'
+                Import-Module WebAdministration -ErrorAction Stop
+                $sites = @('Nexora','Nexora-AuthService','Nexora-CustomerService','Nexora-ProductService','Nexora-OrderService','Nexora-PaymentService','Nexora-ReportService','Nexora-NotificationService','Nexora-AggregatorService','Nexora-ApiGateway')
+                $pools = @('NexoraWebPool','Nexora-AuthPool','Nexora-CustomerPool','Nexora-ProductPool','Nexora-OrderPool','Nexora-PaymentPool','Nexora-ReportPool','Nexora-NotificationPool','Nexora-AggregatorPool','Nexora-ApiGatewayPool')
+                foreach ($site in $sites) {
+                  $item = Get-Website -Name $site -ErrorAction Stop
+                  if ($item.State -ne 'Started') { throw "IIS site is not Started: $site ($($item.State))" }
+                }
+                foreach ($pool in $pools) {
+                  $item = Get-WebAppPoolState -Name $pool -ErrorAction Stop
+                  if ($item.Value -ne 'Started') { throw "IIS application pool is not Started: $pool ($($item.Value))" }
+                }
+                foreach ($path in @('$(iisRoot)','$(serviceRoot)','$(staticRoot)','$(ssrRoot)')) {
+                  if (-not (Test-Path -LiteralPath $path -PathType Container)) { throw "Required deployment directory missing: $path" }
+                }
+                if (-not (Test-Path '$(staticRoot)\web.config' -PathType Leaf)) { throw 'Frontend Static-Staging web.config is missing' }
+                $svcIdentity = (Get-CimInstance Win32_Service -Filter "Name='$(ssrServiceName)'").StartName
+                if (-not $svcIdentity) { throw 'NexoraFrontend Windows service is missing' }
+                Write-Host "Preflight passed. SSR service identity: $svcIdentity"
+
+          - task: PowerShell@2
+            displayName: Audit Nexora deployment inputs
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                $ErrorActionPreference = 'Stop'
+                $required = @('AUTH_DB_PASSWORD','CUSTOMER_DB_PASSWORD','PRODUCT_DB_PASSWORD','ORDER_DB_PASSWORD','PAYMENT_DB_PASSWORD','REPORT_DB_PASSWORD','NEXORA_PRODUCT_SERVICE_BASE_URL','NEXORA_DB_HOST','NEXORA_DB_PORT','NEXORA_SMTP_HOST','NEXORA_SMTP_PORT','NEXORA_SMTP_SECURITY','NEXORA_SMTP_FROM_EMAIL')
+                foreach ($name in $required) {
+                  $value = [Environment]::GetEnvironmentVariable($name)
+                  if ([string]::IsNullOrWhiteSpace($value)) { throw "Required deployment variable is missing: $name" }
+                }
+                if (-not (Test-Path '$(NexoraPackageRoot)\services')) { throw 'Validated package services folder is unavailable' }
+                if (-not (Test-Path '$(NexoraPackageRoot)\frontend\dist\server\server.mjs')) { throw 'Validated frontend SSR entry is unavailable' }
+                Write-Host 'Deployment input audit passed; secret values were not displayed.'
+            env:
+              AUTH_DB_PASSWORD: $(AUTH_DB_PASSWORD)
+              CUSTOMER_DB_PASSWORD: $(CUSTOMER_DB_PASSWORD)
+              PRODUCT_DB_PASSWORD: $(PRODUCT_DB_PASSWORD)
+              ORDER_DB_PASSWORD: $(ORDER_DB_PASSWORD)
+              PAYMENT_DB_PASSWORD: $(PAYMENT_DB_PASSWORD)
+              REPORT_DB_PASSWORD: $(REPORT_DB_PASSWORD)
+              NEXORA_PRODUCT_SERVICE_BASE_URL: $(NEXORA_PRODUCT_SERVICE_BASE_URL)
+              NEXORA_DB_HOST: $(NEXORA_DB_HOST)
+              NEXORA_DB_PORT: $(NEXORA_DB_PORT)
+              NEXORA_SMTP_HOST: $(NEXORA_SMTP_HOST)
+              NEXORA_SMTP_PORT: $(NEXORA_SMTP_PORT)
+              NEXORA_SMTP_SECURITY: $(NEXORA_SMTP_SECURITY)
+              NEXORA_SMTP_FROM_EMAIL: $(NEXORA_SMTP_FROM_EMAIL)
+
+          - task: PowerShell@2
+            displayName: Deploy Nexora services and static frontend to IIS
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                $ErrorActionPreference = 'Stop'
+                Import-Module WebAdministration -ErrorAction Stop
+                $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+                $backup = Join-Path '$(deploymentBackupRoot)' "CD-Backup-$stamp"
+                New-Item -ItemType Directory -Path $backup -Force | Out-Null
+                $services = @('AuthService','CustomerService','ProductService','OrderService','PaymentService','NotificationService','AggregatorService','ReportService','ApiGateway')
+                $pools = @('Nexora-AuthPool','Nexora-CustomerPool','Nexora-ProductPool','Nexora-OrderPool','Nexora-PaymentPool','Nexora-NotificationPool','Nexora-AggregatorPool','Nexora-ReportPool','Nexora-ApiGatewayPool')
+                $poolStates = @{}
+                foreach ($pool in $pools) {
+                  $state = (Get-WebAppPoolState -Name $pool).Value
+                  $poolStates[$pool] = $state
+                  if ($state -eq 'Started') { Stop-WebAppPool -Name $pool }
+                }
+                try {
+                  foreach ($service in $services) {
+                    $target = Join-Path '$(serviceRoot)' $service
+                    $source = Join-Path '$(NexoraPackageRoot)' "services\$service"
+                    if (Test-Path $target) {
+                      $backupTarget = Join-Path $backup "Services\$service"
+                      New-Item -ItemType Directory -Path $backupTarget -Force | Out-Null
+                      robocopy $target $backupTarget /E /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
+                      if ($LASTEXITCODE -gt 7) { throw "Backup failed for $service (robocopy $LASTEXITCODE)" }
+                    }
+                    New-Item -ItemType Directory -Path $target -Force | Out-Null
+                    robocopy $source $target /MIR /COPY:DAT /R:2 /W:2 /XF appsettings*.json /NFL /NDL /NP | Out-Host
+                    if ($LASTEXITCODE -gt 7) { throw "Deployment copy failed for $service (robocopy $LASTEXITCODE)" }
+                  }
+                  $staticBackup = Join-Path $backup 'Static-Staging'
+                  New-Item -ItemType Directory -Path $staticBackup -Force | Out-Null
+                  robocopy '$(staticRoot)' $staticBackup /E /COPY:DAT /R:2 /W:2 /XF web.config /NFL /NDL /NP | Out-Host
+                  if ($LASTEXITCODE -gt 7) { throw "Static frontend backup failed (robocopy $LASTEXITCODE)" }
+                  robocopy '$(NexoraPackageRoot)\frontend\dist\browser' '$(staticRoot)' /MIR /COPY:DAT /R:2 /W:2 /XF web.config /NFL /NDL /NP | Out-Host
+                  if ($LASTEXITCODE -gt 7) { throw "Static frontend deployment failed (robocopy $LASTEXITCODE)" }
+                  foreach ($pool in $pools) {
+                    if ($poolStates[$pool] -eq 'Started') { Start-WebAppPool -Name $pool }
+                  }
+                  Write-Host "Service/static deployment completed. Backup: $backup"
+                  Write-Host "##vso[task.setvariable variable=NexoraDeploymentBackup]$backup"
+                } catch {
+                  Write-Error "Deployment failed; restoring service/static files from $backup"
+                  foreach ($pool in $pools) { try { Stop-WebAppPool -Name $pool -ErrorAction SilentlyContinue } catch {} }
+                  foreach ($service in $services) {
+                    $saved = Join-Path $backup "Services\$service"
+                    if (Test-Path $saved) {
+                      $target = Join-Path '$(serviceRoot)' $service
+                      robocopy $saved $target /MIR /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
+                    }
+                  }
+                  $savedStatic = Join-Path $backup 'Static-Staging'
+                  if (Test-Path $savedStatic) { robocopy $savedStatic '$(staticRoot)' /MIR /COPY:DAT /R:2 /W:2 /XF web.config /NFL /NDL /NP | Out-Host }
+                  foreach ($pool in $pools) {
+                    if ($poolStates[$pool] -eq 'Started') { Start-WebAppPool -Name $pool }
+                  }
+                  throw
+                }
+
+          - task: PowerShell@2
+            displayName: Pre-deploy Nexora frontend SSR verification
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                $ErrorActionPreference = 'Stop'
+                $server = Join-Path '$(NexoraPackageRoot)' 'frontend\dist\server\server.mjs'
+                $nodeModules = Join-Path '$(NexoraPackageRoot)' 'frontend\node_modules'
+                if (-not (Test-Path $server)) { throw "SSR server entry missing: $server" }
+                if (-not (Test-Path (Join-Path $nodeModules '@angular\ssr\package.json'))) { throw 'Angular SSR runtime dependency missing' }
+                if (-not (Test-Path (Join-Path $nodeModules 'express\package.json'))) { throw 'Express runtime dependency missing' }
+                $node = 'C:\Program Files\nodejs\node.exe'
+                if (-not (Test-Path $node)) { throw "Node executable missing: $node" }
+                & $node --version
+                if ($LASTEXITCODE -ne 0) { throw 'Node runtime check failed' }
+
+          - task: PowerShell@2
+            displayName: Deploy Nexora frontend SSR
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                $ErrorActionPreference = 'Stop'
+                $nssm = (Get-Command nssm.exe -ErrorAction Stop).Source
+                $service = '$(ssrServiceName)'
+                $node = 'C:\Program Files\nodejs\node.exe'
+                $source = Join-Path '$(NexoraPackageRoot)' 'frontend'
+                $serverSource = Join-Path $source 'dist\server'
+                $browserSource = Join-Path $source 'dist\browser'
+                $backup = Join-Path '$(deploymentBackupRoot)' ("SSR-Backup-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+                New-Item -ItemType Directory -Path $backup -Force | Out-Null
+                $existing = Get-CimInstance Win32_Service -Filter "Name='$service'"
+                if (-not $existing) { throw "Windows service missing: $service" }
+                $appDir = (& $nssm get $service AppDirectory).Trim()
+                $appParams = (& $nssm get $service AppParameters).Trim()
+                $appPath = (& $nssm get $service Application).Trim()
+                if ($LASTEXITCODE -ne 0 -or $appDir -ne '$(ssrRoot)' -or $appPath -ne $node -or $appParams -notmatch 'server\.mjs') {
+                  throw 'Existing NexoraFrontend NSSM configuration does not match the approved deployment configuration'
+                }
+                $wasRunning = $existing.State -eq 'Running'
+                if (Test-Path '$(ssrRoot)') {
+                  robocopy '$(ssrRoot)' $backup /E /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
+                  if ($LASTEXITCODE -gt 7) { throw 'SSR backup failed' }
+                }
+                try {
+                  if ($wasRunning) { Stop-Service -Name $service -Force; (Get-Service $service).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(60)) }
+                  New-Item -ItemType Directory -Path '$(ssrRoot)' -Force | Out-Null
+                  robocopy $serverSource (Join-Path '$(ssrRoot)' 'dist\server') /MIR /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
+                  if ($LASTEXITCODE -gt 7) { throw 'SSR server deployment failed' }
+                  robocopy $browserSource (Join-Path '$(ssrRoot)' 'dist\browser') /MIR /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
+                  if ($LASTEXITCODE -gt 7) { throw 'SSR browser deployment failed' }
+                  robocopy (Join-Path $source 'node_modules') (Join-Path '$(ssrRoot)' 'node_modules') /MIR /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
+                  if ($LASTEXITCODE -gt 7) { throw 'SSR node_modules deployment failed' }
+                  Copy-Item (Join-Path $source 'package.json') '$(ssrRoot)' -Force
+                  Copy-Item (Join-Path $source 'package-lock.json') '$(ssrRoot)' -Force
+                  if ($wasRunning) { Start-Service -Name $service; (Get-Service $service).WaitForStatus('Running',[TimeSpan]::FromSeconds(60)) }
+                  $health = Invoke-WebRequest -Uri '$(ssrHealthUrl)' -UseBasicParsing -TimeoutSec 30
+                  if ($health.StatusCode -ne 200) { throw "SSR health returned $($health.StatusCode)" }
+                } catch {
+                  try {
+                    if ((Get-Service $service).Status -eq 'Running') { Stop-Service $service -Force }
+                    if (Test-Path $backup) {
+                      robocopy $backup '$(ssrRoot)' /MIR /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
+                    }
+                    if ($wasRunning) { Start-Service $service }
+                  } catch { Write-Warning "SSR rollback encountered an error: $($_.Exception.Message)" }
+                  throw
+                }
+
+          - task: PowerShell@2
+            displayName: Apply database configuration to IIS services
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                $ErrorActionPreference = 'Stop'
+                Import-Module WebAdministration -ErrorAction Stop
+                $map = [ordered]@{
+                  AuthService = @{ Pool='Nexora-AuthPool'; Password='AUTH_DB_PASSWORD' }
+                  CustomerService = @{ Pool='Nexora-CustomerPool'; Password='CUSTOMER_DB_PASSWORD' }
+                  ProductService = @{ Pool='Nexora-ProductPool'; Password='PRODUCT_DB_PASSWORD' }
+                  OrderService = @{ Pool='Nexora-OrderPool'; Password='ORDER_DB_PASSWORD' }
+                  PaymentService = @{ Pool='Nexora-PaymentPool'; Password='PAYMENT_DB_PASSWORD' }
+                  ReportService = @{ Pool='Nexora-ReportPool'; Password='REPORT_DB_PASSWORD' }
+                }
+                $backupRoot = 'C:\ProgramData\Nexora\LocalRun\config-backups'
+                New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
+                $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+                foreach ($service in $map.Keys) {
+                  $web = Join-Path (Join-Path '$(serviceRoot)' $service) 'web.config'
+                  if (-not (Test-Path $web)) { throw "Service web.config missing: $web" }
+                  $backup = Join-Path $backupRoot "$service-web.config-$stamp.bak"
+                  Copy-Item $web $backup -Force
+                  [xml]$xml = Get-Content -LiteralPath $web -Raw
+                  $envs = $xml.SelectSingleNode('/configuration/system.webServer/aspNetCore/environmentVariables')
+                  if (-not $envs) { throw "ASP.NET Core environmentVariables missing in $web" }
+                  $password = [Environment]::GetEnvironmentVariable($map[$service].Password)
+                  if ([string]::IsNullOrWhiteSpace($password)) { throw "Missing secret for $service" }
+                  $values = @{
+                    'ConnectionStrings__DefaultConnection' = "Host=$(NEXORA_DB_HOST);Port=$(NEXORA_DB_PORT);Password=$password"
+                    'NEXORA_PRODUCT_SERVICE_BASE_URL' = '$(NEXORA_PRODUCT_SERVICE_BASE_URL)'
+                  }
+                  foreach ($key in $values.Keys) {
+                    $node = $envs.SelectSingleNode("environmentVariable[@name='$key']")
+                    if (-not $node) { $node = $xml.CreateElement('environmentVariable'); $node.SetAttribute('name',$key); [void]$envs.AppendChild($node) }
+                    $node.SetAttribute('value',[string]$values[$key])
+                  }
+                  $xml.Save($web)
+                  $check = [xml](Get-Content -LiteralPath $web -Raw)
+                  foreach ($key in $values.Keys) {
+                    if (-not $check.SelectSingleNode("/configuration/system.webServer/aspNetCore/environmentVariables/environmentVariable[@name='$key']")) { throw "Failed to persist $key in $web" }
+                  }
+                  Restart-WebAppPool -Name $map[$service].Pool
+                }
+                Write-Host 'Database environment configuration applied; secrets were not logged.'
+            env:
+              AUTH_DB_PASSWORD: $(AUTH_DB_PASSWORD)
+              CUSTOMER_DB_PASSWORD: $(CUSTOMER_DB_PASSWORD)
+              PRODUCT_DB_PASSWORD: $(PRODUCT_DB_PASSWORD)
+              ORDER_DB_PASSWORD: $(ORDER_DB_PASSWORD)
+              PAYMENT_DB_PASSWORD: $(PAYMENT_DB_PASSWORD)
+              REPORT_DB_PASSWORD: $(REPORT_DB_PASSWORD)
+
+          - task: PowerShell@2
+            displayName: Apply NotificationService SMTP configuration
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                $ErrorActionPreference = 'Stop'
+                Import-Module WebAdministration -ErrorAction Stop
+                $web = Join-Path '$(serviceRoot)' 'NotificationService\web.config'
+                if (-not (Test-Path $web)) { throw "NotificationService web.config missing: $web" }
+                $backupRoot = 'C:\ProgramData\Nexora\LocalRun\config-backups'
+                New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
+                Copy-Item $web (Join-Path $backupRoot ("NotificationService-web.config-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bak')) -Force
+                [xml]$xml = Get-Content -LiteralPath $web -Raw
+                $envs = $xml.SelectSingleNode('/configuration/system.webServer/aspNetCore/environmentVariables')
+                if (-not $envs) { throw 'NotificationService ASP.NET Core environmentVariables is missing' }
+                $values = @{
+                  'NEXORA_SMTP_HOST' = '$(NEXORA_SMTP_HOST)'
+                  'NEXORA_SMTP_PORT' = '$(NEXORA_SMTP_PORT)'
+                  'NEXORA_SMTP_SECURITY' = '$(NEXORA_SMTP_SECURITY)'
+                  'NEXORA_SMTP_FROM_EMAIL' = '$(NEXORA_SMTP_FROM_EMAIL)'
+                }
+                foreach ($key in $values.Keys) {
+                  if ([string]::IsNullOrWhiteSpace([string]$values[$key])) { throw "Missing SMTP setting: $key" }
+                  $node = $envs.SelectSingleNode("environmentVariable[@name='$key']")
+                  if (-not $node) { $node = $xml.CreateElement('environmentVariable'); $node.SetAttribute('name',$key); [void]$envs.AppendChild($node) }
+                  $node.SetAttribute('value',[string]$values[$key])
+                }
+                $xml.Save($web)
+                Restart-WebAppPool -Name 'Nexora-NotificationPool'
+                Write-Host 'NotificationService SMTP settings applied.'
+
+          - task: PowerShell@2
+            displayName: Diagnose IIS state (read-only)
+            condition: always()
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                Import-Module WebAdministration -ErrorAction SilentlyContinue
+                if (Get-Module WebAdministration) {
+                  Get-Website | Where-Object Name -like 'Nexora*' | Select-Object Name,State,PhysicalPath | Format-Table -AutoSize
+                  Get-ChildItem IIS:\AppPools | Where-Object Name -like 'Nexora*' | ForEach-Object {
+                    [pscustomobject]@{Name=$_.Name;State=(Get-WebAppPoolState -Name $_.Name).Value}
+                  } | Format-Table -AutoSize
+                }
+                Get-Service -Name 'NexoraFrontend' -ErrorAction SilentlyContinue | Select-Object Name,Status,StartType
+                foreach ($port in @(5017,5123,5165,5121,5205,5081,5190,5207,5000,8101)) {
+                  $test = Test-NetConnection -ComputerName 127.0.0.1 -Port $port -WarningAction SilentlyContinue
+                  Write-Host "Port $port listening: $($test.TcpTestSucceeded)"
+                }
+
+          - task: PowerShell@2
+            displayName: Nexora application health verification
+            inputs:
+              targetType: inline
+              pwsh: true
+              script: |
+                $ErrorActionPreference = 'Stop'
+                $checks = @(
+                  @{Name='AuthService';Url='http://127.0.0.1:5017/health/live'},
+                  @{Name='CustomerService';Url='http://127.0.0.1:5123/health/live'},
+                  @{Name='ProductService';Url='http://127.0.0.1:5165/health/live'},
+                  @{Name='OrderService';Url='http://127.0.0.1:5121/health/live'},
+                  @{Name='PaymentService';Url='http://127.0.0.1:5205/health/live'},
+                  @{Name='NotificationService';Url='http://127.0.0.1:5081/health/live'},
+                  @{Name='AggregatorService';Url='http://127.0.0.1:5190/health/live'},
+                  @{Name='ReportService';Url='http://127.0.0.1:5207/health/live'},
+                  @{Name='ApiGateway';Url='http://127.0.0.1:5000/health/live'},
+                  @{Name='FrontendSSR';Url='$(ssrHealthUrl)'},
+                  @{Name='NexoraHomepage';Url='http://nexora.local/'},
+                  @{Name='NexoraProducts';Url='http://nexora.local/api/v1/products'}
+                )
+                $failures = @()
+                foreach ($check in $checks) {
+                  try {
+                    $response = Invoke-WebRequest -Uri $check.Url -UseBasicParsing -TimeoutSec 30
+                    if ($response.StatusCode -ne 200) { throw "HTTP $($response.StatusCode)" }
+                    if ($check.Name -eq 'NexoraHomepage') {
+                      if ($response.Content -notmatch 'Nexora Shop' -or $response.Content -notmatch '<app-root') { throw 'Homepage SSR content validation failed' }
+                    }
+                    Write-Host "PASS $($check.Name): $($response.StatusCode)"
+                  } catch {
+                    $failures += "$($check.Name): $($_.Exception.Message)"
+                    Write-Error "FAIL $($check.Name): $($_.Exception.Message)"
+                  }
+                }
+                if ($failures.Count -gt 0) { throw "Nexora health verification failed: $($failures -join '; ')" }
+                Write-Host 'All Nexora application health checks passed.'

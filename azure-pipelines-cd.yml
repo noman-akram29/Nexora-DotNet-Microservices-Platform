@@ -150,9 +150,10 @@ stages:
                   if (-not (Test-Path -LiteralPath $path -PathType Container)) { throw "Required deployment directory missing: $path" }
                 }
                 if (-not (Test-Path '$(staticRoot)\web.config' -PathType Leaf)) { throw 'Frontend Static-Staging web.config is missing' }
-                $svcIdentity = (Get-CimInstance Win32_Service -Filter "Name='$(ssrServiceName)'").StartName
-                if (-not $svcIdentity) { throw 'NexoraFrontend Windows service is missing' }
-                Write-Host "Preflight passed. SSR service identity: $svcIdentity"
+                $ssrService = Get-CimInstance Win32_Service -Filter "Name='$(ssrServiceName)'"
+                if (-not $ssrService) { throw 'NexoraFrontend Windows service is missing' }
+                if ($ssrService.State -ne 'Running') { throw "NexoraFrontend must be Running before deployment; current state: $($ssrService.State)" }
+                Write-Host "Preflight passed. SSR service identity: $($ssrService.StartName); state: $($ssrService.State)"
 
           - task: PowerShell@2
             displayName: Audit Nexora deployment inputs

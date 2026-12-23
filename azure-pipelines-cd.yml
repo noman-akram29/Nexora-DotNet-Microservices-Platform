@@ -204,6 +204,16 @@ stages:
                   $poolStates[$pool] = $state
                   if ($state -eq 'Started') { Stop-WebAppPool -Name $pool }
                 }
+                # Stop-WebAppPool is asynchronous; wait until IIS releases loaded service assemblies.
+                foreach ($pool in $pools) {
+                  $deadline = (Get-Date).AddSeconds(60)
+                  do {
+                    $state = (Get-WebAppPoolState -Name $pool).Value
+                    if ($state -eq 'Stopped') { break }
+                    Start-Sleep -Seconds 1
+                  } while ((Get-Date) -lt $deadline)
+                  if ((Get-WebAppPoolState -Name $pool).Value -ne 'Stopped') { throw "IIS application pool did not stop in time: $pool" }
+                }
                 try {
                   foreach ($service in $services) {
                     $target = Join-Path '$(serviceRoot)' $service
@@ -212,18 +222,18 @@ stages:
                       $backupTarget = Join-Path $backup "Services\$service"
                       New-Item -ItemType Directory -Path $backupTarget -Force | Out-Null
                       robocopy $target $backupTarget /E /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
-                      if ($LASTEXITCODE -gt 7) { throw "Backup failed for $service (robocopy $LASTEXITCODE)" }
+                      if ($LASTEXITCODE -gt 7) { throw "Backup failed for $service (robocopy $LASTEXITCODE)" }; $global:LASTEXITCODE = 0
                     }
                     New-Item -ItemType Directory -Path $target -Force | Out-Null
                     robocopy $source $target /MIR /COPY:DAT /R:2 /W:2 /XF appsettings*.json /NFL /NDL /NP | Out-Host
-                    if ($LASTEXITCODE -gt 7) { throw "Deployment copy failed for $service (robocopy $LASTEXITCODE)" }
+                    if ($LASTEXITCODE -gt 7) { throw "Deployment copy failed for $service (robocopy $LASTEXITCODE)" }; $global:LASTEXITCODE = 0
                   }
                   $staticBackup = Join-Path $backup 'Static-Staging'
                   New-Item -ItemType Directory -Path $staticBackup -Force | Out-Null
                   robocopy '$(staticRoot)' $staticBackup /E /COPY:DAT /R:2 /W:2 /XF web.config /NFL /NDL /NP | Out-Host
-                  if ($LASTEXITCODE -gt 7) { throw "Static frontend backup failed (robocopy $LASTEXITCODE)" }
+                  if ($LASTEXITCODE -gt 7) { throw "Static frontend backup failed (robocopy $LASTEXITCODE)" }; $global:LASTEXITCODE = 0
                   robocopy '$(NexoraPackageRoot)\frontend\dist\browser' '$(staticRoot)' /MIR /COPY:DAT /R:2 /W:2 /XF web.config /NFL /NDL /NP | Out-Host
-                  if ($LASTEXITCODE -gt 7) { throw "Static frontend deployment failed (robocopy $LASTEXITCODE)" }
+                  if ($LASTEXITCODE -gt 7) { throw "Static frontend deployment failed (robocopy $LASTEXITCODE)" }; $global:LASTEXITCODE = 0
                   foreach ($pool in $pools) {
                     if ($poolStates[$pool] -eq 'Started') { Start-WebAppPool -Name $pool }
                   }

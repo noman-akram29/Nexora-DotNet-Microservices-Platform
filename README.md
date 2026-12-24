@@ -554,11 +554,13 @@ The frontend has separate static and server-side rendering deployment locations:
 | SSR application | `C:\ProgramData\Nexora\FrontendSSR` |
 | Windows service | `NexoraFrontend` |
 | Process manager | NSSM |
+| NSSM application directory | `C:\ProgramData\Nexora\FrontendSSR` |
+| NSSM application parameters | `dist\server\server.mjs` |
 | Node.js executable | `C:\Program Files\nodejs\node.exe` |
 | SSR listener | `127.0.0.1:8101` |
 | SSR health endpoint | `http://127.0.0.1:8101/healthz` |
 
-IIS serves the website and routes application traffic. The `NexoraFrontend` Windows service runs the Node.js Angular SSR server. Server-side API requests use the internal API Gateway endpoint.
+IIS serves the website and routes application traffic. The `NexoraFrontend` Windows service runs the Node.js Angular SSR server from the deployed `dist\server\server.mjs` entrypoint. Server-side API requests use the internal API Gateway endpoint.
 
 ### Docker responsibilities in IIS mode
 

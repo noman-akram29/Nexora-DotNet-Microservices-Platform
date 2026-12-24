@@ -8,14 +8,14 @@ import { selectCurrentUser } from '../../store/auth/auth.selectors';
     selector: 'app-admin-overview',
     imports: [CommonModule],
     template: `
-    <main class="page">
+    <main class="page admin-overview">
       @if ((user$ | async)?.role?.name === 'ADMIN') {
-        <header>
+        <header class="page-header">
           <div>
             <h1>Admin Overview</h1>
             <p>Aggregated management data from Nexora services.</p>
           </div>
-          <button (click)="load()">Refresh</button>
+          <button class="refresh" (click)="load()">Refresh</button>
         </header>
         @if (loading) {
           <p class="loading">Loading aggregated data...</p>
@@ -24,8 +24,8 @@ import { selectCurrentUser } from '../../store/auth/auth.selectors';
           <p class="error">{{ error }}</p>
         }
         @if (!loading && !error) {
-          <section class="grid">
-            <article>
+          <section class="grid overview-grid">
+            <article class="overview-card">
               <h2>Products</h2>
               <strong>{{ products.total }}</strong>
               <p>Total products</p>
@@ -37,7 +37,7 @@ import { selectCurrentUser } from '../../store/auth/auth.selectors';
                 }
               </ul>
             </article>
-            <article>
+            <article class="overview-card">
               <h2>Accounts</h2>
               <strong>{{ accounts.total }}</strong>
               <p>Total accounts</p>
@@ -49,7 +49,7 @@ import { selectCurrentUser } from '../../store/auth/auth.selectors';
                 }
               </ul>
             </article>
-            <article>
+            <article class="overview-card">
               <h2>Roles</h2>
               <strong>{{ roles.total }}</strong>
               <p>Roles returned</p>
@@ -61,7 +61,7 @@ import { selectCurrentUser } from '../../store/auth/auth.selectors';
                 }
               </ul>
             </article>
-            <article>
+            <article class="overview-card">
               <h2>Permissions</h2>
               <strong>{{ permissions.length }}</strong>
               <p>Permissions returned</p>
@@ -86,19 +86,69 @@ import { selectCurrentUser } from '../../store/auth/auth.selectors';
     `,
     changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
-    .page{max-width:1200px;margin:32px auto;padding:0 20px;color:#222}
-    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
-    h1{margin-bottom:5px}header p{color:#777;margin:0}
-    button{padding:9px 16px;border:1px solid #ddd;border-radius:5px;background:white;cursor:pointer}
-    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-    article{padding:22px;background:white;border:1px solid #eee;border-radius:8px}
-    article h2{margin:0 0 12px;font-size:18px}
-    article strong{font-size:30px}
-    article p{color:#777}
-    li{padding:5px 0;overflow-wrap:anywhere}
-    .error{color:#cf1322;padding:15px;background:#fff2f0}
-    .loading,.denied{text-align:center;padding:40px}
-    @media(max-width:650px){.grid{grid-template-columns:1fr}header{align-items:flex-start}}
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .overview-card {
+      min-width: 0;
+      padding: 24px;
+      border: 1px solid #e5e9f0;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 2px 8px rgb(23 32 51 / 5%);
+    }
+
+    .overview-card h2 {
+      margin: 0 0 16px;
+      font-size: 1.05rem;
+      letter-spacing: -.02em;
+    }
+
+    .overview-card strong {
+      color: #4859d8;
+      font-size: 2rem;
+      letter-spacing: -.04em;
+    }
+
+    .overview-card p {
+      margin: 4px 0 16px;
+      color: #687386;
+    }
+
+    .overview-card ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .overview-card li {
+      overflow-wrap: anywhere;
+      padding: 9px 0;
+      border-top: 1px solid #edf0f5;
+    }
+
+    .error {
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: #fff2f0;
+      color: #bd3745;
+    }
+
+    .loading,
+    .denied {
+      padding: 48px 24px;
+      border: 1px solid #e5e9f0;
+      border-radius: 14px;
+      background: #fff;
+      text-align: center;
+    }
+
+    @media (max-width: 650px) {
+      .overview-grid { grid-template-columns: 1fr; }
+    }
   `]
 })
 export class AdminOverviewComponent implements OnInit {

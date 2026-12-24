@@ -32,20 +32,24 @@ import {
     ],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: `
-    <div class="page-container">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
-        <h1 style="margin:0;">Products</h1>
-        <div style="display:flex;gap:8px;">
+    <main class="page-container storefront">
+      <header class="storefront-heading">
+        <div>
+          <span class="eyebrow">NEXORA SHOP</span>
+          <h1>Products</h1>
+          <p>Browse the collection</p>
+        </div>
+        <div class="product-search">
           <input
             nz-input
-            placeholder="Search products..."
+            aria-label="Search products"
+            placeholder="Search products"
             [(ngModel)]="searchTerm"
             (keyup.enter)="onSearch()"
-            style="width:240px;"
           />
           <button nz-button nzType="primary" (click)="onSearch()">Search</button>
         </div>
-      </div>
+      </header>
 
       @if (error$ | async; as error) {
         <nz-alert nzType="error" [nzMessage]="error" nzShowIcon style="margin-bottom:16px;"></nz-alert>
@@ -63,11 +67,11 @@ import {
                   loading="lazy"
                 />
                 <div class="product-info">
+                  @if (product.categoryName) {
+                    <span class="product-category">{{ product.categoryName }}</span>
+                  }
                   <div class="product-name">{{ product.name }}</div>
                   <div class="product-price">{{ product.price | currency:'USD' }}</div>
-                  @if (product.categoryName) {
-                    <div style="font-size:12px;color:#8c8c8c;margin-top:4px;">{{ product.categoryName }}</div>
-                  }
                 </div>
               </a>
             }
@@ -75,7 +79,7 @@ import {
 
           @if ((pagination$ | async); as pag) {
             @if (pag.totalCount > pag.pageSize) {
-              <div style="margin-top:32px;text-align:center;">
+              <div class="product-pagination">
                 <nz-pagination
                   [nzPageIndex]="pag.pageNumber"
                   [nzTotal]="pag.totalCount"
@@ -89,8 +93,67 @@ import {
           <nz-empty nzNotFoundContent="No products found"></nz-empty>
         }
       </nz-spin>
-    </div>
-  `
+    </main>
+  `,
+    styles: [`
+    .storefront-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 30px;
+    }
+
+    .storefront-heading .eyebrow {
+      color: #4859d8;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .12em;
+    }
+
+    .storefront-heading h1 {
+      margin: 4px 0 2px;
+    }
+
+    .storefront-heading p {
+      margin: 0;
+      color: #687386;
+    }
+
+    .product-search {
+      display: flex;
+      width: min(390px, 100%);
+      gap: 8px;
+    }
+
+    .product-search input {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .product-search button {
+      min-width: 92px;
+      height: 44px;
+      border-radius: 9px;
+      font-weight: 650;
+    }
+
+    .product-pagination {
+      display: flex;
+      justify-content: center;
+      margin-top: 34px;
+    }
+
+    @media (max-width: 620px) {
+      .storefront-heading {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .product-search { width: 100%; }
+    }
+  `]
 })
 export class ProductListComponent implements OnInit {
   private readonly store = inject(Store);

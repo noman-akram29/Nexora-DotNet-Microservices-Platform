@@ -16,9 +16,9 @@ import { LoadingService } from '../../core/services/loading.service';
 ],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: `
-    <nz-layout style="min-height:100vh;">
+    <nz-layout class="app-layout">
       <app-header></app-header>
-      <nz-content style="background:#f5f5f5;">
+      <nz-content class="app-content">
         <router-outlet></router-outlet>
       </nz-content>
     </nz-layout>

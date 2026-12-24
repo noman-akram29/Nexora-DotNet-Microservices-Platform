@@ -11,56 +11,150 @@ import { AggregatorProfileService } from '../../core/services/aggregator-profile
     imports: [FormsModule],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: `
-    <section style="max-width:700px;margin:32px auto;padding:24px;background:#fff;border-radius:10px;">
-      <h2>My Profile</h2>
-      <p>Update your account and customer information.</p>
+    <section class="page-container">
+      <div class="profile-card">
+        <header class="profile-heading">
+          <h1>My Profile</h1>
+          <p>Update your account and customer information.</p>
+        </header>
 
-      @if (loading) {
-        <p>Loading profile...</p>
-      }
+        @if (loading) {
+          <p>Loading profile...</p>
+        }
 
-      <form #profileForm="ngForm" novalidate>
-        <label>Full Name</label>
-        <input name="fullName" [(ngModel)]="form.fullName" required maxlength="100"
-          style="display:block;width:100%;padding:10px;margin:6px 0 16px;">
+        <form #profileForm="ngForm" novalidate>
+          <label for="profile-full-name">Full Name</label>
+          <input id="profile-full-name" name="fullName" [(ngModel)]="form.fullName"
+            required maxlength="100">
 
-        <label>Email</label>
-        <input name="email" type="email" [(ngModel)]="form.email" required email
-          style="display:block;width:100%;padding:10px;margin:6px 0 16px;">
+          <label for="profile-email">Email</label>
+          <input id="profile-email" name="email" type="email" [(ngModel)]="form.email"
+            required email>
 
-        <label>Phone</label>
-        <input name="phone" [(ngModel)]="form.phone" required maxlength="15"
-          style="display:block;width:100%;padding:10px;margin:6px 0 16px;">
+          <label for="profile-phone">Phone</label>
+          <input id="profile-phone" name="phone" [(ngModel)]="form.phone"
+            required maxlength="15">
 
-        <label>Address</label>
-        <textarea name="address" [(ngModel)]="form.address" maxlength="255" rows="3"
-        style="display:block;width:100%;padding:10px;margin:6px 0 16px;"></textarea>
+          <label for="profile-address">Address</label>
+          <textarea id="profile-address" name="address" [(ngModel)]="form.address"
+            maxlength="255" rows="3"></textarea>
 
-        <h3>Change Password (Optional)</h3>
-        <label>Current Password</label>
-        <input name="currentPassword" type="password" [(ngModel)]="form.currentPassword"
-          autocomplete="current-password"
-          style="display:block;width:100%;padding:10px;margin:6px 0 16px;">
+          <h2>Change Password <span>(Optional)</span></h2>
+          <label for="profile-current-password">Current Password</label>
+          <input id="profile-current-password" name="currentPassword" type="password"
+            [(ngModel)]="form.currentPassword" autocomplete="current-password">
 
-        <label>New Password</label>
-        <input name="newPassword" type="password" [(ngModel)]="form.newPassword"
-          minlength="6" autocomplete="new-password"
-          style="display:block;width:100%;padding:10px;margin:6px 0 20px;">
+          <label for="profile-new-password">New Password</label>
+          <input id="profile-new-password" name="newPassword" type="password"
+            [(ngModel)]="form.newPassword" minlength="6" autocomplete="new-password">
 
-        <button type="button" (click)="submit()" [disabled]="loading || !profileLoaded"
-          style="padding:11px 22px;background:#1677ff;color:white;border:0;border-radius:6px;cursor:pointer;">
-          {{ loading ? 'Saving...' : 'Save Changes' }}
-        </button>
-      </form>
+          <button type="button" class="save-profile" (click)="submit()"
+            [disabled]="loading || !profileLoaded">
+            {{ loading ? 'Saving...' : 'Save Changes' }}
+          </button>
+        </form>
 
-      @if (message) {
-        <p style="color:green;margin-top:16px;">{{ message }}</p>
-      }
-      @if (error) {
-        <p style="color:#d32f2f;margin-top:16px;">{{ error }}</p>
-      }
+        @if (message) {
+          <p class="profile-message">{{ message }}</p>
+        }
+        @if (error) {
+          <p class="profile-error">{{ error }}</p>
+        }
+      </div>
     </section>
-    `
+    `,
+    styles: [`
+    .profile-card {
+      width: min(760px, 100%);
+      margin: 0 auto;
+      padding: clamp(22px, 4vw, 38px);
+      border: 1px solid #e5e9f0;
+      border-radius: 18px;
+      background: #fff;
+      box-shadow: 0 2px 8px rgb(23 32 51 / 5%);
+    }
+
+    .profile-heading {
+      margin-bottom: 26px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #edf0f5;
+    }
+
+    .profile-heading h1 {
+      margin: 0 0 6px;
+      font-size: 1.8rem;
+    }
+
+    .profile-heading p {
+      margin: 0;
+      color: #687386;
+    }
+
+    .profile-card form {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    .profile-card label {
+      margin: 0 0 6px;
+      color: #354156;
+      font-size: .88rem;
+      font-weight: 650;
+    }
+
+    .profile-card input,
+    .profile-card textarea {
+      width: 100%;
+      margin-bottom: 18px;
+      padding: 11px 12px;
+      border: 1px solid #dce2ed;
+      border-radius: 9px;
+      background: #fff;
+    }
+
+    .profile-card textarea {
+      resize: vertical;
+    }
+
+    .profile-card h2 {
+      margin: 10px 0 16px;
+      padding-top: 20px;
+      border-top: 1px solid #edf0f5;
+      font-size: 1.1rem;
+    }
+
+    .profile-card h2 span {
+      color: #687386;
+      font-size: .85rem;
+      font-weight: 500;
+    }
+
+    .save-profile {
+      justify-self: start;
+      min-height: 44px;
+      padding: 0 18px;
+      border: 0;
+      border-radius: 9px;
+      background: #4859d8;
+      color: #fff;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .save-profile:disabled {
+      cursor: not-allowed;
+      opacity: .6;
+    }
+
+    .profile-message,
+    .profile-error {
+      margin: 18px 0 0;
+      font-weight: 600;
+    }
+
+    .profile-message { color: #18794e; }
+    .profile-error { color: #bd3745; }
+  `]
 })
 export class ProfileComponent implements OnInit {
   private readonly store = inject(Store);

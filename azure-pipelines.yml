@@ -1,8 +1,8 @@
 trigger:
   branches:
     include:
-      - feature/frontend-improvements
-
+      - frontend-improvements
+      
 pr: none
 
 variables:

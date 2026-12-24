@@ -302,7 +302,7 @@ Every .NET service exposes `GET /metrics` on its container port. Prometheus scra
 
 What is collected: HTTP server request rate/errors/latency, Kestrel, .NET runtime (GC, heap, thread pool, exceptions), outgoing HTTP, EF Core and Npgsql (`db_client_*`), MassTransit.
 
-Open **Status → Targets** in Prometheus: all 13 configured targets should be `UP`, including all nine entries in the `dotnet` job. Example queries (Prometheus or Grafana **Explore**):
+Open **Status → Targets** in Prometheus: all 15 configured targets should be `UP`, including all nine entries in the `dotnet` job and the Loki/Alloy monitoring targets. Example queries (Prometheus or Grafana **Explore**):
 
 | Signal | PromQL |
 |---|---|
@@ -315,6 +315,15 @@ Open **Status → Targets** in Prometheus: all 13 configured targets should be `
 ### Logs (Alloy + Loki)
 
 Services write **one JSON object per line** to stdout (including `TraceId`/`SpanId` in the scopes). **Alloy** discovers the project's containers through the Docker API, labels them (`service`, `container`, `level`, `environment`) and pushes them to **Loki**, which keeps 7 days. Health-probe and Prometheus-scrape request lines are dropped at the collector, and EF Core SQL commands log at `Warning` and above, so real events are not buried.
+
+Grafana provisions four dashboards in the **Nexora Operations** folder:
+
+- **Nexora Operations** — service availability, HTTP traffic/latency, exceptions, and Windows host metrics.
+- **Nexora Application Health** — .NET availability, request rate, 5xx ratio, p95 latency, and exceptions.
+- **Nexora Dependency Health** — Prometheus target health and RabbitMQ availability/backlog.
+- **Nexora Logs & Audit Triage** — application/IIS log search, auth/access-related text search, and error/denial trends. These are log-derived indicators, not a tamper-proof security audit trail.
+
+In IIS/Windows mode, Alloy tails application files matching `C:\ProgramData\Nexora\logs\<Service>\*.log` (for example `AuthService\service.log`) and IIS W3C access logs from Nexora's `W3SVC3`–`W3SVC12` site folders. IIS collection starts at each file's current end and ignores files older than 24 hours to avoid backfilling old access records. Before sending to Loki, it retains request path, client IP, method, status and duration, while omitting query strings, usernames, user-agent and referrer fields. Alloy does not capture Windows Event Log or automatically redirect IIS-hosted application output to files; configure app log output separately if you need runtime diagnostics in addition to IIS request logs. Set `NEXORA_WINDOWS_LOG_DIR` in `.env` to change the application log root, then recreate the updated monitoring services with `docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.monitoring.yml up -d --force-recreate prometheus alloy`. Use `docker compose ... logs alloy` and the Alloy UI at `http://localhost:12345` to check collection and delivery.
 
 In Grafana **Explore → Loki**:
 
@@ -579,7 +588,7 @@ Docker continues to host the shared infrastructure and observability services:
 | Dashboards | Grafana |
 | Windows host metrics | Windows Exporter |
 
-The monitoring configuration scrapes the Windows-hosted services through `host.docker.internal` and the configured service ports. Alloy reads the Nexora Windows log directory through a read-only bind mount. Grafana brings metrics, logs and traces together. Alerting is intentionally not included in the current deployment scope.
+The monitoring configuration scrapes the Windows-hosted services through `host.docker.internal` and the configured service ports. Alloy reads application `.log` files and sanitized IIS W3C access logs through read-only bind mounts. IIS-hosted application output must be configured separately to get runtime diagnostics; Alloy does not read Windows Event Log or enable IIS stdout logging. Grafana brings metrics, logs and traces together. Alerting is intentionally not included in the current deployment scope.
 
 ### Azure DevOps YAML CI/CD
 

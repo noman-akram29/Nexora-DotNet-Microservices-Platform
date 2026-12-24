@@ -71,16 +71,16 @@ loki.write "default" {
 // 6) Collect Windows-hosted Nexora application logs through a read-only bind mount.
 local.file_match "windows_nexora" {
   path_targets = [
-    { "__path__" = "/var/log/nexora/AuthService/*.out.log", "service" = "AuthService", "job" = "nexora-windows" },
-    { "__path__" = "/var/log/nexora/CustomerService/*.out.log", "service" = "CustomerService", "job" = "nexora-windows" },
-    { "__path__" = "/var/log/nexora/ProductService/*.out.log", "service" = "ProductService", "job" = "nexora-windows" },
-    { "__path__" = "/var/log/nexora/OrderService/*.out.log", "service" = "OrderService", "job" = "nexora-windows" },
-    { "__path__" = "/var/log/nexora/PaymentService/*.out.log", "service" = "PaymentService", "job" = "nexora-windows" },
-    { "__path__" = "/var/log/nexora/NotificationService/*.out.log", "service" = "NotificationService", "job" = "nexora-windows" },
-    { "__path__" = "/var/log/nexora/AggregatorService/*.out.log", "service" = "AggregatorService", "job" = "nexora-windows" },
-    { "__path__" = "/var/log/nexora/ReportService/*.out.log", "service" = "ReportService", "job" = "nexora-windows" },
-    { "__path__" = "/var/log/nexora/ApiGateway/*.out.log", "service" = "ApiGateway", "job" = "nexora-windows" },
-    { "__path__" = "/var/log/nexora/Frontend/*.out.log", "service" = "Frontend", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/AuthService/*.log", "service" = "AuthService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/CustomerService/*.log", "service" = "CustomerService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/ProductService/*.log", "service" = "ProductService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/OrderService/*.log", "service" = "OrderService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/PaymentService/*.log", "service" = "PaymentService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/NotificationService/*.log", "service" = "NotificationService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/AggregatorService/*.log", "service" = "AggregatorService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/ReportService/*.log", "service" = "ReportService", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/ApiGateway/*.log", "service" = "ApiGateway", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/Frontend/*.log", "service" = "Frontend", "job" = "nexora-windows" },
   ]
   sync_period = "5s"
 }
@@ -88,4 +88,51 @@ local.file_match "windows_nexora" {
 loki.source.file "windows_nexora" {
   targets    = local.file_match.windows_nexora.targets
   forward_to = [loki.process.nexora.receiver]
+}
+
+// 7) IIS W3C access logs provide request visibility for the IIS-hosted Windows services.
+//    Only collect Nexora's W3SVC3-12 sites; start at the current end to avoid importing old history.
+local.file_match "nexora_iis" {
+  path_targets = [
+    { "__path__" = "/var/log/iis/W3SVC{3,4,5,6,7,8,9,10,11,12}/*.log", "service" = "iis", "job" = "nexora-iis" },
+  ]
+  ignore_older_than = "24h"
+  sync_period = "5s"
+}
+
+loki.process "nexora_iis" {
+  stage.drop {
+    expression           = "^#"
+    drop_counter_reason = "iis_header"
+  }
+
+  // Keep path, client IP, method, status and duration; redact query, username,
+  // server IP, user-agent and referrer fields before forwarding to Loki.
+  stage.replace {
+    expression = "^\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+(?P<query>\\S+)"
+    replace    = "-"
+  }
+
+  stage.replace {
+    expression = "^\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+(?P<username>\\S+)"
+    replace    = "-"
+  }
+
+  stage.replace {
+    expression = "^\\S+\\s+\\S+\\s+(?P<server_ip>\\S+)"
+    replace    = "-"
+  }
+
+  stage.replace {
+    expression = "^\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+(?P<user_agent>\\S+)\\s+(?P<referer>\\S+)"
+    replace    = "-"
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.source.file "nexora_iis" {
+  targets       = local.file_match.nexora_iis.targets
+  forward_to    = [loki.process.nexora_iis.receiver]
+  tail_from_end = true
 }

@@ -2,7 +2,7 @@
 param(
     [string]$PublicBaseUrl = "https://nexora.local",
     [string]$FrontendBaseUrl = "http://127.0.0.1:8101",
-    [string]$GatewayBaseUrl = "http://127.0.0.1:8099",
+    [string]$GatewayBaseUrl = "http://127.0.0.1:5000",
     [string]$OcelotConfigPath = "",
     [switch]$SkipReadiness
 )
@@ -93,10 +93,10 @@ function Test-Get {
 
 Write-Host "========== DIRECT IIS SERVICE LIVENESS ==========" -ForegroundColor Cyan
 $services = @(
-    @{ Name="AuthService"; Port=8091 }, @{ Name="CustomerService"; Port=8092 },
-    @{ Name="ProductService"; Port=8093 }, @{ Name="OrderService"; Port=8094 },
-    @{ Name="PaymentService"; Port=8095 },
-    @{ Name="AggregatorService"; Port=8097 }, @{ Name="ReportService"; Port=8098 }
+    @{ Name="AuthService"; Port=5017 }, @{ Name="CustomerService"; Port=5123 },
+    @{ Name="ProductService"; Port=5165 }, @{ Name="OrderService"; Port=5121 },
+    @{ Name="PaymentService"; Port=5205 }, @{ Name="NotificationService"; Port=5081 },
+    @{ Name="AggregatorService"; Port=5190 }, @{ Name="ReportService"; Port=5207 }
 )
 foreach ($s in $services) {
     $serviceBase = "http://127.0.0.1:$($s.Port)"
@@ -107,8 +107,6 @@ foreach ($s in $services) {
         if ($status -eq 200) { Add-Pass ($s.Name + " readiness") "HTTP 200" } elseif ($status -eq -1) { Add-Fail ($s.Name + " readiness") "No HTTP response from expected service port $($s.Port): $script:LastHttpError" } else { Add-Fail ($s.Name + " readiness") "HTTP $status" }
     }
 }
-
-Add-Skip "NotificationService direct HTTP health" "NotificationService is an event consumer, not an HTTP API; its runtime is validated by its host and messaging integration."
 
 Write-Host "========== DEPLOYED OCELOT CONFIGURATION ==========" -ForegroundColor Cyan
 if (-not (Test-Path -LiteralPath $OcelotConfigPath)) {
@@ -129,7 +127,7 @@ if (-not (Test-Path -LiteralPath $OcelotConfigPath)) {
         if ($bad.Count -eq 0) { Add-Pass "All routes have path, methods and destination" "35 route definitions inspected" }
         else { Add-Fail "All routes have path, methods and destination" "$($bad.Count) invalid route definitions" }
 
-        $expectedPorts = @{"8091"="AuthService";"8092"="CustomerService";"8093"="ProductService";"8094"="OrderService";"8095"="PaymentService";"8096"="NotificationService";"8097"="AggregatorService";"8098"="ReportService"}
+        $expectedPorts = @{"5017"="AuthService";"5123"="CustomerService";"5165"="ProductService";"5121"="OrderService";"5205"="PaymentService";"5081"="NotificationService";"5190"="AggregatorService";"5207"="ReportService"}
         $usedPorts = @($routes | ForEach-Object { [string]$_.DownstreamHostAndPorts[0].Port } | Sort-Object -Unique)
         foreach ($port in $usedPorts) {
             if ($expectedPorts.ContainsKey("$port")) { Add-Pass "Route destination port $port" $expectedPorts["$port"] }
@@ -139,7 +137,7 @@ if (-not (Test-Path -LiteralPath $OcelotConfigPath)) {
         $anonymousRoutes = @($routes | Where-Object { $null -eq $_.AuthenticationOptions })
         Add-Result "JWT route policy count" $(if ($bearerRoutes.Count -eq 25) {"PASS"} else {"FAIL"}) "Bearer=$($bearerRoutes.Count); anonymous=$($anonymousRoutes.Count)"
         Add-Result "Anonymous route policy count" $(if ($anonymousRoutes.Count -eq 10) {"PASS"} else {"FAIL"}) "Expected 10 anonymous routes."
-        Add-Result "No route targets NotificationService HTTP" $(if (@($routes | Where-Object { [int]$_.DownstreamHostAndPorts[0].Port -eq 8096 }).Count -eq 0) {"PASS"} else {"FAIL"}) "NotificationService is currently event-consumer hosted."
+        Add-Result "No route targets NotificationService HTTP" $(if (@($routes | Where-Object { [int]$_.DownstreamHostAndPorts[0].Port -eq 5081 }).Count -eq 0) {"PASS"} else {"FAIL"}) "NotificationService is an event consumer; its HTTP endpoint is used for health and metrics."
 
         Write-Host "========== ALL STATIC ROUTE AUTHORIZATION REGRESSION ==========" -ForegroundColor Cyan
         foreach ($route in $routes) {
@@ -167,7 +165,7 @@ if (-not (Test-Path -LiteralPath $OcelotConfigPath)) {
 
 Write-Host "========== GATEWAY HEALTH AND PUBLIC API REGRESSION ==========" -ForegroundColor Cyan
 $status = Get-HttpStatus ($GatewayBaseUrl + "/health/live")
-if ($status -eq 200) { Add-Pass "API Gateway health" "HTTP 200" } elseif ($status -eq -1) { Add-Fail "API Gateway health" "No HTTP response from expected service port 8099: $script:LastHttpError" } else { Add-Fail "API Gateway health" "HTTP $status" }
+if ($status -eq 200) { Add-Pass "API Gateway health" "HTTP 200" } elseif ($status -eq -1) { Add-Fail "API Gateway health" "No HTTP response from expected service port 5000: $script:LastHttpError" } else { Add-Fail "API Gateway health" "HTTP $status" }
 $products = Test-Get "Gateway products endpoint" ($PublicBaseUrl + "/api/v1/products") -AsJson
 $productItems = $null
 if ($null -ne $products -and $null -ne $products.data -and $null -ne $products.data.result) { $productItems = @($products.data.result) }

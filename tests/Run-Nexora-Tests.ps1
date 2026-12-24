@@ -30,7 +30,7 @@ if (-not $SkipIntegration) {
         else { & $integrationScript }
     } else {
         if ([string]::IsNullOrWhiteSpace($BaseUrl)) {
-            if ($Environment -eq "Docker") { $BaseUrl = "http://127.0.0.1:8080" }
+            if ($Environment -eq "Docker") { $BaseUrl = "http://127.0.0.1:8088" }
             else {
                 Write-Host "INTEGRATION: FAIL - -BaseUrl is required for $Environment." -ForegroundColor Red
                 $integrationExit = 2

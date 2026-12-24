@@ -10,12 +10,17 @@ namespace OrderService.Migrations
     /// <inheritdoc />
     public partial class SeedData : Migration
     {
+        private static readonly string[] OrderColumns =
+            ["Id", "CreatedAt", "CustomerId", "CustomerName", "CustomerPhone", "Note", "PaymentMethod", "ShippingAddress", "ShippingFee", "Status"];
+        private static readonly string[] OrderItemColumns =
+            ["Id", "OrderId", "ProductId", "ProductName", "Quantity", "UnitPrice"];
+
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.InsertData(
                 table: "Orders",
-                columns: new[] { "Id", "CreatedAt", "CustomerId", "CustomerName", "CustomerPhone", "Note", "PaymentMethod", "ShippingAddress", "ShippingFee", "Status" },
+                columns: OrderColumns,
                 values: new object[,]
                 {
                     { new Guid("a0000001-0000-0000-0000-000000000001"), new DateTime(2025, 1, 5, 10, 0, 0, 0, DateTimeKind.Utc), new Guid("11111111-1111-1111-1111-111111111111"), "Maya Collins", "0901000001", "Delivery during business hours", 0, "245 Maple Street, Apt 3B, Brookhaven, NY 11719, USA", 30000m, 0 },
@@ -37,7 +42,7 @@ namespace OrderService.Migrations
 
             migrationBuilder.InsertData(
                 table: "OrderItems",
-                columns: new[] { "Id", "OrderId", "ProductId", "ProductName", "Quantity", "UnitPrice" },
+                columns: OrderItemColumns,
                 values: new object[,]
                 {
                     { new Guid("b0000001-0000-0000-0000-000000000001"), new Guid("a0000001-0000-0000-0000-000000000001"), new Guid("c0000001-0000-0000-0000-000000000001"), "Men's T-shirt", 2, 150000m },

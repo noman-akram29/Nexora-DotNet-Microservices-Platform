@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
-namespace CommonService.Interface;
+namespace CommonService.Interfaces;
 
 /// <summary>
 /// Service for uploading/deleting files to MinIO Object Storage.

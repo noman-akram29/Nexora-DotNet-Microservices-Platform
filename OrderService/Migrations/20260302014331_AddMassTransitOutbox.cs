@@ -9,6 +9,11 @@ namespace OrderService.Migrations
     /// <inheritdoc />
     public partial class AddMassTransitOutbox : Migration
     {
+        private static readonly string[] InboxMessageConsumerColumns = ["MessageId", "ConsumerId"];
+        private static readonly string[] OutboxMessageInboxSequenceColumns =
+            ["InboxMessageId", "InboxConsumerId", "SequenceNumber"];
+        private static readonly string[] OutboxMessageSequenceColumns = ["OutboxId", "SequenceNumber"];
+
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -85,7 +90,7 @@ namespace OrderService.Migrations
                         name: "FK_OutboxMessages_InboxStates_InboxMessageId_InboxConsumerId",
                         columns: x => new { x.InboxMessageId, x.InboxConsumerId },
                         principalTable: "InboxStates",
-                        principalColumns: new[] { "MessageId", "ConsumerId" });
+                        principalColumns: InboxMessageConsumerColumns);
                     table.ForeignKey(
                         name: "FK_OutboxMessages_OutboxStates_OutboxId",
                         column: x => x.OutboxId,
@@ -111,13 +116,13 @@ namespace OrderService.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessages_InboxMessageId_InboxConsumerId_SequenceNumber",
                 table: "OutboxMessages",
-                columns: new[] { "InboxMessageId", "InboxConsumerId", "SequenceNumber" },
+                columns: OutboxMessageInboxSequenceColumns,
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessages_OutboxId_SequenceNumber",
                 table: "OutboxMessages",
-                columns: new[] { "OutboxId", "SequenceNumber" },
+                columns: OutboxMessageSequenceColumns,
                 unique: true);
 
             migrationBuilder.CreateIndex(

@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------- build stage
-FROM node:24-alpine AS build
+FROM node:24.23.0-alpine AS build
 WORKDIR /app
 
 # Layer 1: dependency manifests only -> the slow "npm ci" layer is reused until package*.json changes.
@@ -10,7 +10,7 @@ COPY . .
 RUN npm run build
 
 # -------------------------------------------------------------- runtime stage
-FROM node:24-alpine AS runtime
+FROM node:24.23.0-alpine AS runtime
 ENV NODE_ENV=production
 ENV PORT=4000
 WORKDIR /app

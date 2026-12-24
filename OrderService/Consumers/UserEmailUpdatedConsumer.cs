@@ -7,6 +7,22 @@ namespace OrderService.Consumers;
 // Give a unique name so that RabbitMQ creates a separate queue, not competing for events with CustomerService
 public class OrderUserEmailUpdatedConsumer : IConsumer<UserEmailUpdatedEvent>
 {
+    private static readonly Action<ILogger, Guid, string, Exception?> EmailUpdateReceived =
+        LoggerMessage.Define<Guid, string>(
+            LogLevel.Information,
+            new EventId(1, nameof(EmailUpdateReceived)),
+            "[OrderService] Received event UserEmailUpdated. ID: {UserId} -> {NewEmail}");
+    private static readonly Action<ILogger, Guid, Exception?> MissingProfile =
+        LoggerMessage.Define<Guid>(
+            LogLevel.Warning,
+            new EventId(2, nameof(MissingProfile)),
+            "[OrderService] Profile ID {UserId} does not exist to update Email.");
+    private static readonly Action<ILogger, Guid, Exception?> EmailUpdated =
+        LoggerMessage.Define<Guid>(
+            LogLevel.Information,
+            new EventId(3, nameof(EmailUpdated)),
+            "[OrderService]Email COPY has been updated for User ID: {UserId}");
+
     private readonly OrderDbContext _dbContext;
     private readonly ILogger<OrderUserEmailUpdatedConsumer> _logger;
 
@@ -19,12 +35,12 @@ public class OrderUserEmailUpdatedConsumer : IConsumer<UserEmailUpdatedEvent>
     public async Task Consume(ConsumeContext<UserEmailUpdatedEvent> context)
     {
         var msg = context.Message;
-        _logger.LogInformation($"[OrderService] Received event UserEmailUpdated. ID: {msg.UserId} -> {msg.NewEmail}");
+        EmailUpdateReceived(_logger, msg.UserId, msg.NewEmail, null);
 
         var profile = await _dbContext.CustomerProfiles.FindAsync(msg.UserId);
         if (profile == null)
         {
-            _logger.LogWarning($"[OrderService] Profile ID {msg.UserId} does not exist to update Email.");
+            MissingProfile(_logger, msg.UserId, null);
             return;
         }
 
@@ -34,6 +50,6 @@ public class OrderUserEmailUpdatedConsumer : IConsumer<UserEmailUpdatedEvent>
         _dbContext.CustomerProfiles.Update(profile);
         await _dbContext.SaveChangesAsync();
 
-        _logger.LogInformation($"[OrderService]Email COPY has been updated for User ID: {msg.UserId}");
+        EmailUpdated(_logger, msg.UserId, null);
     }
 }

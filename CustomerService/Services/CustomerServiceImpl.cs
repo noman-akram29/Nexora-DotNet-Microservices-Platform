@@ -7,7 +7,7 @@ using CustomerService.Repository.Interface;
 using CustomerService.Services.Interface;
 using CustomerService.Specifications;
 using CustomerService.Utils.Enum;
-using CommonService.Interface;
+using CommonService.Interfaces;
 
 namespace CustomerService.Services;
 

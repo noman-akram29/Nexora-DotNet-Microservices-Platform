@@ -1,4 +1,4 @@
-using CommonService.Interface;
+using CommonService.Interfaces;
 
 namespace CommonService.Events;
 

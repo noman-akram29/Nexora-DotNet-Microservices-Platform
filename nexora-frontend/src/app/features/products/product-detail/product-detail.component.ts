@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -24,8 +24,8 @@ import {
         NzTagModule
     ],
     template: `
-    <div class="page-container">
-      <a routerLink="/" style="display:inline-block;margin-bottom:16px;">← Back to Products</a>
+    <main class="page-container product-detail">
+      <a routerLink="/" class="back-link">← Back to Products</a>
 
       @if (error$ | async; as error) {
         <nz-alert nzType="error" [nzMessage]="error" nzShowIcon style="margin-bottom:16px;"></nz-alert>
@@ -33,17 +33,17 @@ import {
 
       <nz-spin [nzSpinning]="(loading$ | async) ?? false">
         @if (product$ | async; as product) {
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;background:#fff;padding:24px;border-radius:8px;">
-            <div>
+          <section class="product-detail-card">
+            <div class="product-detail-image-wrap">
               <img
+                class="product-detail-image"
                 [src]="product.imageUrl || '/images/no-image.svg'"
                 [alt]="product.name"
-                style="width:100%;border-radius:8px;object-fit:cover;max-height:400px;"
               />
             </div>
-            <div>
-              <h1 style="margin-top:0;">{{ product.name }}</h1>
-              <div style="font-size:28px;font-weight:600;color:#1890ff;margin:16px 0;">
+            <div class="product-detail-info">
+              <h1>{{ product.name }}</h1>
+              <div class="product-detail-price">
                 {{ product.price | currency:'USD' }}
               </div>
 
@@ -51,33 +51,114 @@ import {
                 <nz-tag>{{ product.categoryName }}</nz-tag>
               }
 
-              <div style="margin:16px 0;color:#595959;">
+              <div class="product-detail-stock">
                 Stock: {{ product.stockQuantity }}
               </div>
 
               @if (product.description) {
-                <div style="margin-top:24px;">
+                <div class="product-detail-description">
                   <h3>Description</h3>
-                  <p style="line-height:1.6;color:#595959;">{{ product.description }}</p>
+                  <p>{{ product.description }}</p>
                 </div>
               }
 
-              <div style="margin-top:32px;">
+              <div class="product-detail-action">
                 <button nz-button nzType="primary" nzSize="large" disabled>
                   Add to Cart (Coming Soon)
                 </button>
               </div>
             </div>
-          </div>
+          </section>
         }
       </nz-spin>
-    </div>
+    </main>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
+    .back-link {
+      display: inline-flex;
+      margin-bottom: 20px;
+      align-items: center;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .product-detail-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+      gap: clamp(24px, 5vw, 56px);
+      padding: clamp(18px, 4vw, 42px);
+      border: 1px solid #e5e9f0;
+      border-radius: 18px;
+      background: #fff;
+      box-shadow: 0 2px 8px rgb(23 32 51 / 5%);
+    }
+
+    .product-detail-image-wrap {
+      overflow: hidden;
+      display: grid;
+      min-height: 340px;
+      place-items: center;
+      border-radius: 14px;
+      background: #f1f3f8;
+    }
+
+    .product-detail-image {
+      display: block;
+      width: 100%;
+      max-height: 520px;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+    }
+
+    .product-detail-info {
+      align-self: center;
+    }
+
+    .product-detail-info h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 3vw, 2.5rem);
+    }
+
+    .product-detail-price {
+      margin: 15px 0;
+      color: #4859d8;
+      font-size: 1.8rem;
+      font-weight: 750;
+      letter-spacing: -.04em;
+    }
+
+    .product-detail-stock {
+      margin: 18px 0;
+      color: #596579;
+    }
+
+    .product-detail-description {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid #edf0f5;
+    }
+
+    .product-detail-description h3 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+    }
+
+    .product-detail-description p {
+      margin: 0;
+      color: #596579;
+      line-height: 1.75;
+      white-space: pre-line;
+    }
+
+    .product-detail-action {
+      margin-top: 30px;
+    }
+
     @media (max-width: 768px) {
-      div[style*="grid-template-columns"] {
-        grid-template-columns: 1fr !important;
-      }
+      .product-detail-card { grid-template-columns: 1fr; }
+      .product-detail-image-wrap { min-height: 0; }
+      .product-detail-image { max-height: 420px; }
     }
   `]
 })

@@ -1,12 +1,18 @@
 ﻿using CommonService.Events;
 using MassTransit;
-using OrderService.Services.Interface;
-using OrderService.Utils.Enum;
+using OrderService.Services.Interfaces;
+using OrderService.Utils.Enums;
 
 namespace OrderService.Consumers;
 
 public class OrderPaymentSucceededConsumer : IConsumer<PaymentSucceededEvent>
 {
+    private static readonly Action<ILogger, Guid, decimal, Exception?> PaymentSucceeded =
+        LoggerMessage.Define<Guid, decimal>(
+            LogLevel.Information,
+            new EventId(1, nameof(PaymentSucceeded)),
+            "[OrderService] Received PaymentSucceededEvent. OrderId: {OrderId}, Amount: {Amount}");
+
     private readonly IOrderService _orderService;
     private readonly ILogger<OrderPaymentSucceededConsumer> _logger;
 
@@ -22,9 +28,7 @@ public class OrderPaymentSucceededConsumer : IConsumer<PaymentSucceededEvent>
     {
         var ev = context.Message;
 
-        _logger.LogInformation(
-            "[OrderService] Received PaymentSucceededEvent. OrderId: {OrderId}, Amount: {Amount}",
-            ev.OrderId, ev.Amount);
+        PaymentSucceeded(_logger, ev.OrderId, ev.Amount, null);
 
         // Exceptions intentionally propagate so MassTransit can retry/fault the message.
         await _orderService.UpdateOrderStatusIfNewAsync(

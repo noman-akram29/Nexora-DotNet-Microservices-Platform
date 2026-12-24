@@ -1,7 +1,7 @@
 using CommonService.Repository;
 using OrderService.Data;
 using OrderService.Models;
-using OrderService.Repository.Interface;
+using OrderService.Repository.Interfaces;
 
 namespace OrderService.Repository;
 

@@ -1,4 +1,4 @@
-using CommonService.Interface;
+using CommonService.Interfaces;
 using CommonService.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;

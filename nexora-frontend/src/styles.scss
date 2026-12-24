@@ -1,85 +1,495 @@
-/* Global Styles */
+:root {
+  color-scheme: light;
+  --surface: #fff;
+  --canvas: #f5f7fb;
+  --ink: #172033;
+  --muted: #687386;
+  --line: #e5e9f0;
+  --brand: #4859d8;
+  --brand-hover: #3748c6;
+  --success: #18794e;
+  --danger: #bd3745;
+  --radius: 14px;
+  --shadow-sm: 0 2px 8px rgb(23 32 51 / 5%);
+  --shadow-md: 0 12px 32px rgb(23 32 51 / 9%);
+}
+
 * {
   box-sizing: border-box;
 }
 
-html, body {
-  height: 100%;
+html,
+body {
+  min-height: 100%;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  background-color: #f5f5f5;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-width: 320px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: var(--brand);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--brand-hover);
+}
+
+:focus-visible {
+  outline: 3px solid rgb(72 89 216 / 34%);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--ink);
+  letter-spacing: -0.035em;
+}
+
+h1 {
+  font-size: clamp(1.8rem, 3vw, 2.45rem);
+  line-height: 1.15;
 }
 
 .page-container {
-  max-width: 1200px;
+  width: min(1320px, 100%);
   margin: 0 auto;
-  padding: 24px 16px;
+  padding: 38px 28px 56px;
 }
 
 .full-height {
-  min-height: calc(100vh - 64px);
+  min-height: calc(100vh - 72px);
 }
 
 .loading-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(255, 255, 255, 0.7);
+  z-index: 9999;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 9999;
+  background: rgb(245 247 251 / 72%);
+  backdrop-filter: blur(3px);
 }
 
 .auth-card {
-  max-width: 420px;
-  margin: 48px auto;
-  padding: 32px;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.09);
+  width: min(440px, calc(100% - 32px));
+  margin: clamp(32px, 8vh, 80px) auto;
+  padding: clamp(24px, 5vw, 38px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.auth-card h2 {
+  color: var(--ink);
+  font-size: 1.8rem;
+  letter-spacing: -0.04em;
+}
+
+.auth-card nz-form-item {
+  margin-bottom: 18px;
+}
+
+.auth-card nz-form-control,
+.auth-card input {
+  width: 100%;
 }
 
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr));
+  gap: 22px;
 }
 
 .product-card {
-  background: #fff;
-  border-radius: 8px;
   overflow: hidden;
-  transition: box-shadow 0.2s;
-  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
 
-  &:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+.product-card:hover {
+  transform: translateY(-4px);
+  border-color: #d3d9ee;
+  box-shadow: var(--shadow-md);
+}
+
+.product-card .product-image {
+  display: block;
+  width: 100%;
+  height: 224px;
+  background: #eef1f7;
+  object-fit: cover;
+}
+
+.product-card .product-info {
+  padding: 18px;
+}
+
+.product-card .product-name {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 48px;
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.product-card .product-price {
+  color: var(--brand);
+  font-size: 1.15rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.product-category {
+  display: inline-flex;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Shared presentation for the existing admin and reporting screens. */
+app-root .admin-page,
+app-root .orders-page,
+app-root .payments-page,
+app-root .page {
+  width: min(1380px, 100%);
+  margin: 0 auto;
+  padding: 38px 28px 56px;
+  color: var(--ink);
+}
+
+app-root .admin-page .page-header,
+app-root .orders-page .page-header,
+app-root .payments-page .page-header,
+app-root .page .page-header {
+  margin-bottom: 26px;
+}
+
+app-root .admin-page .page-header h1,
+app-root .orders-page .page-header h1,
+app-root .payments-page .page-header h1,
+app-root .page .page-header h1 {
+  margin-top: 0;
+  color: var(--ink);
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+}
+
+app-root .admin-page .page-header p,
+app-root .orders-page .page-header p,
+app-root .payments-page .page-header p,
+app-root .page .page-header p {
+  color: var(--muted);
+}
+
+app-root .admin-page .toolbar,
+app-root .orders-page .toolbar,
+app-root .payments-page .toolbar,
+app-root .page .filters,
+app-root .page .stock-filters {
+  align-items: center;
+  margin: 20px 0;
+}
+
+app-root .admin-page input,
+app-root .admin-page select,
+app-root .admin-page textarea,
+app-root .orders-page input,
+app-root .orders-page select,
+app-root .orders-page textarea,
+app-root .payments-page input,
+app-root .payments-page select,
+app-root .payments-page textarea,
+app-root .page input,
+app-root .page select,
+app-root .page textarea,
+.auth-card input[nz-input],
+.page-container input[nz-input] {
+  min-height: 42px;
+  border: 1px solid #dce2ed;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+app-root .admin-page input:focus,
+app-root .admin-page select:focus,
+app-root .admin-page textarea:focus,
+app-root .orders-page input:focus,
+app-root .orders-page select:focus,
+app-root .orders-page textarea:focus,
+app-root .payments-page input:focus,
+app-root .payments-page select:focus,
+app-root .payments-page textarea:focus,
+app-root .page input:focus,
+app-root .page select:focus,
+app-root .page textarea:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgb(72 89 216 / 12%);
+  outline: 0;
+}
+
+app-root .admin-page button,
+app-root .orders-page button,
+app-root .payments-page button,
+app-root .page button {
+  min-height: 40px;
+  border: 1px solid #dce2ed;
+  border-radius: 9px;
+  background: var(--surface);
+  color: #354156;
+  font-weight: 600;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+app-root .admin-page button:hover:not(:disabled),
+app-root .orders-page button:hover:not(:disabled),
+app-root .payments-page button:hover:not(:disabled),
+app-root .page button:hover:not(:disabled) {
+  border-color: #bbc5dc;
+  background: #f8f9fc;
+}
+
+app-root .admin-page button.primary,
+app-root .orders-page button.primary,
+app-root .payments-page button.primary,
+app-root .page button.refresh,
+app-root .page .filters button.active,
+app-root .page .filters button:last-child,
+app-root .page .stock-filters button:not(.secondary) {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+app-root .admin-page button.primary:hover:not(:disabled),
+app-root .orders-page button.primary:hover:not(:disabled),
+app-root .payments-page button.primary:hover:not(:disabled),
+app-root .page button.refresh:hover:not(:disabled),
+app-root .page .filters button.active:hover:not(:disabled),
+app-root .page .filters button:last-child:hover:not(:disabled),
+app-root .page .stock-filters button:not(.secondary):hover:not(:disabled) {
+  border-color: var(--brand-hover);
+  background: var(--brand-hover);
+}
+
+app-root .admin-page button.danger,
+app-root .payments-page button.danger {
+  color: var(--danger);
+}
+
+app-root .admin-page .table-wrap,
+app-root .orders-page .table-wrap,
+app-root .payments-page .table-wrap,
+app-root .page .table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+app-root .admin-page table,
+app-root .orders-page table,
+app-root .payments-page table,
+app-root .page table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+app-root .admin-page th,
+app-root .orders-page th,
+app-root .payments-page th,
+app-root .page th {
+  background: #f8f9fc;
+  color: #596579;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+app-root .admin-page td,
+app-root .admin-page th,
+app-root .orders-page td,
+app-root .orders-page th,
+app-root .payments-page td,
+app-root .payments-page th,
+app-root .page td,
+app-root .page th {
+  border-bottom-color: #edf0f5;
+}
+
+app-root .admin-page tr:last-child td,
+app-root .orders-page tr:last-child td,
+app-root .payments-page tr:last-child td,
+app-root .page tr:last-child td {
+  border-bottom: 0;
+}
+
+app-root .admin-page tbody tr:hover,
+app-root .orders-page tbody tr:hover,
+app-root .payments-page tbody tr:hover,
+app-root .page tbody tr:hover {
+  background: #fafbfe;
+}
+
+app-root .admin-page .editor,
+app-root .orders-page .order-modal,
+app-root .page .panel,
+app-root .page .kpi {
+  border-color: var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+app-root .admin-page .editor {
+  padding: clamp(18px, 3vw, 30px);
+}
+
+app-root .page .panel {
+  padding: clamp(18px, 3vw, 26px);
+}
+
+app-root .admin-page .status,
+app-root .orders-page .status,
+app-root .payments-page .status,
+app-root .page .status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+app-root .admin-page .pagination,
+app-root .orders-page .pagination,
+app-root .payments-page .pagination,
+app-root .page .pagination {
+  color: var(--muted);
+}
+
+.auth-card .ant-input,
+.page-container .ant-input {
+  min-height: 44px;
+  border-radius: 9px;
+}
+
+.auth-card .ant-btn,
+.page-container .ant-btn {
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 650;
+}
+
+.ant-btn-primary {
+  background: var(--brand);
+  box-shadow: none;
+}
+
+.ant-btn-primary:not(:disabled):hover {
+  background: var(--brand-hover);
+}
+
+.ant-alert {
+  border-radius: 10px;
+}
+
+.ant-pagination .ant-pagination-item,
+.ant-pagination .ant-pagination-prev,
+.ant-pagination .ant-pagination-next {
+  border-radius: 8px;
+}
+
+@media (max-width: 760px) {
+  .page-container,
+  app-root .admin-page,
+  app-root .orders-page,
+  app-root .payments-page,
+  app-root .page {
+    padding: 28px 18px 40px;
   }
 
-  .product-image {
-    width: 100%;
-    height: 200px;
-    object-fit: cover;
-    background: #f0f0f0;
+  .product-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+    gap: 14px;
   }
 
-  .product-info {
-    padding: 16px;
+  .product-card .product-image {
+    height: 185px;
+  }
+}
+
+@media (max-width: 480px) {
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 
-  .product-name {
-    font-size: 16px;
-    font-weight: 500;
-    margin-bottom: 8px;
-    color: #262626;
+  .product-card {
+    border-radius: 12px;
   }
 
-  .product-price {
-    font-size: 18px;
-    font-weight: 600;
-    color: #1890ff;
+  .product-card .product-image {
+    height: 150px;
+  }
+
+  .product-card .product-info {
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

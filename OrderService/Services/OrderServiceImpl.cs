@@ -4,10 +4,10 @@ using MassTransit;
 using OrderService.Models;
 using OrderService.Models.Request;
 using OrderService.Models.Response;
-using OrderService.Repository.Interface;
-using OrderService.Services.Interface;
+using OrderService.Repository.Interfaces;
+using OrderService.Services.Interfaces;
 using OrderService.Specifications;
-using OrderService.Utils.Enum;
+using OrderService.Utils.Enums;
 using OrderService.Data;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
@@ -61,7 +61,7 @@ throw new CommonService.Exceptions.BadRequestException("An order must contain at
 if (request.ShippingFee < 0)
 throw new CommonService.Exceptions.BadRequestException("Shipping fee cannot be negative.");
 
-if (!System.Enum.IsDefined(typeof(PaymentMethod), request.PaymentMethod))
+if (!Enum.IsDefined(request.PaymentMethod))
 throw new CommonService.Exceptions.BadRequestException("Invalid payment method.");
 
 if (customerId == Guid.Empty)
@@ -192,7 +192,7 @@ $"ProductService response is missing required field '{propertyName}'.");
 }
     public async Task<OrderResponse> UpdateOrderStatusAsync(Guid orderId, OrderStatus newStatus)
     {
-        if (!System.Enum.IsDefined(typeof(OrderStatus), newStatus))
+        if (!Enum.IsDefined(newStatus))
             throw new CommonService.Exceptions.BadRequestException("Invalid order status.");
 
         await using var transaction = await _dbContext.Database.BeginTransactionAsync();

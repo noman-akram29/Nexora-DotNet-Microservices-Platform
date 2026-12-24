@@ -2,7 +2,7 @@
 using MassTransit.EntityFrameworkCoreIntegration;
 using Microsoft.EntityFrameworkCore;
 using OrderService.Models;
-using OrderService.Utils.Enum;
+using OrderService.Utils.Enums;
 
 namespace OrderService.Data
 {

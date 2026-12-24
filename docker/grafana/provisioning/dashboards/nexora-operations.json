@@ -70,8 +70,8 @@
                                    },
                        "targets":  [
                                        {
-                                           "legendFormat":  "{{service_name}}",
-                                           "expr":  "sum by (service_name) (rate(http_server_request_duration_seconds_count[5m]))",
+                                           "legendFormat":  "{{service}}",
+                                           "expr":  "sum by (service) (rate(http_server_request_duration_seconds_count[5m]))",
                                            "refId":  "A"
                                        }
                                    ],
@@ -92,8 +92,8 @@
                                    },
                        "targets":  [
                                        {
-                                           "legendFormat":  "{{service_name}}",
-                                           "expr":  "histogram_quantile(0.95, sum by (le, service_name) (rate(http_server_request_duration_seconds_bucket[5m])))",
+                                           "legendFormat":  "{{service}}",
+                                           "expr":  "histogram_quantile(0.95, sum by (le, service) (rate(http_server_request_duration_seconds_bucket[5m])))",
                                            "refId":  "A"
                                        }
                                    ],
@@ -114,8 +114,8 @@
                                    },
                        "targets":  [
                                        {
-                                           "legendFormat":  "{{service_name}}",
-                                           "expr":  "sum by (service_name) (rate(dotnet_exceptions_total[5m]))",
+                                           "legendFormat":  "{{service}}",
+                                           "expr":  "sum by (service) (rate(dotnet_exceptions_total[5m]))",
                                            "refId":  "A"
                                        }
                                    ],
@@ -137,7 +137,7 @@
                        "targets":  [
                                        {
                                            "refId":  "A",
-                                           "expr":  "{job=\"nexora-windows\"}"
+                                           "expr":  "{job=~\"nexora-windows|nexora-iis\"}"
                                        }
                                    ],
                        "datasource":  {
@@ -145,7 +145,7 @@
                                           "uid":  "loki"
                                       },
                        "type":  "logs",
-                       "title":  "Windows Service Logs"
+                       "title":  "Windows Service & IIS Access Logs"
                    },
                    {
                        "id":  6,

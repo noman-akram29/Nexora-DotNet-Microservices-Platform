@@ -1,10 +1,10 @@
 # Nexora .NET Microservices Platform
 
-A containerized e-commerce platform built with **.NET 10**, **Angular 21 (SSR)** and independently deployable backend services, taken from "runs on my machine" to a **production-style, observable stack**: hardened containers, a single-entry reverse proxy, health-driven startup, and metrics, logs and distributed traces with Prometheus, Loki, Tempo and Grafana.
+A containerized e-commerce platform built with **.NET 10**, **Angular 22 (SSR)** and independently deployable backend services, taken from "runs on my machine" to a **production-style, observable stack**: hardened containers, a single-entry reverse proxy, health-driven startup, and metrics, logs and distributed traces with Prometheus, Loki, Tempo and Grafana.
 
 This repository contains the Angular frontend, the API gateway, nine .NET services, the infrastructure definitions (Docker Compose, nginx, Prometheus, Loki, Alloy, Grafana), helper scripts and application smoke tests.
 
-> **Status:** the local/Docker platform and the observability stack (metrics, logs and traces) are complete. CI/CD, Kubernetes, GitOps, Terraform and AWS deployment are on the [roadmap](#roadmap). See [Production-readiness status](#production-readiness-status) for what is done and what is still open.
+> **Status:** the local/Docker platform and observability stack (metrics, logs and traces) are implemented. Azure DevOps YAML CI and IIS-targeted CD are now implemented; the CI pipeline and IIS CD deployment have both succeeded. Kubernetes, GitOps, Terraform and AWS deployment remain on the [roadmap](#roadmap). See [Production-readiness status](#production-readiness-status) for completed work and remaining items.
 
 ---
 
@@ -22,6 +22,7 @@ This repository contains the Angular frontend, the API gateway, nine .NET servic
 - [Container and edge design](#container-and-edge-design)
 - [Configuration reference](#configuration-reference)
 - [Run the services on the host (no app containers)](#run-the-services-on-the-host-no-app-containers)
+- [IIS hosting and Azure DevOps YAML deployment](#iis-hosting-and-azure-devops-yaml-deployment)
 - [Authentication and API](#authentication-and-api)
 - [Testing](#testing)
 - [Production-readiness status](#production-readiness-status)
@@ -152,7 +153,7 @@ Key design rules:
 | Object storage | MinIO (S3-compatible) |
 | Authentication | JWT Bearer, BCrypt |
 | Email | MailKit / MimeKit; Mailpit for local development |
-| Frontend | Angular 21 with SSR, NgRx, NG-ZORRO |
+| Frontend | Angular 22 with SSR, NgRx, NG-ZORRO |
 | Edge | nginx (unprivileged) |
 | Containers | Docker, Docker Compose v2 |
 | Metrics | OpenTelemetry (.NET) 1.21, Prometheus 3.16 |
@@ -170,11 +171,12 @@ Key design rules:
 ├── OrderService/  PaymentService/  ReportService/
 ├── NotificationService/  AggregatorService/
 ├── CommonService/                      # shared library (health + metrics extensions live here)
-├── nexora-frontend/                    # Angular 21 SSR app (Dockerfile, server.ts)
+├── nexora-frontend/                    # Angular 22 SSR app (Dockerfile, server.ts)
 ├── docker/
 │   ├── dotnet-service/Dockerfile       # one Dockerfile for every .NET service (--build-arg SERVICE=...)
 │   ├── migrations/Dockerfile           # EF migration bundles (one-shot jobs)
-│   ├── postgres/init/                  # creates the per-service databases and roles
+│   ├── postgres/init/                  # creates the per-service databases and roles on a fresh volume
+│   ├── postgres/reconcile-roles.sh     # reconciles service-role passwords on every Compose startup
 │   ├── edge/nginx.conf                 # reverse proxy rules
 │   ├── prometheus/prometheus.yml       # scrape targets
 │   ├── loki/loki-config.yml            # log store (7-day retention)
@@ -184,6 +186,8 @@ Key design rules:
 ├── docker-compose.yml                  # production-style stack (no host ports except the edge)
 ├── docker-compose.override.yml        # local-development ports (loaded automatically)
 ├── docker-compose.monitoring.yml       # observability overlay (Prometheus, Grafana, Loki, Alloy)
+├── azure-pipelines.yml                 # YAML CI: build, test, publish and sign the release artifact
+├── azure-pipelines-cd.yml              # YAML CD: verify artifact and deploy to Windows IIS
 ├── scripts/
 │   ├── set-dev-secrets.ps1 / .sh       # fills .NET user-secrets from .env
 │   └── run-local.ps1                   # builds once and starts all services on the host
@@ -201,7 +205,7 @@ Key design rules:
 
 - Docker Desktop with Docker Compose v2 (WSL2 backend on Windows). The core stack idles at roughly 2 GB and the observability overlay adds roughly 1 GB (measured before Tempo was added); allow **8 GB or more** for Docker
 - About **10 GB** of free disk for images and build cache
-- .NET 10 SDK (only for host builds) and Node.js 24 with **npm 11** (only for local frontend development; this matches the Docker image. `npm ci` fails on npm 10 because the lockfile is not in sync with it)
+- .NET 10 SDK (only for host builds) and Node.js 24.23.x with **npm 11** (only for local frontend development; this matches the Docker image. `npm ci` fails on npm 10 because the lockfile is not in sync with it)
 - PowerShell for the smoke-test and helper scripts
 
 ### 1. Configure the environment
@@ -220,7 +224,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-The first build takes several minutes. Startup is ordered by health: infrastructure, then six one-shot **migration jobs** (they exit with code 0), then the services, then the gateway, frontend and edge. Everything should reach `(healthy)` in about a minute.
+The first build takes several minutes. Startup is ordered by health: infrastructure, then the one-shot PostgreSQL role-reconciliation job, six one-shot **migration jobs** (they exit with code 0), then the services, gateway, frontend and edge. Everything should reach `(healthy)` in about a minute.
 
 Open **http://localhost:8088** (the edge proxy).
 
@@ -231,6 +235,8 @@ The observability stack is an overlay file. Passing `-f` disables Compose's auto
 ```powershell
 docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.monitoring.yml up -d --build
 ```
+
+The default scrape config, `prometheus.yml`, targets Windows/IIS services. To scrape the .NET containers instead, set `PROMETHEUS_CONFIG=prometheus.docker.yml` in `.env` and restart Prometheus; the Docker config uses Compose service names.
 
 To avoid typing this, set `COMPOSE_FILE` in your (untracked) `.env`:
 
@@ -296,7 +302,7 @@ Every .NET service exposes `GET /metrics` on its container port. Prometheus scra
 
 What is collected: HTTP server request rate/errors/latency, Kestrel, .NET runtime (GC, heap, thread pool, exceptions), outgoing HTTP, EF Core and Npgsql (`db_client_*`), MassTransit.
 
-Open **Status → Targets** in Prometheus: all 11 targets should be `UP`. Example queries (Prometheus or Grafana **Explore**):
+Open **Status → Targets** in Prometheus: all 15 configured targets should be `UP`, including all nine entries in the `dotnet` job and the Loki/Alloy monitoring targets. Example queries (Prometheus or Grafana **Explore**):
 
 | Signal | PromQL |
 |---|---|
@@ -309,6 +315,15 @@ Open **Status → Targets** in Prometheus: all 11 targets should be `UP`. Exampl
 ### Logs (Alloy + Loki)
 
 Services write **one JSON object per line** to stdout (including `TraceId`/`SpanId` in the scopes). **Alloy** discovers the project's containers through the Docker API, labels them (`service`, `container`, `level`, `environment`) and pushes them to **Loki**, which keeps 7 days. Health-probe and Prometheus-scrape request lines are dropped at the collector, and EF Core SQL commands log at `Warning` and above, so real events are not buried.
+
+Grafana provisions four dashboards in the **Nexora Operations** folder:
+
+- **Nexora Operations** — service availability, HTTP traffic/latency, exceptions, and Windows host metrics.
+- **Nexora Application Health** — .NET availability, request rate, 5xx ratio, p95 latency, and exceptions.
+- **Nexora Dependency Health** — Prometheus target health and RabbitMQ availability/backlog.
+- **Nexora Logs & Audit Triage** — application/IIS log search, auth/access-related text search, and error/denial trends. These are log-derived indicators, not a tamper-proof security audit trail.
+
+In IIS/Windows mode, Alloy tails application files matching `C:\ProgramData\Nexora\logs\<Service>\*.log` (for example `AuthService\service.log`) and IIS W3C access logs from Nexora's `W3SVC3`–`W3SVC12` site folders. IIS collection starts at each file's current end and ignores files older than 24 hours to avoid backfilling old access records. Before sending to Loki, it retains request path, client IP, method, status and duration, while omitting query strings, usernames, user-agent and referrer fields. Alloy does not capture Windows Event Log or automatically redirect IIS-hosted application output to files; configure app log output separately if you need runtime diagnostics in addition to IIS request logs. Set `NEXORA_WINDOWS_LOG_DIR` in `.env` to change the application log root, then recreate the updated monitoring services with `docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.monitoring.yml up -d --force-recreate prometheus alloy`. Use `docker compose ... logs alloy` and the Alloy UI at `http://localhost:12345` to check collection and delivery.
 
 In Grafana **Explore → Loki**:
 
@@ -361,7 +376,7 @@ docker compose exec alloy bash -c "exec 3<>/dev/tcp/tempo/3200 && printf 'GET /a
 
 ## Health checks
 
-Every .NET service exposes two endpoints (the gateway answers `/health/*` itself, before routing):
+Every .NET service exposes `/health/live` and `/health/ready`. The gateway answers these before Ocelot routing: `/health/live` checks only the gateway process, while `/health/ready` probes the unique downstream hosts in its Ocelot routes and returns HTTP 503 if any are unavailable.
 
 | Endpoint | Question | Used for |
 |---|---|---|
@@ -395,7 +410,7 @@ The readiness response is detailed JSON (including broker host and user). **Keep
 - `client_max_body_size 20m`, hidden version, baseline security headers.
 - Blocks `/metrics` and `/health` (and their sub-paths) by name; the edge's own `/healthz` stays available.
 
-**Frontend.** The production build calls a relative `/api/v1` (same origin, so no CORS). During server-side rendering, an HTTP interceptor sends `/api/*` calls straight to the gateway over the private network (`API_INTERNAL_URL`). HTML is served `no-cache`; only content-hashed assets are cached for a year. SSR renders only for hostnames listed in `NG_ALLOWED_HOSTS`. Products without an image show a bundled local placeholder instead of a third-party image host.
+**Frontend.** The production build calls a relative `/api/v1` (same origin, so no CORS). Static prerendering is disabled because product pages require live API data; requests are rendered at runtime instead. During server-side rendering, an HTTP interceptor sends `/api/*` calls straight to the gateway over the private network (`API_INTERNAL_URL`). HTML is served `no-cache`; only content-hashed assets are cached for a year. SSR renders only for hostnames listed in `NG_ALLOWED_HOSTS`. Products without an image show a bundled local placeholder instead of a third-party image host.
 
 ---
 
@@ -412,7 +427,7 @@ Set in `.env` (see `.env.example`). Names only; never commit values.
 | Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME` |
 | Admin bootstrap | `NEXORA_ADMIN_EMAIL`, `NEXORA_ADMIN_PASSWORD` |
 | Edge / frontend | `EDGE_PORT`, `NG_ALLOWED_HOSTS` |
-| Monitoring | `GRAFANA_ADMIN_PASSWORD` (required with the overlay), `GRAFANA_ADMIN_USER`, `PROMETHEUS_PORT`, `GRAFANA_PORT`, `ALLOY_PORT` |
+| Monitoring | `GRAFANA_ADMIN_PASSWORD` (required with the overlay), `GRAFANA_ADMIN_USER`, `PROMETHEUS_CONFIG`, `PROMETHEUS_PORT`, `GRAFANA_PORT`, `ALLOY_PORT` |
 | Tracing | `OTEL_EXPORTER_OTLP_ENDPOINT` (set to `http://tempo:4318` to export; unset = off), `OTEL_TRACES_SAMPLER_ARG` (sampling ratio, default `1.0`) |
 | Runtime | `ASPNETCORE_ENVIRONMENT` (defaults to `Production`; `Development` enables demo seeding and Swagger) |
 
@@ -446,6 +461,199 @@ npm start        # http://localhost:4200, calls the gateway on localhost:5000
 
 ---
 
+## IIS hosting and Azure DevOps YAML deployment
+
+Nexora supports two hosting modes:
+
+1. **Docker Compose application mode:** the frontend, gateway and .NET services run as containers behind the nginx edge proxy. This remains useful for local development and container-based testing.
+2. **IIS application mode (current Windows deployment):** IIS hosts the frontend site and the nine backend services. Docker is retained for infrastructure and monitoring; the application services are not deployed as Docker containers in this mode.
+
+### IIS application topology
+
+```mermaid
+flowchart TB
+    browser["Browser"] -->|"HTTPS"| iis["Windows IIS"]
+    iis -->|"Website / static browser assets"| angular["Angular frontend"]
+    angular -->|"SSR requests"| node["NexoraFrontend Windows service`nNode.js SSR :8101"]
+    browser -->|" /api/* "| gateway["ApiGateway :5000"]
+    node -->|"Server-side API calls"| gateway
+
+    gateway --> auth["AuthService :5017"]
+    gateway --> customer["CustomerService :5123"]
+    gateway --> product["ProductService :5165"]
+    gateway --> order["OrderService :5121"]
+    gateway --> payment["PaymentService :5205"]
+    gateway --> report["ReportService :5207"]
+    gateway --> notification["NotificationService :5081"]
+    gateway --> aggregator["AggregatorService :5190"]
+
+    subgraph docker["Docker infrastructure and monitoring"]
+      postgres[("PostgreSQL")]
+      redis[("Redis")]
+      rabbit[["RabbitMQ"]]
+      minio[("MinIO / S3-compatible storage")]
+      mailpit["Mailpit / SMTP"]
+      prometheus["Prometheus"]
+      loki["Loki"]
+      alloy["Grafana Alloy"]
+      tempo["Tempo"]
+      grafana["Grafana"]
+      exporter["Windows Exporter"]
+    end
+
+    auth --> postgres
+    customer --> postgres
+    product --> postgres
+    order --> postgres
+    payment --> postgres
+    report --> postgres
+    auth --> redis
+    product --> redis
+    product --> minio
+    customer --> minio
+    auth --> rabbit
+    order --> rabbit
+    payment --> rabbit
+    product --> rabbit
+    rabbit --> notification
+    notification --> mailpit
+
+    gateway -. metrics .-> prometheus
+    auth -. metrics .-> prometheus
+    customer -. metrics .-> prometheus
+    product -. metrics .-> prometheus
+    order -. metrics .-> prometheus
+    payment -. metrics .-> prometheus
+    report -. metrics .-> prometheus
+    notification -. metrics .-> prometheus
+    aggregator -. metrics .-> prometheus
+    exporter --> prometheus
+    alloy --> loki
+    tempo --> grafana
+    loki --> grafana
+    prometheus --> grafana
+```
+
+### IIS sites and application pools
+
+The CD deployment expects ten IIS sites and their corresponding application pools:
+
+| IIS site | Application pool |
+|---|---|
+| `Nexora` | `NexoraWebPool` |
+| `Nexora-AuthService` | `Nexora-AuthPool` |
+| `Nexora-CustomerService` | `Nexora-CustomerPool` |
+| `Nexora-ProductService` | `Nexora-ProductPool` |
+| `Nexora-OrderService` | `Nexora-OrderPool` |
+| `Nexora-PaymentService` | `Nexora-PaymentPool` |
+| `Nexora-ReportService` | `Nexora-ReportPool` |
+| `Nexora-NotificationService` | `Nexora-NotificationPool` |
+| `Nexora-AggregatorService` | `Nexora-AggregatorPool` |
+| `Nexora-ApiGateway` | `Nexora-ApiGatewayPool` |
+
+The nine backend services are deployed beneath `C:\inetpub\Nexora\Services`. The frontend browser assets are deployed to `C:\inetpub\Nexora\Static-Staging`.
+
+### Angular SSR hosting
+
+The frontend has separate static and server-side rendering deployment locations:
+
+| Component | Location / runtime |
+|---|---|
+| Browser assets | `C:\inetpub\Nexora\Static-Staging` |
+| SSR application | `C:\ProgramData\Nexora\FrontendSSR` |
+| Windows service | `NexoraFrontend` |
+| Process manager | NSSM |
+| NSSM application directory | `C:\ProgramData\Nexora\FrontendSSR` |
+| NSSM application parameters | `dist\server\server.mjs` |
+| Node.js executable | `C:\Program Files\nodejs\node.exe` |
+| SSR listener | `127.0.0.1:8101` |
+| SSR health endpoint | `http://127.0.0.1:8101/healthz` |
+
+IIS serves the website and routes application traffic. The `NexoraFrontend` Windows service runs the Node.js Angular SSR server from the deployed `dist\server\server.mjs` entrypoint. Server-side API requests use the internal API Gateway endpoint.
+
+### Docker responsibilities in IIS mode
+
+Docker continues to host the shared infrastructure and observability services:
+
+| Area | Components |
+|---|---|
+| Relational database | PostgreSQL 15 |
+| Cache | Redis 7 |
+| Messaging | RabbitMQ 3 |
+| Object/media storage | MinIO |
+| Local SMTP testing | Mailpit |
+| Metrics | Prometheus |
+| Logs | Grafana Alloy and Loki |
+| Distributed traces | OpenTelemetry and Tempo |
+| Dashboards | Grafana |
+| Windows host metrics | Windows Exporter |
+
+The monitoring configuration scrapes the Windows-hosted services through `host.docker.internal` and the configured service ports. Alloy reads application `.log` files and sanitized IIS W3C access logs through read-only bind mounts. IIS-hosted application output must be configured separately to get runtime diagnostics; Alloy does not read Windows Event Log or enable IIS stdout logging. Grafana brings metrics, logs and traces together. Alerting is intentionally not included in the current deployment scope.
+
+### Azure DevOps YAML CI/CD
+
+Two pipeline definitions implement the build and deployment workflow:
+
+| File | Responsibility |
+|---|---|
+| `azure-pipelines.yml` | CI: restore/build .NET, run unit tests, build Angular SSR, publish nine services, create and sign the release artifact |
+| `azure-pipelines-cd.yml` | CD: validate artifact, preflight IIS, deploy services/frontend/SSR, apply database and SMTP configuration, and verify application health |
+
+**CI workflow**
+
+1. Runs on the `feature/azure-devops-pipelines` branch using a Microsoft-hosted Windows agent.
+2. Restores and builds `MicroserviceShop.slnx`.
+3. Runs `tests/Nexora.UnitTests/Nexora.UnitTests.csproj`.
+4. Builds the Angular production SSR application using Node.js 24.23.x / npm 11.
+5. Publishes the nine backend services and frontend runtime files into the release layout.
+6. Creates `Nexora-CI.zip` and a package manifest containing the build identity, source revision and SHA256 package hash.
+7. Signs the exact manifest bytes using RSA-3072/SHA256 and publishes the ZIP, manifest, signature and public key as the `Nexora-CI` artifact.
+
+The CD pipeline validates the package hash and RSA signature against the pinned public-key fingerprint before deployment. This detects package corruption or an artifact that was not signed by the expected release key.
+
+**CD workflow**
+
+1. Is manually started; it does not automatically deploy on a source commit.
+2. Downloads the `Nexora-CI` artifact from the `Nexora-CI-YAML` pipeline resource.
+3. Verifies the package structure, manifest, source/build identity, SHA256 hash and RSA signature.
+4. Checks the deployment agent identity, IIS sites/pools, required directories and deployment inputs.
+5. Deploys the nine service packages and frontend browser files.
+6. Deploys the Angular SSR runtime to the existing `NexoraFrontend` NSSM service.
+7. Applies database connection settings and the ProductService downstream URL to the relevant IIS service configurations.
+8. Applies SMTP settings to NotificationService.
+9. Runs IIS diagnostics and application health checks.
+
+The CD pipeline targets the Azure DevOps environment `Nexora-IIS-Deployment` and variable group `Nexora-IIS-CD-Production`. The IIS agent pool is selected through `NEXORA_IIS_AGENT_POOL`. Secret values are supplied through the variable group and are not written to the README or pipeline output.
+
+The variable group must define `NEXORA_SMTP_HOST`, `NEXORA_SMTP_PORT`, `NEXORA_SMTP_SECURITY`, and `NEXORA_SMTP_FROM_EMAIL`. If the SMTP provider requires authentication, also define `NEXORA_SMTP_USERNAME` and `NEXORA_SMTP_PASSWORD` as secret variables; configure both or neither. CD maps these values to the `Smtp__*` environment keys consumed by NotificationService.
+
+**Deployment verification endpoints**
+
+| Component | Health endpoint |
+|---|---|
+| AuthService | `http://127.0.0.1:5017/health/live` |
+| CustomerService | `http://127.0.0.1:5123/health/live` |
+| ProductService | `http://127.0.0.1:5165/health/live` |
+| OrderService | `http://127.0.0.1:5121/health/live` |
+| PaymentService | `http://127.0.0.1:5205/health/live` |
+| NotificationService | `http://127.0.0.1:5081/health/live` |
+| AggregatorService | `http://127.0.0.1:5190/health/live` |
+| ReportService | `http://127.0.0.1:5207/health/live` |
+| ApiGateway | `http://127.0.0.1:5000/health/live` |
+| Frontend SSR process | `http://127.0.0.1:8101/healthz` |
+| Public website | `https://nexora.local/` |
+| Products API through IIS | `https://nexora.local/api/v1/products` |
+
+**Current delivery status:** the YAML CI pipeline has succeeded, and the YAML CD deployment to IIS has completed successfully. These are the latest user-confirmed pipeline outcomes. A successful pipeline run confirms the pipeline tasks and configured health checks completed; it does not by itself certify load capacity, disaster recovery, security compliance or every business workflow.
+
+### Related pipeline files
+
+- [Azure DevOps CI YAML](azure-pipelines.yml)
+- [Azure DevOps CD YAML](azure-pipelines-cd.yml)
+- [Docker infrastructure](docker-compose.yml)
+- [Docker local-development overrides](docker-compose.override.yml)
+- [Docker monitoring overlay](docker-compose.monitoring.yml)
+
 ## Authentication and API
 
 Through the edge, the API base URL is `http://localhost:8088/api/v1` (direct gateway: `http://localhost:5000/api/v1`).
@@ -460,7 +668,15 @@ A Postman collection is in the repository root and `1.docs/`.
 
 ## Testing
 
-`Nexora_Smoke_tests.ps1` runs non-destructive checks: frontend routes, gateway reachability, unauthenticated protection, and ADMIN (and optionally USER) API access. `Nexora_Smoke_tests.md` is the manual checklist.
+The solution includes the `Nexora.UnitTests` project. Run its unit and regression tests with:
+
+```powershell
+dotnet test MicroserviceShop.slnx
+```
+
+`Nexora_Smoke_tests.ps1` separately runs non-destructive checks: frontend routes, gateway reachability, unauthenticated protection, and ADMIN (and optionally USER) API access. `Nexora_Smoke_tests.md` is the manual checklist.
+
+The frontend has no configured unit-test target; validate its dependencies and production SSR build with `npm ci` and `npm run build` from `nexora-frontend`.
 
 ```powershell
 # Everything through the edge (UI and API from one origin)
@@ -472,7 +688,7 @@ A Postman collection is in the repository root and `1.docs/`.
 
 On Windows PowerShell you may need `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first. Reports go to `test-results/` (ignored by Git); passwords and tokens are never written to them.
 
-There are currently **no automated unit tests** (see the status table). The smoke tests are the only automated gate.
+The Azure DevOps CI pipeline runs the .NET unit-test project as part of the build. The PowerShell smoke tests remain separate runtime checks against a running application; they are not a substitute for the pipeline's build-time tests.
 
 ---
 
@@ -493,7 +709,7 @@ There are currently **no automated unit tests** (see the status table). The smok
 | Area | Item |
 |---|---|
 | Security | No rate limiting yet (planned at the edge for login/register/OTP); gateway CORS is hard-coded to localhost origins (now unneeded for same-origin, to be made configurable); all services share one symmetric JWT secret (asymmetric signing planned); refresh endpoint is a `GET`; services fall back to `guest/guest` RabbitMQ credentials if the settings are missing instead of failing |
-| Delivery | No CI/CD pipeline yet; no unit/integration tests; no dependency or image scanning |
+| Delivery | YAML CI/CD is implemented for signed artifact creation and IIS deployment. Dependency and image scanning are not yet part of this pipeline |
 | Images | Third-party image tags are not yet pinned to digests; MinIO image is a community fork (S3 replaces it in AWS) |
 | Frontend | Unknown URLs return HTTP 200 ("soft 404"); `npm ci` fails on npm 10 (lockfile not in sync), so use Node 24 / npm 11 |
 | Data | Startup seeding of the admin user runs in every replica (move to a job); demo data is Development-only; `1.docs/SeedData.sql` is a legacy manual script that targets old database names and truncates tables |
@@ -515,7 +731,7 @@ There are currently **no automated unit tests** (see the status table). The smok
 | 3.4 | Distributed tracing (Tempo) | Done |
 | 3.5 | Alerting (Alertmanager; email locally, SNS in AWS) | Next |
 | 3.6 | Dashboards as code; Postgres, Redis and nginx exporters | Planned |
-| 4 | CI/CD with Azure DevOps (Classic, then YAML) | Planned |
+| 4 | Azure DevOps YAML CI and IIS-targeted CD | Done |
 | 5 | CI/CD with Jenkins | Planned |
 | 6 | Kubernetes locally (manifests, then Helm/Kustomize, probes, HPA) | Planned |
 | 7 | GitOps with Argo CD | Planned |
@@ -534,7 +750,7 @@ There are currently **no automated unit tests** (see the status table). The smok
 | Compose says `no such service: prometheus` | The monitoring overlay is not in the loaded file list. Use the three `-f` flags or set `COMPOSE_FILE` in `.env`. An undefined PowerShell splat variable silently expands to nothing |
 | Services start in `Development` mode unexpectedly | A shell-level `ASPNETCORE_ENVIRONMENT` overrides `.env`. Clear it: `Remove-Item Env:ASPNETCORE_ENVIRONMENT` |
 | Shop is empty after a fresh start | Expected in Production mode: demo data is Development-only (see [Demo data](#4-demo-data)) |
-| `password authentication failed` | The PostgreSQL init script runs only on a **new** volume. If `.env` passwords changed afterwards, restore the old values or recreate the volume (destroys data) |
+| `password authentication failed` | The `postgres-credentials` one-shot job reconciles service-role passwords on Compose startup without recreating the volume. If `POSTGRES_PASSWORD` changed for an existing volume, update the PostgreSQL `postgres` role using its current password before changing the `.env` value. |
 | `PendingModelChangesWarning` from a migration job | The EF model and the migration snapshot disagree (for example, seed data edited in one place only). Make them identical and add a migration if the model really changed |
 | Parallel build fails with `Could not find file ... .nuget/packages` | Shared NuGet cache race; the Dockerfile uses `sharing=locked` to prevent it |
 | A container is `unhealthy` but works | The healthcheck tool may be missing from the image (Loki and Tempo are distroless; they have no container healthcheck by design) |

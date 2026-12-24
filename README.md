@@ -616,6 +616,8 @@ The CD pipeline validates the package hash and RSA signature against the pinned 
 
 The CD pipeline targets the Azure DevOps environment `Nexora-IIS-Deployment` and variable group `Nexora-IIS-CD-Production`. The IIS agent pool is selected through `NEXORA_IIS_AGENT_POOL`. Secret values are supplied through the variable group and are not written to the README or pipeline output.
 
+The variable group must define `NEXORA_SMTP_HOST`, `NEXORA_SMTP_PORT`, `NEXORA_SMTP_SECURITY`, and `NEXORA_SMTP_FROM_EMAIL`. If the SMTP provider requires authentication, also define `NEXORA_SMTP_USERNAME` and `NEXORA_SMTP_PASSWORD` as secret variables; configure both or neither. CD maps these values to the `Smtp__*` environment keys consumed by NotificationService.
+
 **Deployment verification endpoints**
 
 | Component | Health endpoint |

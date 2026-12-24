@@ -167,6 +167,15 @@ stages:
                   $value = [Environment]::GetEnvironmentVariable($name)
                   if ([string]::IsNullOrWhiteSpace($value)) { throw "Required deployment variable is missing: $name" }
                 }
+                $smtpUsername = [Environment]::GetEnvironmentVariable('NEXORA_SMTP_USERNAME')
+                $smtpPassword = [Environment]::GetEnvironmentVariable('NEXORA_SMTP_PASSWORD')
+                $undefinedSmtpUsername = '$(' + 'NEXORA_SMTP_USERNAME' + ')'
+                $undefinedSmtpPassword = '$(' + 'NEXORA_SMTP_PASSWORD' + ')'
+                if ($smtpUsername -ceq $undefinedSmtpUsername) { $smtpUsername = '' }
+                if ($smtpPassword -ceq $undefinedSmtpPassword) { $smtpPassword = '' }
+                if ([string]::IsNullOrWhiteSpace($smtpUsername) -ne [string]::IsNullOrWhiteSpace($smtpPassword)) {
+                  throw 'NEXORA_SMTP_USERNAME and NEXORA_SMTP_PASSWORD must both be configured or both be empty.'
+                }
                 if (-not (Test-Path '$(NexoraPackageRoot)\services')) { throw 'Validated package services folder is unavailable' }
                 if (-not (Test-Path '$(NexoraPackageRoot)\frontend\dist\server\server.mjs')) { throw 'Validated frontend SSR entry is unavailable' }
                 Write-Host 'Deployment input audit passed; secret values were not displayed.'
@@ -184,6 +193,8 @@ stages:
               NEXORA_SMTP_PORT: $(NEXORA_SMTP_PORT)
               NEXORA_SMTP_SECURITY: $(NEXORA_SMTP_SECURITY)
               NEXORA_SMTP_FROM_EMAIL: $(NEXORA_SMTP_FROM_EMAIL)
+              NEXORA_SMTP_USERNAME: $(NEXORA_SMTP_USERNAME)
+              NEXORA_SMTP_PASSWORD: $(NEXORA_SMTP_PASSWORD)
 
           - task: PowerShell@2
             displayName: Deploy Nexora services and static frontend to IIS
@@ -450,21 +461,41 @@ stages:
                   [void]$aspNetCore.AppendChild($envs)
                   Write-Host 'Created missing ASP.NET Core environmentVariables element in NotificationService web.config'
                 }
+                $smtpUsername = $env:NEXORA_SMTP_USERNAME
+                $smtpPassword = $env:NEXORA_SMTP_PASSWORD
+                $undefinedSmtpUsername = '$(' + 'NEXORA_SMTP_USERNAME' + ')'
+                $undefinedSmtpPassword = '$(' + 'NEXORA_SMTP_PASSWORD' + ')'
+                if ($smtpUsername -ceq $undefinedSmtpUsername) { $smtpUsername = '' }
+                if ($smtpPassword -ceq $undefinedSmtpPassword) { $smtpPassword = '' }
+                if ([string]::IsNullOrWhiteSpace($smtpUsername) -ne [string]::IsNullOrWhiteSpace($smtpPassword)) {
+                  throw 'NEXORA_SMTP_USERNAME and NEXORA_SMTP_PASSWORD must both be configured or both be empty.'
+                }
                 $values = @{
-                  'NEXORA_SMTP_HOST' = '$(NEXORA_SMTP_HOST)'
-                  'NEXORA_SMTP_PORT' = '$(NEXORA_SMTP_PORT)'
-                  'NEXORA_SMTP_SECURITY' = '$(NEXORA_SMTP_SECURITY)'
-                  'NEXORA_SMTP_FROM_EMAIL' = '$(NEXORA_SMTP_FROM_EMAIL)'
+                  'Smtp__Host' = $env:NEXORA_SMTP_HOST
+                  'Smtp__Port' = $env:NEXORA_SMTP_PORT
+                  'Smtp__Security' = $env:NEXORA_SMTP_SECURITY
+                  'Smtp__FromEmail' = $env:NEXORA_SMTP_FROM_EMAIL
+                }
+                if (-not [string]::IsNullOrWhiteSpace($smtpUsername)) {
+                  $values['Smtp__Username'] = $smtpUsername
+                  $values['Smtp__Password'] = $smtpPassword
                 }
                 foreach ($key in $values.Keys) {
-                  if ([string]::IsNullOrWhiteSpace([string]$values[$key])) { throw "Missing SMTP setting: $key" }
+                  if ([string]::IsNullOrWhiteSpace([string]$values[$key])) { throw "Missing SMTP setting for .NET configuration key: $key" }
                   $node = $envs.SelectSingleNode("environmentVariable[@name='$key']")
                   if (-not $node) { $node = $xml.CreateElement('environmentVariable'); $node.SetAttribute('name',$key); [void]$envs.AppendChild($node) }
                   $node.SetAttribute('value',[string]$values[$key])
                 }
                 $xml.Save($web)
                 Restart-WebAppPool -Name 'Nexora-NotificationPool'
-                Write-Host 'NotificationService SMTP settings applied.'
+                Write-Host 'NotificationService SMTP settings applied using .NET configuration environment keys.'
+            env:
+              NEXORA_SMTP_HOST: $(NEXORA_SMTP_HOST)
+              NEXORA_SMTP_PORT: $(NEXORA_SMTP_PORT)
+              NEXORA_SMTP_SECURITY: $(NEXORA_SMTP_SECURITY)
+              NEXORA_SMTP_FROM_EMAIL: $(NEXORA_SMTP_FROM_EMAIL)
+              NEXORA_SMTP_USERNAME: $(NEXORA_SMTP_USERNAME)
+              NEXORA_SMTP_PASSWORD: $(NEXORA_SMTP_PASSWORD)
 
           - task: PowerShell@2
             displayName: Diagnose IIS state (read-only)

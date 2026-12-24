@@ -1,7 +1,7 @@
 trigger:
   branches:
     include:
-      - feature/azure-devops-pipelines
+      - feature/frontend-improvements
 
 pr: none
 

@@ -1,0 +1,41 @@
+loki.source.windowsevent "application" {
+  eventlog_name = "Application"
+  xpath_query   = "*[System[(Level=1 or Level=2 or Level=3)]]"
+  bookmark_path = "C:/ProgramData/GrafanaLabs/Alloy/bookmarks/nexora-application.xml"
+
+  exclude_event_data = true
+  exclude_user_data  = true
+  use_incoming_timestamp = true
+
+  labels = {
+    channel = "Application",
+    job     = "nexora-windows-events",
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.source.windowsevent "system" {
+  eventlog_name = "System"
+  xpath_query   = "*[System[(Level=1 or Level=2 or Level=3)]]"
+  bookmark_path = "C:/ProgramData/GrafanaLabs/Alloy/bookmarks/nexora-system.xml"
+
+  exclude_event_data = true
+  exclude_user_data  = true
+  use_incoming_timestamp = true
+
+  labels = {
+    channel = "System",
+    job     = "nexora-windows-events",
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://127.0.0.1:13100/loki/api/v1/push"
+  }
+
+  external_labels = { environment = "iis" }
+}

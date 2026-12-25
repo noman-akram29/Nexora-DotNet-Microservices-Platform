@@ -91,10 +91,10 @@ loki.source.file "windows_nexora" {
 }
 
 // 7) IIS W3C access logs provide request visibility for the IIS-hosted Windows services.
-//    Only collect Nexora's W3SVC3-12 sites; start at the current end to avoid importing old history.
+//    Only collect Nexora's W3SVC2-11 sites; start at the current end to avoid importing old history.
 local.file_match "nexora_iis" {
   path_targets = [
-    { "__path__" = "/var/log/iis/W3SVC{3,4,5,6,7,8,9,10,11,12}/*.log", "service" = "iis", "job" = "nexora-iis" },
+    { "__path__" = "/var/log/iis/W3SVC{2,3,4,5,6,7,8,9,10,11}/*.log", "service" = "iis", "job" = "nexora-iis" },
   ]
   ignore_older_than = "24h"
   sync_period = "5s"

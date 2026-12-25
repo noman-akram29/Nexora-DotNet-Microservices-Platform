@@ -92,6 +92,8 @@ services:
       - loki_data:/loki
     networks:
       - microservice_network
+    ports:
+      - "127.0.0.1:13100:3100"
     cap_drop:
       - ALL
     security_opt:

@@ -431,7 +431,7 @@
   "style": "dark",
   "tags": [
     "windows",
-    "windows-exporter",
+    "performance-counters",
     "nexora"
   ],
   "templating": {
@@ -482,7 +482,7 @@
     ]
   },
   "timezone": "browser",
-  "title": "Windows Exporter Dashboard",
+  "title": "Nexora Windows Performance Counters",
   "uid": "IV0hu1m7z",
   "version": 2
 }

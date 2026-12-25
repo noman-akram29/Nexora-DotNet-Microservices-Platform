@@ -285,6 +285,7 @@ All host ports are bound to `127.0.0.1` only.
 | MinIO API / console | http://localhost:9000 / http://localhost:9001 | Dev override only |
 | Prometheus | http://localhost:9090 | Monitoring overlay |
 | Grafana | http://localhost:3030 | Monitoring overlay; user `admin`, password from `.env` |
+| Loki (host collector only) | http://localhost:13100 | Loopback-only push endpoint for the native Windows Event Log collector |
 | Alloy UI | http://localhost:12345 | Monitoring overlay; shows the log pipeline graph |
 | Tempo | not published | Private network only: query API `tempo:3200`, OTLP `tempo:4317` (gRPC) and `tempo:4318` (HTTP). Use it through Grafana |
 
@@ -316,21 +317,39 @@ Open **Status → Targets** in Prometheus: all 15 configured targets should be `
 
 Services write **one JSON object per line** to stdout (including `TraceId`/`SpanId` in the scopes). **Alloy** discovers the project's containers through the Docker API, labels them (`service`, `container`, `level`, `environment`) and pushes them to **Loki**, which keeps 7 days. Health-probe and Prometheus-scrape request lines are dropped at the collector, and EF Core SQL commands log at `Warning` and above, so real events are not buried.
 
-Grafana provisions five dashboards in the **Nexora Operations** folder:
+Grafana provisions ten dashboards in the **Nexora Operations** folder:
 
 - **Nexora Operations** — service availability, HTTP traffic/latency, exceptions, and Windows host metrics.
 - **Nexora Application Health** — .NET availability, request rate, 5xx ratio, p95 latency, and exceptions.
 - **Nexora Dependency Health** — Prometheus target health and RabbitMQ availability/backlog.
 - **Nexora Logs & Audit Triage** — application/IIS log search, auth/access-related text search, error/denial trends, and sanitized IIS Failed Request Tracing summaries. These are log-derived indicators, not a tamper-proof security audit trail.
-- **Windows Exporter Dashboard** — Windows uptime, CPU, physical memory, disk, network, service states, and exporter scrape health using the metrics exposed by the installed `windows_exporter`.
+- **Nexora IIS Request Logs** — IIS W3C request lines plus 4xx/5xx trends.
+- **Nexora Application Logs** — per-service log volume, error/exception trends, and searchable application events.
+- **Nexora Windows Event Viewer** — Windows Application and System warnings/errors from a native host Alloy service.
+- **Nexora IIS Failed Request Tracing** — FREB status/failure trends and sanitized request trace summaries.
+- **Nexora Windows Performance Counters** — Windows uptime, CPU, memory, disk, network, service states, and exporter scrape health from `windows_exporter`.
+- **Nexora Production Troubleshooting** — a guided sequence linking symptoms to IIS logs, Event Viewer, FREB, application logs, performance counters, and root-cause correlation.
 
-In IIS/Windows mode, Alloy tails application files matching `C:\ProgramData\Nexora\logs\<Service>\*.log` (for example `AuthService\service.log`) and IIS W3C access logs from Nexora's `W3SVC3`–`W3SVC12` site folders. IIS collection starts at each file's current end and ignores files older than 24 hours to avoid backfilling old access records. Before sending W3C logs to Loki, it retains request path, client IP, method, status and duration, while omitting query strings, usernames, user-agent and referrer fields.
+In IIS/Windows mode, the container Alloy collector tails application files matching `C:\ProgramData\Nexora\logs\<Service>\*.log` (for example `AuthService\service.log`) and IIS W3C access logs from Nexora's `W3SVC2`–`W3SVC11` site folders. IIS collection starts at each file's current end and ignores files older than 24 hours to avoid backfilling old access records. Before sending W3C logs to Loki, it retains request path, client IP, method, status and duration, while omitting query strings, usernames, user-agent and referrer fields.
+
+For **Windows Event Viewer**, the Dockerized Alloy process cannot read the Windows host's Event Log API. Install the native Windows Alloy service and use [`docker\alloy\windows-eventlog.alloy`](docker/alloy/windows-eventlog.alloy) to collect warning/error/critical events from the Application and System channels. The native collector sends to Loki at `127.0.0.1:13100`; the monitoring overlay binds that endpoint to loopback only. Install and configure it from elevated PowerShell:
+
+```powershell
+winget install GrafanaLabs.Alloy
+New-Item -ItemType Directory -Force -Path 'C:\ProgramData\GrafanaLabs\Alloy\bookmarks' | Out-Null
+Copy-Item .\docker\alloy\windows-eventlog.alloy `
+  "$env:ProgramFiles\GrafanaLabs\Alloy\config.alloy" -Force
+Restart-Service -Name Alloy
+Get-Service -Name Alloy
+```
+
+If native Alloy is already installed with another configuration, merge the two `loki.source.windowsevent` components and Loki writer into that configuration rather than replacing it. The source excludes structured `EventData` and `UserData`, but includes rendered event messages, which can still contain sensitive details; restrict Grafana access and keep the Loki listener loopback-only.
 
 **IIS Failed Request Tracing (FREB)** is collected separately when enabled on IIS. On Windows Server, install the tracing feature with `Install-WindowsFeature Web-Http-Tracing` (on Windows client editions, enable **IIS > World Wide Web Services > Health and Diagnostics > Tracing** in Windows Features). In IIS Manager, enable **Failed Request Tracing** on each Nexora site you want to diagnose, then add a rule for status codes `500-599`; select the `WWW Server` provider and the `RequestNotifications`, `Module`, and `Rewrite` areas at `Verbose` level. Keep the trace count/size bounded and restrict access to the raw files under `C:\inetpub\logs\FailedReqLogFiles`.
 
 The monitoring overlay mounts that directory read-only. Alloy reads recent XML files from W3SVC site IDs 2-11 (edit the glob in `docker\alloy\config.alloy` if your IIS site IDs differ), then sends only a sanitized summary to Loki: status, trigger status, method, path without query string, failure reason, duration, and site ID. Raw XML, usernames, request headers, and query strings are not sent to Loki. The **Nexora Logs & Audit Triage** dashboard includes FREB counts and sanitized event details. No events appear until IIS FREB is enabled and a request matches a configured tracing rule.
 
-Alloy does not capture Windows Event Log or automatically redirect IIS-hosted application output to files; configure app log output separately if runtime diagnostics are needed in addition to request and FREB logs. Set `NEXORA_WINDOWS_LOG_DIR` in `.env` to change the application log root, then recreate the updated monitoring services with `docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.monitoring.yml up -d --force-recreate prometheus alloy`. Use `docker compose ... logs alloy` and the Alloy UI at `http://localhost:12345` to check collection and delivery.
+The container Alloy collector does not automatically redirect IIS-hosted application output to files; configure app log output separately if runtime diagnostics are needed in addition to request and FREB logs. Set `NEXORA_WINDOWS_LOG_DIR` in `.env` to change the application log root, then recreate the updated monitoring services with `docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.monitoring.yml up -d --force-recreate loki grafana alloy`. Use `docker compose ... logs alloy`, the native **Alloy** Windows Service status, and the Alloy UI at `http://localhost:12345` to check collection and delivery.
 
 In Grafana **Explore → Loki**:
 

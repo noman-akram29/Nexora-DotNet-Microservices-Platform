@@ -8,6 +8,7 @@ using OrderService.Services;
 using OrderService.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("OrderService");
 
 // =========================================================
 // DATABASE

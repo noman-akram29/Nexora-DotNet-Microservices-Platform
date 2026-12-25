@@ -16,6 +16,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("AuthService");
 
 // Database
 builder.Services.AddDbContext<AuthDbContext>(options =>

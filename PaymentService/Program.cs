@@ -9,6 +9,7 @@ using PaymentService.Services;
 using PaymentService.Services.Interface;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("PaymentService");
 
 // =========================================================
 // DATABASE

@@ -330,12 +330,12 @@ Grafana provisions ten dashboards in the **Nexora Operations** folder:
 - **Nexora Windows Performance Counters** — Windows uptime, CPU, memory, disk, network, service states, and exporter scrape health from `windows_exporter`.
 - **Nexora Production Troubleshooting** — a guided sequence linking symptoms to IIS logs, Event Viewer, FREB, application logs, performance counters, and root-cause correlation.
 
-In IIS/Windows mode, the container Alloy collector tails application files matching `C:\ProgramData\Nexora\logs\<Service>\*.log` (for example `AuthService\service.log`) and IIS W3C access logs from Nexora's `W3SVC2`–`W3SVC11` site folders. IIS collection starts at each file's current end and ignores files older than 24 hours to avoid backfilling old access records. Before sending W3C logs to Loki, it retains request path, client IP, method, status and duration, while omitting query strings, usernames, user-agent and referrer fields.
+In IIS/Windows mode, the container Alloy collector tails application files matching `C:\ProgramData\Nexora\logs\<Service>\*.log` and IIS W3C access logs from Nexora's `W3SVC2`–`W3SVC11` site folders. The .NET services write structured JSON at `Information` and above to `service-*.log`; files roll daily or at 10 MiB and expire after seven days (with a 14-file safety cap per service). The CD pipeline creates each service directory and grants its matching IIS application-pool identity Modify access to that service's directory. The `NexoraFrontend` NSSM service writes timestamped stdout/stderr logs with 10 MiB rotation. IIS collection starts at each file's current end and ignores files older than 24 hours to avoid backfilling old access records. Before sending W3C logs to Loki, it retains request path, client IP, method, status and duration, while omitting query strings, usernames, user-agent and referrer fields.
 
 For **Windows Event Viewer**, the Dockerized Alloy process cannot read the Windows host's Event Log API. Install the native Windows Alloy service and use [`docker\alloy\windows-eventlog.alloy`](docker/alloy/windows-eventlog.alloy) to collect warning/error/critical events from the Application and System channels. The native collector sends to Loki at `127.0.0.1:13100`; the monitoring overlay binds that endpoint to loopback only. Install and configure it from elevated PowerShell:
 
 ```powershell
-winget install GrafanaLabs.Alloy
+winget install --id GrafanaLabs.Alloy --exact --source winget --accept-source-agreements --accept-package-agreements
 New-Item -ItemType Directory -Force -Path 'C:\ProgramData\GrafanaLabs\Alloy\bookmarks' | Out-Null
 Copy-Item .\docker\alloy\windows-eventlog.alloy `
   "$env:ProgramFiles\GrafanaLabs\Alloy\config.alloy" -Force
@@ -349,16 +349,16 @@ If native Alloy is already installed with another configuration, merge the two `
 
 The monitoring overlay mounts that directory read-only. Alloy reads recent XML files from W3SVC site IDs 2-11 (edit the glob in `docker\alloy\config.alloy` if your IIS site IDs differ), then sends only a sanitized summary to Loki: status, trigger status, method, path without query string, failure reason, duration, and site ID. Raw XML, usernames, request headers, and query strings are not sent to Loki. The **Nexora Logs & Audit Triage** dashboard includes FREB counts and sanitized event details. No events appear until IIS FREB is enabled and a request matches a configured tracing rule.
 
-The container Alloy collector does not automatically redirect IIS-hosted application output to files; configure app log output separately if runtime diagnostics are needed in addition to request and FREB logs. Set `NEXORA_WINDOWS_LOG_DIR` in `.env` to change the application log root, then recreate the updated monitoring services with `docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.monitoring.yml up -d --force-recreate loki grafana alloy`. Use `docker compose ... logs alloy`, the native **Alloy** Windows Service status, and the Alloy UI at `http://localhost:12345` to check collection and delivery.
+The default IIS application log root is `C:\ProgramData\Nexora\logs`. To override it, set `NEXORA_WINDOWS_LOG_DIR` as a machine environment variable for IIS and set the same value in `.env` for Alloy's read-only bind mount; recycle the application pools and recreate the monitoring services after changing the path. On Docker deployments, Alloy collects service JSON logs directly from container stdout/stderr. Use `docker compose ... logs alloy`, the native **Alloy** Windows Service status, and the Alloy UI at `http://localhost:12345` to check collection and delivery.
 
 In Grafana **Explore → Loki**:
 
 | Goal | LogQL |
 |---|---|
 | Everything from one service | `{service="authservice"}` |
-| Warnings from a service | `{service="authservice"} \| json \| LogLevel="Warning"` |
+| Warnings from a service | `{service=~"(?i)authservice", level="Warning"}` |
 | Text search across all services | `{service=~".+"} \|= "error"` |
-| Error count per service (log-based metric) | `sum by (service) (count_over_time({service=~".+"} \| json \| LogLevel="Error" [5m]))` |
+| Error count per service (log-based metric) | `sum by (service) (count_over_time({service=~".+", level="Error"} [5m]))` |
 
 Keep labels **low-cardinality** (service, level). Search everything else at query time with `| json`.
 
@@ -614,7 +614,7 @@ Docker continues to host the shared infrastructure and observability services:
 | Dashboards | Grafana |
 | Windows host metrics | Windows Exporter |
 
-The monitoring configuration scrapes the Windows-hosted services through `host.docker.internal` and the configured service ports. Alloy reads application `.log` files and sanitized IIS W3C access logs through read-only bind mounts. IIS-hosted application output must be configured separately to get runtime diagnostics; Alloy does not read Windows Event Log or enable IIS stdout logging. Grafana brings metrics, logs and traces together. Alerting is intentionally not included in the current deployment scope.
+The monitoring configuration scrapes the Windows-hosted services through `host.docker.internal` and the configured service ports. Alloy reads application `.log` files and sanitized IIS W3C access logs through read-only bind mounts. Native Alloy is still required for Windows Event Log collection, and IIS Failed Request Tracing must be enabled per site; the Docker Alloy container cannot replace either host feature. Grafana brings metrics, logs and traces together. Alerting is intentionally not included in the current deployment scope.
 
 ### Azure DevOps YAML CI/CD
 

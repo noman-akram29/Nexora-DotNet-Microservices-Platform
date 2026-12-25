@@ -33,13 +33,13 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "sum by (service) (count_over_time({service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\"}[5m]))",
-          "legendFormat": "{{service}}",
+          "expr": "sum by (service, level) (count_over_time({service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\"}[5m]))",
+          "legendFormat": "{{service}} / {{level}}",
           "queryType": "range",
           "refId": "A"
         }
       ],
-      "title": "Application Log Events / 5m",
+      "title": "Application Log Events by Level / 5m",
       "type": "timeseries"
     },
     {
@@ -67,13 +67,13 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "sum by (service) (count_over_time({service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\"} |~ \"(?i)(error|exception|critical|failed|timeout|refused|denied)\" [5m]))",
+          "expr": "sum by (service) (count_over_time({service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\", level=~\"Warning|Error|Fatal\"}[5m]))",
           "legendFormat": "{{service}}",
           "queryType": "range",
           "refId": "A"
         }
       ],
-      "title": "Error and Failure Events / 5m",
+      "title": "Structured Warning/Error Events / 5m",
       "type": "timeseries"
     },
     {
@@ -100,7 +100,7 @@
       },
       "targets": [
         {
-          "expr": "{service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\"} |~ \"(?i)(error|exception|critical|failed|timeout|refused|denied)\"",
+          "expr": "{service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\"} |~ \"(?i)(error|exception|fatal)\"",
           "queryType": "range",
           "refId": "A"
         }

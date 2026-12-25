@@ -7,6 +7,7 @@ using CommonService.Extensions;
 using CommonService.Filters;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("AggregatorService");
 
 builder.Services.AddCommonApiServices();
 builder.Services.AddHttpClient();

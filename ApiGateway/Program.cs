@@ -1,3 +1,4 @@
+using CommonService.Extensions;
 using ApiGateway.Config;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
@@ -6,6 +7,7 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("ApiGateway");
 
 // 1. Load the ocelot.json file
 builder.Configuration

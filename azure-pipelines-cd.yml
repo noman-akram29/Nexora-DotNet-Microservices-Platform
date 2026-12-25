@@ -197,6 +197,36 @@ stages:
               NEXORA_SMTP_PASSWORD: $(NEXORA_SMTP_PASSWORD)
 
           - task: PowerShell@2
+            displayName: Prepare IIS application log folders
+            inputs:
+              targetType: inline
+              pwsh: false
+              script: |
+                $ErrorActionPreference = 'Stop'
+                $logRoot = [Environment]::GetEnvironmentVariable('NEXORA_WINDOWS_LOG_DIR', 'Machine')
+                if ([string]::IsNullOrWhiteSpace($logRoot)) { $logRoot = 'C:\ProgramData\Nexora\logs' }
+                $servicePools = [ordered]@{
+                  AuthService = 'Nexora-AuthPool'
+                  CustomerService = 'Nexora-CustomerPool'
+                  ProductService = 'Nexora-ProductPool'
+                  OrderService = 'Nexora-OrderPool'
+                  PaymentService = 'Nexora-PaymentPool'
+                  NotificationService = 'Nexora-NotificationPool'
+                  AggregatorService = 'Nexora-AggregatorPool'
+                  ReportService = 'Nexora-ReportPool'
+                  ApiGateway = 'Nexora-ApiGatewayPool'
+                }
+                foreach ($service in $servicePools.Keys) {
+                  $directory = Join-Path $logRoot $service
+                  New-Item -ItemType Directory -Path $directory -Force | Out-Null
+                  $identity = 'IIS APPPOOL\' + $servicePools[$service]
+                  $ace = '{0}:(OI)(CI)(M)' -f $identity
+                  & icacls.exe $directory /grant $ace /T /C | Out-Host
+                  if ($LASTEXITCODE -ne 0) { throw "Could not grant log-folder access to $($servicePools[$service])" }
+                }
+                Write-Host "Application log directories prepared at $logRoot."
+
+          - task: PowerShell@2
             displayName: Deploy Nexora services and static frontend to IIS
             inputs:
               targetType: inline
@@ -317,6 +347,21 @@ stages:
                 }
                 try {
                   if ($wasRunning) { Stop-Service -Name $service -Force; (Get-Service $service).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(60)) }
+                  $logRoot = [Environment]::GetEnvironmentVariable('NEXORA_WINDOWS_LOG_DIR', 'Machine')
+                  if ([string]::IsNullOrWhiteSpace($logRoot)) { $logRoot = 'C:\ProgramData\Nexora\logs' }
+                  $frontendLogDirectory = Join-Path $logRoot 'Frontend'
+                  New-Item -ItemType Directory -Path $frontendLogDirectory -Force | Out-Null
+                  foreach ($setting in @(
+                    @{ Name='AppStdout'; Value=(Join-Path $frontendLogDirectory 'stdout.log') },
+                    @{ Name='AppStderr'; Value=(Join-Path $frontendLogDirectory 'stderr.log') },
+                    @{ Name='AppRotateFiles'; Value='1' },
+                    @{ Name='AppRotateOnline'; Value='1' },
+                    @{ Name='AppRotateBytes'; Value='10485760' },
+                    @{ Name='AppTimestampLog'; Value='1' }
+                  )) {
+                    & $nssm set $service $setting.Name $setting.Value
+                    if ($LASTEXITCODE -ne 0) { throw "Unable to configure frontend log setting $($setting.Name)" }
+                  }
                   New-Item -ItemType Directory -Path '$(ssrRoot)' -Force | Out-Null
                   robocopy $serverSource (Join-Path '$(ssrRoot)' 'dist\server') /MIR /COPY:DAT /R:2 /W:2 /NFL /NDL /NP | Out-Host
                   if ($LASTEXITCODE -gt 7) { throw 'SSR server deployment failed' }; $global:LASTEXITCODE = 0

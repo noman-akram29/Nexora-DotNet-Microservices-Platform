@@ -9,6 +9,7 @@ using ProductService.Services;
 using ProductService.Services.Interface;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("ProductService");
 
 // =========================================================
 // DATABASE

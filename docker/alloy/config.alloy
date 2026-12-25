@@ -49,7 +49,15 @@ loki.process "nexora" {
   }
 
   stage.json {
-    expressions = { level = "LogLevel" }
+    expressions = {
+      level        = "Level",
+      legacy_level = "LogLevel",
+    }
+  }
+
+  stage.template {
+    source   = "level"
+    template = `{{ if .level }}{{ .level }}{{ else }}{{ .legacy_level }}{{ end }}`
   }
 
   stage.labels {
@@ -80,7 +88,7 @@ local.file_match "windows_nexora" {
     { "__path__" = "/var/log/nexora/AggregatorService/*.log", "service" = "AggregatorService", "job" = "nexora-windows" },
     { "__path__" = "/var/log/nexora/ReportService/*.log", "service" = "ReportService", "job" = "nexora-windows" },
     { "__path__" = "/var/log/nexora/ApiGateway/*.log", "service" = "ApiGateway", "job" = "nexora-windows" },
-    { "__path__" = "/var/log/nexora/Frontend/*.log", "service" = "Frontend", "job" = "nexora-windows" },
+    { "__path__" = "/var/log/nexora/Frontend/*.log*", "service" = "Frontend", "job" = "nexora-windows" },
   ]
   sync_period = "5s"
 }

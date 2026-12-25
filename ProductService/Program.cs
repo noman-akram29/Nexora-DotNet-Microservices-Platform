@@ -149,18 +149,16 @@ if (seedDemoCatalog)
     var categoryService = scope.ServiceProvider
         .GetRequiredService<ICategoryService>();
 
-    await ProductCategoryBootstrapper.SeedAsync(
-        categoryRepository,
-        categoryService);
-
     var productDb = scope.ServiceProvider
         .GetRequiredService<ProductDbContext>();
 
     var productService = scope.ServiceProvider
         .GetRequiredService<IProductService>();
 
-    await ProductDemoDataBootstrapper.SeedAsync(
+    await ProductDemoDataBootstrapper.SeedIfEmptyAsync(
         productDb,
+        categoryRepository,
+        categoryService,
         productService);
 }
 

@@ -13,6 +13,9 @@ resources:
 
 variables:
 - group: Nexora-IIS-CD-Production
+# This IIS deployment is being used as a demo/test environment.
+- name: productCatalogSeedDemoData
+  value: 'true'
 - name: artifactName
   value: Nexora-CI
 - name: expectedManifestSchema
@@ -410,8 +413,10 @@ stages:
                 $dbHost = '$(NEXORA_DB_HOST)'
                 $dbPort = [int]'$(NEXORA_DB_PORT)'
                 $productServiceBaseUrl = '$(NEXORA_PRODUCT_SERVICE_BASE_URL)'
+                $seedProductDemoData = '$(productCatalogSeedDemoData)'.ToLowerInvariant()
                 if ([string]::IsNullOrWhiteSpace($dbHost)) { throw 'NEXORA_DB_HOST is required' }
                 if ($dbPort -lt 1 -or $dbPort -gt 65535) { throw 'NEXORA_DB_PORT must be between 1 and 65535' }
+                if ($seedProductDemoData -notin @('true','false')) { throw 'productCatalogSeedDemoData must be true or false' }
                 $parsedProductUrl = $null
                 if (-not [Uri]::TryCreate($productServiceBaseUrl,[UriKind]::Absolute,[ref]$parsedProductUrl) -or $parsedProductUrl.Scheme -notin @('http','https')) {
                   throw 'NEXORA_PRODUCT_SERVICE_BASE_URL must be an absolute HTTP or HTTPS URL'
@@ -458,6 +463,16 @@ stages:
                     [void]$environmentVariables.AppendChild($node)
                   }
                   $node.SetAttribute('value',$connectionBuilder.ConnectionString)
+                  if ($service -eq 'ProductService') {
+                    $seedKey = 'ProductCatalog__SeedDemoData'
+                    $seedNode = $environmentVariables.SelectSingleNode("environmentVariable[@name='$seedKey']")
+                    if (-not $seedNode) {
+                      $seedNode = $configXml.CreateElement('environmentVariable')
+                      $seedNode.SetAttribute('name',$seedKey)
+                      [void]$environmentVariables.AppendChild($seedNode)
+                    }
+                    $seedNode.SetAttribute('value',$seedProductDemoData)
+                  }
                   if ($service -eq 'OrderService') {
                     $urlNode = $environmentVariables.SelectSingleNode("environmentVariable[@name='ProductService__BaseUrl']")
                     if (-not $urlNode) {
@@ -590,6 +605,15 @@ stages:
                     if ($response.StatusCode -ne 200) { throw "HTTP $($response.StatusCode)" }
                     if ($check.Name -eq 'NexoraHomepage') {
                       if ($response.Content -notmatch 'Nexora Shop' -or $response.Content -notmatch '<app-root') { throw 'Homepage SSR content validation failed' }
+                    }
+                    if ($check.Name -eq 'NexoraProducts') {
+                      $catalog = $response.Content | ConvertFrom-Json
+                      $productCount = [int]$catalog.data.meta.total
+                      if ($productCount -lt 1 -or @($catalog.data.result).Count -lt 1) {
+                        throw 'Product API returned an empty catalog after deployment.'
+                      }
+                      Write-Host "PASS NexoraProducts: HTTP $($response.StatusCode); total=$productCount"
+                      continue
                     }
                     Write-Host "PASS $($check.Name): $($response.StatusCode)"
                   } catch {

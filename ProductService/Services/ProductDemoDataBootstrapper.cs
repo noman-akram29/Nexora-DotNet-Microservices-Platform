@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProductService.Data;
 using ProductService.Models.Request;
+using ProductService.Repository.Interface;
 using ProductService.Services.Interface;
 using ProductService.Utils.Enum;
 
@@ -47,6 +48,25 @@ public static class ProductDemoDataBootstrapper
         new("Accessories", "Canvas Belt", "NEX-DEMO-024", "Adjustable woven canvas belt", 7, 15, 0, "piece", 8),
         new("Accessories", "Everyday Baseball Cap", "NEX-DEMO-025", "Adjustable cotton baseball cap", 6, 14, 24, "piece", 6, true)
     ];
+
+    public static async Task SeedIfEmptyAsync(
+        ProductDbContext db,
+        ICategoryRepository categoryRepository,
+        ICategoryService categoryService,
+        IProductService productService)
+    {
+        if (await db.Products.IgnoreQueryFilters().AnyAsync())
+        {
+            Console.WriteLine(
+                "[ProductDemoDataBootstrapper] Existing products found; demo catalog seeding skipped.");
+            return;
+        }
+
+        await ProductCategoryBootstrapper.SeedAsync(
+            categoryRepository,
+            categoryService);
+        await SeedAsync(db, productService);
+    }
 
     public static async Task SeedAsync(
         ProductDbContext db,

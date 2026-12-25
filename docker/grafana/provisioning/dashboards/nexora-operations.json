@@ -137,7 +137,7 @@
                        "targets":  [
                                        {
                                            "refId":  "A",
-                                           "expr":  "{job=~\"nexora-windows|nexora-iis\"}"
+                                           "expr":  "{job=~\"nexora-windows|nexora-iis|nexora-iis-freb\"}"
                                        }
                                    ],
                        "datasource":  {

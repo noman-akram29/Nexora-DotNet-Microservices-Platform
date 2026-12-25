@@ -136,3 +136,93 @@ loki.source.file "nexora_iis" {
   forward_to    = [loki.process.nexora_iis.receiver]
   tail_from_end = true
 }
+
+// 8) Read recent IIS Failed Request Tracing XML, but send only a safe summary to Loki.
+local.file_match "nexora_iis_freb" {
+  path_targets = [
+    { "__path__" = "/var/log/iis-freb/W3SVC{2,3,4,5,6,7,8,9,10,11}/*.xml", "service" = "iis", "job" = "nexora-iis-freb" },
+  ]
+  ignore_older_than = "24h"
+  sync_period = "5s"
+}
+
+loki.process "nexora_iis_freb" {
+  stage.multiline {
+    firstline     = `^\s*(<\?xml\s|<failedRequest\b)`
+    max_lines     = 4096
+    max_wait_time = "2s"
+  }
+
+  stage.match {
+    selector = `{job="nexora-iis-freb"} !~ "<failedRequest"`
+    action   = "drop"
+  }
+
+  stage.regex {
+    expression = `(?s)<failedRequest\b(?P<attributes>[^>]*)>`
+  }
+
+  stage.regex {
+    source     = "attributes"
+    expression = `\burl="(https?://[^/"]+)?(?P<request_path>/[^"?]*)`
+  }
+
+  stage.regex {
+    source     = "attributes"
+    expression = `\bverb="(?P<method>[^"]*)"`
+  }
+
+  stage.regex {
+    source     = "attributes"
+    expression = `\bstatusCode="(?P<status_code>\d{3})"`
+  }
+
+  stage.regex {
+    source     = "attributes"
+    expression = `\btriggerStatusCode="(?P<trigger_status_code>\d{3})"`
+  }
+
+  stage.regex {
+    source     = "attributes"
+    expression = `\bfailureReason="(?P<failure_reason>[^"]*)"`
+  }
+
+  stage.regex {
+    source     = "attributes"
+    expression = `\btimeTaken="(?P<duration_ms>\d+)"`
+  }
+
+  stage.regex {
+    source     = "attributes"
+    expression = `\bsiteId="(?P<site_id>\d+)"`
+  }
+
+  stage.labels {
+    values = {
+      method         = "",
+      status_code    = "",
+      failure_reason = "",
+      site_id        = "",
+    }
+  }
+
+  stage.label_drop {
+    values = ["filename"]
+  }
+
+  stage.template {
+    source   = "summary"
+    template = `FREB status={{ .status_code }} trigger_status={{ .trigger_status_code }} method={{ .method }} path={{ .request_path }} reason={{ .failure_reason }} duration_ms={{ .duration_ms }} site_id={{ .site_id }}`
+  }
+
+  stage.output {
+    source = "summary"
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.source.file "nexora_iis_freb" {
+  targets    = local.file_match.nexora_iis_freb.targets
+  forward_to = [loki.process.nexora_iis_freb.receiver]
+}

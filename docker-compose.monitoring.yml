@@ -125,6 +125,7 @@ services:
       - ./docker/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - '${NEXORA_WINDOWS_LOG_DIR:-C:/ProgramData/Nexora/logs}:/var/log/nexora:ro'
       - 'C:/inetpub/logs/LogFiles:/var/log/iis:ro'
+      - 'C:/inetpub/logs/FailedReqLogFiles:/var/log/iis-freb:ro'
       - alloy_data:/var/lib/alloy/data      # remembers how far each log was read, so restarts do not re-send
       - /var/run/docker.sock:/var/run/docker.sock:ro
     ports:

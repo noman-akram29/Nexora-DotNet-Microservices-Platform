@@ -137,6 +137,72 @@
       ],
       "title": "Error and Denial Events / 5m",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 25
+      },
+      "id": 5,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (site_id, status_code) (count_over_time({job=\"nexora-iis-freb\"}[5m]))",
+          "legendFormat": "Site {{site_id}} / HTTP {{status_code}}",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "IIS Failed Request Traces / 5m",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 33
+      },
+      "id": 6,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "expr": "{job=\"nexora-iis-freb\"}",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "Sanitized IIS Failed Request Details",
+      "type": "logs"
     }
   ],
   "refresh": "15s",

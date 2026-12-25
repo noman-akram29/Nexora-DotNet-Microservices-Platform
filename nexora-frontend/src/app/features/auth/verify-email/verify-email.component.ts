@@ -50,8 +50,8 @@ import { AuthService } from '../../../core/services/auth.service';
       </form>
 
       <div style="margin-top:16px;text-align:center;">
-        <a (click)="resendOtp()" style="cursor:pointer;">Resend OTP</a> Â·
-        <a routerLink="/auth/login">Back to Login</a>
+        <a (click)="resendOtp()" style="cursor:pointer;">Resend OTP</a> |
+        <a routerLink="/auth/login"> Back to Login</a>
       </div>
     </div>
   `

@@ -94,8 +94,9 @@ local.file_match "windows_nexora" {
 }
 
 loki.source.file "windows_nexora" {
-  targets    = local.file_match.windows_nexora.targets
-  forward_to = [loki.process.nexora.receiver]
+  targets          = local.file_match.windows_nexora.targets
+  forward_to       = [loki.process.nexora.receiver]
+  tail_from_end    = true
 }
 
 // 7) IIS W3C access logs provide request visibility for the IIS-hosted Windows services.

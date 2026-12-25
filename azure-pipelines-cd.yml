@@ -36,6 +36,10 @@ variables:
   value: NexoraFrontend
 - name: ssrHealthUrl
   value: http://127.0.0.1:8101/healthz
+- name: monitoringOtlpEndpoint
+  value: http://127.0.0.1:4318
+- name: traceSamplingRatio
+  value: '1.0'
 
 stages:
 - stage: Deploy
@@ -556,6 +560,81 @@ stages:
               NEXORA_SMTP_FROM_EMAIL: $(NEXORA_SMTP_FROM_EMAIL)
               NEXORA_SMTP_USERNAME: $(NEXORA_SMTP_USERNAME)
               NEXORA_SMTP_PASSWORD: $(NEXORA_SMTP_PASSWORD)
+
+          - task: PowerShell@2
+            displayName: Configure IIS OpenTelemetry export
+            inputs:
+              targetType: inline
+              pwsh: false
+              script: |
+                $ErrorActionPreference = 'Stop'
+                Import-Module WebAdministration -ErrorAction Stop
+                $endpoint = $env:MONITORING_OTLP_ENDPOINT
+                $ratio = $env:TRACE_SAMPLING_RATIO
+                $parsedEndpoint = $null
+                if (-not [Uri]::TryCreate($endpoint,[UriKind]::Absolute,[ref]$parsedEndpoint) -or $parsedEndpoint.Scheme -notin @('http','https')) {
+                  throw 'monitoringOtlpEndpoint must be an absolute HTTP or HTTPS URL.'
+                }
+                $parsedRatio = 0.0
+                if (-not [double]::TryParse($ratio,[Globalization.NumberStyles]::AllowDecimalPoint,[Globalization.CultureInfo]::InvariantCulture,[ref]$parsedRatio) -or $parsedRatio -le 0 -or $parsedRatio -gt 1) {
+                  throw 'traceSamplingRatio must be greater than 0 and no greater than 1.'
+                }
+                $services = [ordered]@{
+                  AuthService = 'Nexora-AuthPool'
+                  CustomerService = 'Nexora-CustomerPool'
+                  ProductService = 'Nexora-ProductPool'
+                  OrderService = 'Nexora-OrderPool'
+                  PaymentService = 'Nexora-PaymentPool'
+                  NotificationService = 'Nexora-NotificationPool'
+                  AggregatorService = 'Nexora-AggregatorPool'
+                  ReportService = 'Nexora-ReportPool'
+                  ApiGateway = 'Nexora-ApiGatewayPool'
+                }
+                $values = @{
+                  'OTEL_EXPORTER_OTLP_ENDPOINT' = $endpoint
+                  'OTEL_EXPORTER_OTLP_PROTOCOL' = 'http/protobuf'
+                  'OTEL_TRACES_SAMPLER' = 'parentbased_traceidratio'
+                  'OTEL_TRACES_SAMPLER_ARG' = $parsedRatio.ToString([Globalization.CultureInfo]::InvariantCulture)
+                }
+                $backupRoot = 'C:\ProgramData\Nexora\LocalRun\config-backups'
+                New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
+                foreach ($service in $services.Keys) {
+                  $web = Join-Path (Join-Path '$(serviceRoot)' $service) 'web.config'
+                  if (-not (Test-Path -LiteralPath $web -PathType Leaf)) { throw "Service web.config missing: $web" }
+                  Copy-Item -LiteralPath $web -Destination (Join-Path $backupRoot ($service + '-otel-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.web.config')) -Force
+                  [xml]$xml = Get-Content -LiteralPath $web -Raw
+                  $aspNetCore = $xml.SelectSingleNode('/configuration/system.webServer/aspNetCore | /configuration/location/system.webServer/aspNetCore')
+                  if (-not $aspNetCore) { throw "ASP.NET Core aspNetCore element missing in $web; refusing to modify an unexpected IIS configuration" }
+                  $envs = $aspNetCore.SelectSingleNode('environmentVariables')
+                  if (-not $envs) {
+                    $envs = $xml.CreateElement('environmentVariables')
+                    [void]$aspNetCore.AppendChild($envs)
+                  }
+                  foreach ($key in $values.Keys) {
+                    $node = $envs.SelectSingleNode("environmentVariable[@name='$key']")
+                    if (-not $node) {
+                      $node = $xml.CreateElement('environmentVariable')
+                      $node.SetAttribute('name',$key)
+                      [void]$envs.AppendChild($node)
+                    }
+                    $node.SetAttribute('value',[string]$values[$key])
+                  }
+                  $xml.Save($web)
+                  [xml]$verified = Get-Content -LiteralPath $web -Raw
+                  $verifiedAspNetCore = $verified.SelectSingleNode('/configuration/system.webServer/aspNetCore | /configuration/location/system.webServer/aspNetCore')
+                  foreach ($key in $values.Keys) {
+                    $configured = $verifiedAspNetCore.SelectSingleNode("environmentVariables/environmentVariable[@name='$key']")
+                    if (-not $configured -or $configured.GetAttribute('value') -cne [string]$values[$key]) {
+                      throw "OpenTelemetry setting verification failed for $service ($key)."
+                    }
+                  }
+                  Restart-WebAppPool -Name $services[$service]
+                  Write-Host "OpenTelemetry export configured for $service."
+                }
+                Write-Host "IIS trace export configured for all nine services; endpoint=$endpoint sampling=$ratio."
+            env:
+              MONITORING_OTLP_ENDPOINT: $(monitoringOtlpEndpoint)
+              TRACE_SAMPLING_RATIO: $(traceSamplingRatio)
 
           - task: PowerShell@2
             displayName: Diagnose IIS state (read-only)

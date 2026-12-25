@@ -7,6 +7,12 @@ volumes:
   alloy_data:
   tempo_data:
 
+x-dotnet-otlp-env: &dotnet-otlp-env
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_SAMPLER: parentbased_traceidratio
+  OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
+
 services:
   # ------------------------------------------------------------------ metrics store
   prometheus:
@@ -179,3 +185,40 @@ services:
     depends_on:
       prometheus:
         condition: service_healthy
+
+  # Override the base Compose default so containerized .NET services export traces to Tempo.
+  authservice:
+    environment:
+      <<: *dotnet-otlp-env
+
+  customerservice:
+    environment:
+      <<: *dotnet-otlp-env
+
+  productservice:
+    environment:
+      <<: *dotnet-otlp-env
+
+  orderservice:
+    environment:
+      <<: *dotnet-otlp-env
+
+  paymentservice:
+    environment:
+      <<: *dotnet-otlp-env
+
+  notificationservice:
+    environment:
+      <<: *dotnet-otlp-env
+
+  aggregators:
+    environment:
+      <<: *dotnet-otlp-env
+
+  reportservice:
+    environment:
+      <<: *dotnet-otlp-env
+
+  apigateway:
+    environment:
+      <<: *dotnet-otlp-env

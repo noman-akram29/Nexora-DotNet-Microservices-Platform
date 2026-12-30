@@ -136,7 +136,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (app) (windows_iis_worker_process_failures_total)",
+          "expr": "sum by (app) (increase(windows_iis_worker_process_failures_total[15m]))",
           "editorMode": "code",
           "legendFormat": "{{app}}"
         }
@@ -207,6 +207,166 @@
         "mode": "markdown",
         "content": "### IIS telemetry requirements\n\nThese panels use the Windows Exporter IIS collector (`windows_iis_*`). Enable the `iis` collector on the Windows exporter service and verify the metrics are present in Prometheus. Application pool state values: 1 Uninitialized, 2 Initialized, 3 Running, 4 Disabling, 5 Disabled, 6 Shutdown Pending, 7 Delete Pending.\n\nA missing series indicates collector/configuration coverage, not automatically a healthy pool."
       }
+    },
+    {
+      "id": 7,
+      "title": "Application Pool Uptime",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "windows_iis_current_application_pool_uptime_seconds",
+          "editorMode": "code",
+          "legendFormat": "{{app}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Current Requests by Worker Process",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (app) (windows_iis_worker_current_requests)",
+          "editorMode": "code",
+          "legendFormat": "{{app}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "Worker Process Startup Failures / 1h",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (app) (increase(windows_iis_worker_process_startup_failures_total[1h]))",
+          "editorMode": "code",
+          "legendFormat": "{{app}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "Worker Process Ping Failures / 1h",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (app) (increase(windows_iis_worker_process_ping_failures_total[1h]))",
+          "editorMode": "code",
+          "legendFormat": "{{app}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
     }
   ],
   "refresh": "30s",
@@ -243,5 +403,6 @@
   "title": "IIS Application Pool & Worker Process Monitoring",
   "uid": "nexora-iis-freb",
   "version": 1,
-  "weekStart": ""
+  "weekStart": "",
+  "description": "Live application-pool state, worker-process counts, queue depth, uptime, recycle activity and worker failures."
 }

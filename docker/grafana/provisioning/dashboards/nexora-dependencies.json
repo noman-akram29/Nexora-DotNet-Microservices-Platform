@@ -347,7 +347,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": ""
+        "content": "### End-to-end diagnostic path\n\n**Client → IIS site/binding → application pool → w3wp worker → ASP.NET Core service → dependencies (PostgreSQL / RabbitMQ / Redis / MinIO).**\n\n- Use IIS W3C logs for request path, status, and duration.\n- Use FREB for detailed IIS pipeline diagnostics when tracing is enabled and a matching failure is generated.\n- Use Windows Event Logs for WAS, W3SVC, .NET Runtime, and operating-system events.\n- Use application logs for exception details and request identifiers.\n- Use Prometheus for service availability, latency, request rates, IIS pool/worker metrics, and dependency metrics.\n- Use Tempo when a trace is emitted and the service is instrumented.\n\nA missing trace or FREB record means that source did not emit a matching record in the selected time range; it is not proof that the request succeeded."
       }
     }
   ],

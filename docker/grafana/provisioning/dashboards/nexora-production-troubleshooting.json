@@ -190,7 +190,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": ""
+        "content": "### Request-to-root-cause workflow\n\n1. Start with the request timestamp, route, and HTTP status in **IIS Access Logs**.\n2. Match the request window and URL in **FREB** when a failed-request trace exists.\n3. Search **Application Logs** by service and time; use the request/trace identifier when emitted by the service.\n4. Compare the same time window with **Windows Application/System Events** for WAS, W3SVC, .NET Runtime, and service failures.\n5. Check **IIS Application Pool & Worker Process Monitoring** for pool state, worker count, recycle/failure counters, and HTTP.sys queue depth.\n\nCorrelation is time- and identifier-based. Do not infer a causal link from timestamps alone."
       }
     }
   ],

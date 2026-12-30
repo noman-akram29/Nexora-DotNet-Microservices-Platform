@@ -198,7 +198,7 @@
   },
   "timezone": "browser",
   "title": "IIS Application Pool & Worker Process Monitoring",
-  "uid": "nexora-iis-app-pools",
+  "uid": "nexora-iis-freb",
   "version": 1,
   "weekStart": ""
 }

@@ -63,7 +63,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"nexora-windows-events\",channel=\"Application\"}",
+          "expr": "{job=\"nexora-windows-events\",channel=\"Application\"} | json | levelText=~\"(?i)(error|warning)\"",
           "editorMode": "code",
           "queryType": "range"
         }
@@ -96,7 +96,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"nexora-windows-events\",channel=\"System\"}",
+          "expr": "{job=\"nexora-windows-events\",channel=\"System\"} | json | levelText=~\"(?i)(error|warning)\"",
           "editorMode": "code",
           "queryType": "range"
         }
@@ -162,7 +162,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (channel) (count_over_time({job=\"nexora-windows-events\"} |~ \"(?i)(error|critical|fatal)\" [5m]))",
+          "expr": "sum by (channel) (count_over_time({job=\"nexora-windows-events\"} | json | levelText=~\"(?i)(error|critical|fatal)\" [5m])) or vector(0)",
           "editorMode": "code",
           "legendFormat": "{{channel}}",
           "queryType": "range"

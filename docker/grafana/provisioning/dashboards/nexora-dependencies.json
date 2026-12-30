@@ -349,6 +349,76 @@
         "mode": "markdown",
         "content": "### End-to-end diagnostic path\n\n**Client → IIS site/binding → application pool → w3wp worker → ASP.NET Core service → dependencies (PostgreSQL / RabbitMQ / Redis / MinIO).**\n\n- Use IIS W3C logs for request path, status, and duration.\n- Use FREB for detailed IIS pipeline diagnostics when tracing is enabled and a matching failure is generated.\n- Use Windows Event Logs for WAS, W3SVC, .NET Runtime, and operating-system events.\n- Use application logs for exception details and request identifiers.\n- Use Prometheus for service availability, latency, request rates, IIS pool/worker metrics, and dependency metrics.\n- Use Tempo when a trace is emitted and the service is instrumented.\n\nA missing trace or FREB record means that source did not emit a matching record in the selected time range; it is not proof that the request succeeded."
       }
+    },
+    {
+      "id": 9,
+      "title": "Windows Server Uptime",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - windows_system_boot_time_timestamp",
+          "editorMode": "code",
+          "legendFormat": "Server uptime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "IIS Worker Process Failures / 1h",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 8,
+        "y": 35,
+        "w": 16,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (app) (increase(windows_iis_worker_process_failures_total[1h]))",
+          "editorMode": "code",
+          "legendFormat": "{{app}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
     }
   ],
   "refresh": "30s",
@@ -385,5 +455,6 @@
   "title": "End-to-End Application Health & Troubleshooting",
   "uid": "nexora-dependencies",
   "version": 1,
-  "weekStart": ""
+  "weekStart": "",
+  "description": "End-to-end health view across .NET services, Windows Exporter, RabbitMQ, Prometheus, Loki, Alloy, application logs, IIS and Windows events."
 }

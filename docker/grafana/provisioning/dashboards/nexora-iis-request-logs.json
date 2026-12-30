@@ -225,7 +225,7 @@
   },
   "timezone": "browser",
   "title": "IIS Web Server Performance",
-  "uid": "nexora-iis-performance",
+  "uid": "nexora-iis-request-logs",
   "version": 1,
   "weekStart": ""
 }

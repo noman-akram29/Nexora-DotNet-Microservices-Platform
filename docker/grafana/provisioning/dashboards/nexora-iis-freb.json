@@ -10,40 +10,44 @@
   "panels": [
     {
       "id": 1,
-      "title": "WAS / W3SVC / w3wp Events",
-      "type": "logs",
+      "title": "Application Pool State",
+      "type": "timeseries",
       "gridPos": {
-        "h": 10,
-        "w": 24,
+        "h": 8,
+        "w": 12,
         "x": 0,
         "y": 0
       },
       "datasource": {
-        "type": "loki",
-        "uid": "loki"
+        "type": "prometheus",
+        "uid": "prometheus"
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"nexora-windows-events\"} |~ \"(?i)(WAS|W3SVC|w3wp|application pool|worker process)\"",
+          "expr": "windows_iis_current_application_pool_state",
           "editorMode": "code",
-          "queryType": "range"
+          "legendFormat": "{{app}} / state {{state}}"
         }
       ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
       "options": {
-        "dedupStrategy": "none",
-        "enableLogDetails": true,
-        "enableLogs": true,
-        "showCommonLabels": false,
-        "showLabels": true,
-        "showTime": true,
-        "sortOrder": "Descending",
-        "wrapLogMessage": true
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
       "id": 2,
-      "title": "Application Pool Lifecycle Events / 5m",
+      "title": "Worker Processes by Application Pool",
       "type": "timeseries",
       "gridPos": {
         "h": 8,
@@ -52,18 +56,21 @@
         "y": 0
       },
       "datasource": {
-        "type": "loki",
-        "uid": "loki"
+        "type": "prometheus",
+        "uid": "prometheus"
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({job=\"nexora-windows-events\"} |~ \"(?i)(WAS|W3SVC|w3wp|application pool|worker process)\" [5m]))",
+          "expr": "sum by (app) (windows_iis_current_worker_processes)",
           "editorMode": "code",
-          "legendFormat": "Events",
-          "queryType": "range"
+          "legendFormat": "{{app}}"
         }
       ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
       "options": {
         "legend": {
           "displayMode": "list",
@@ -73,15 +80,11 @@
           "mode": "multi",
           "sort": "desc"
         }
-      },
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
       }
     },
     {
       "id": 3,
-      "title": "FREB Failure Reasons / 5m",
+      "title": "Application Pool Recycles / 15m",
       "type": "timeseries",
       "gridPos": {
         "h": 8,
@@ -90,18 +93,21 @@
         "y": 8
       },
       "datasource": {
-        "type": "loki",
-        "uid": "loki"
+        "type": "prometheus",
+        "uid": "prometheus"
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (failure_reason) (count_over_time({job=\"nexora-iis-freb\"}[5m]))",
+          "expr": "sum by (app) (rate(windows_iis_application_pool_recycles_total[15m]))",
           "editorMode": "code",
-          "legendFormat": "{{failure_reason}}",
-          "queryType": "range"
+          "legendFormat": "{{app}}"
         }
       ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
       "options": {
         "legend": {
           "displayMode": "list",
@@ -111,58 +117,95 @@
           "mode": "multi",
           "sort": "desc"
         }
-      },
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
       }
     },
     {
       "id": 4,
-      "title": "Sanitized Failed Request Details",
-      "type": "logs",
+      "title": "Worker Process Failures",
+      "type": "timeseries",
       "gridPos": {
-        "h": 10,
-        "w": 24,
-        "x": 0,
+        "h": 8,
+        "w": 12,
+        "x": 12,
         "y": 8
       },
       "datasource": {
-        "type": "loki",
-        "uid": "loki"
+        "type": "prometheus",
+        "uid": "prometheus"
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"nexora-iis-freb\"}",
+          "expr": "sum by (app) (windows_iis_worker_process_failures_total)",
           "editorMode": "code",
-          "queryType": "range"
+          "legendFormat": "{{app}}"
         }
       ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
       "options": {
-        "dedupStrategy": "none",
-        "enableLogDetails": true,
-        "enableLogs": true,
-        "showCommonLabels": false,
-        "showLabels": true,
-        "showTime": true,
-        "sortOrder": "Descending",
-        "wrapLogMessage": true
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
       "id": 5,
-      "title": "Telemetry Coverage",
-      "type": "text",
+      "title": "HTTP.sys Request Queue Depth",
+      "type": "timeseries",
       "gridPos": {
-        "h": 9,
+        "h": 8,
         "w": 24,
         "x": 0,
         "y": 16
       },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "windows_iis_http_requests_current_queue_size",
+          "editorMode": "code",
+          "legendFormat": "{{app}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Collector Coverage & Interpretation",
+      "type": "text",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
       "options": {
         "mode": "markdown",
-        "content": ""
+        "content": "### IIS telemetry requirements\n\nThese panels use the Windows Exporter IIS collector (`windows_iis_*`). Enable the `iis` collector on the Windows exporter service and verify the metrics are present in Prometheus. Application pool state values: 1 Uninitialized, 2 Initialized, 3 Running, 4 Disabling, 5 Disabled, 6 Shutdown Pending, 7 Delete Pending.\n\nA missing series indicates collector/configuration coverage, not automatically a healthy pool."
       }
     }
   ],

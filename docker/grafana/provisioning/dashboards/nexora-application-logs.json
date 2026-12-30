@@ -185,5 +185,6 @@
   "title": "Application Logs & Exception Monitoring",
   "uid": "nexora-application-logs",
   "version": 1,
-  "weekStart": ""
+  "weekStart": "",
+  "description": "Application log volume, warnings, errors and exception search across Nexora services. Queries use the service and level labels emitted by Alloy."
 }

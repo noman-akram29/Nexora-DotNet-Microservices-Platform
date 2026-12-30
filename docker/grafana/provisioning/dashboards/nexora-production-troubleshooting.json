@@ -9,40 +9,224 @@
   "links": [],
   "panels": [
     {
+      "id": 1,
+      "title": "Application errors by service / 5m",
+      "type": "timeseries",
       "gridPos": {
-        "h": 15,
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service) (count_over_time({service=~\".+\"} |~ \"(?i)(error|exception|critical|fatal|failed)\" [5m]))",
+          "editorMode": "code",
+          "legendFormat": "{{service}}",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Application exceptions and failures",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
         "w": 24,
         "x": 0,
         "y": 0
       },
-      "id": 1,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=~\".+\"} |~ \"(?i)(error|exception|critical|fatal|failed)\"",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 3,
+      "title": "IIS request failures",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"nexora-iis\"} |~ \"\\\\s[45][0-9]{2}\\\\s\"",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 4,
+      "title": "FREB diagnostics",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"nexora-iis-freb\"}",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 5,
+      "title": "Windows Application/System events",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"nexora-windows-events\"}",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 6,
+      "title": "Correlation workflow",
+      "type": "text",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
       "options": {
         "mode": "markdown",
-        "content": "## Symptoms → IIS Logs → Event Viewer → FREB → Application Logs → Root Cause\n\n1. **Symptoms and impact:** note the start time, affected URL/user cohort, and whether CPU, memory, disk, or Windows services changed. Check [Windows Performance Counters](/d/IV0hu1m7z/nexora-windows-performance-counters) and [Nexora Application Health](/d/nexora-application-health).\n2. **IIS request evidence:** use [Nexora IIS Request Logs](/d/nexora-iis-request-logs/nexora-iis-request-logs) to find the URL path, status, substatus, client IP, and duration around that exact time. Query strings and identity fields are redacted.\n3. **Host/application process evidence:** check [Nexora Windows Event Viewer](/d/nexora-windows-event-viewer/nexora-windows-event-viewer) for Application and System warnings/errors that correlate with the request (crashes, WAS/worker process, or service startup).\n4. **IIS pipeline detail:** inspect [Nexora IIS Failed Request Tracing](/d/nexora-iis-freb/nexora-iis-failed-request-tracing) for sanitized module/notification failure metadata. FREB must be enabled for the site and status range on the IIS host.\n5. **Application and dependency evidence:** use [Nexora Application Logs](/d/nexora-application-logs/nexora-application-logs) for exceptions, database/broker connectivity, and service-level failures. Follow TraceId/SpanId into Tempo when present.\n6. **Root cause:** correlate timestamps, status/substatus, event ID/provider, FREB failure reason, application exception, and dependency state. Do not infer root cause from a single dashboard signal.\n\n### Data availability\n\n- Windows Event Viewer logs require the native Windows Alloy service and Loki's loopback-only endpoint (`127.0.0.1:13100`).\n- IIS application logs are written by the .NET services under `C:\\ProgramData\\Nexora\\logs` and by the NSSM frontend service under its `Frontend` subdirectory; Docker application logs are collected from container stdout/stderr.\n- Performance counters require `windows_exporter` to be installed and scraped by Prometheus."
-      },
-      "title": "Production Troubleshooting Workflow",
-      "type": "text"
+        "content": ""
+      }
     }
   ],
   "refresh": "30s",
-  "schemaVersion": 39,
+  "schemaVersion": 41,
   "style": "dark",
   "tags": [
     "nexora",
     "troubleshooting",
-    "production"
+    "correlation",
+    "logs"
   ],
   "templating": {
     "list": []
   },
   "time": {
-    "from": "now-1h",
+    "from": "now-6h",
     "to": "now"
   },
-  "timepicker": {},
+  "timepicker": {
+    "refresh_intervals": [
+      "30s",
+      "1m",
+      "5m"
+    ],
+    "time_options": [
+      "15m",
+      "1h",
+      "6h",
+      "12h",
+      "24h"
+    ]
+  },
   "timezone": "browser",
-  "title": "Nexora Production Troubleshooting",
-  "uid": "nexora-production-troubleshooting",
+  "title": "Application Troubleshooting & Log Correlation",
+  "uid": "nexora-log-correlation",
   "version": 1,
   "weekStart": ""
 }

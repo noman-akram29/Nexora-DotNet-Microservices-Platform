@@ -1,406 +1,397 @@
 {
-    "schemaVersion":  41,
-    "id":  null,
-    "version":  1,
-    "panels":  [
-                   {
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "min":  0,
-                                                            "thresholds":  {
-                                                                               "steps":  [
-                                                                                             {
-                                                                                                 "value":  null,
-                                                                                                 "color":  "red"
-                                                                                             },
-                                                                                             {
-                                                                                                 "value":  1,
-                                                                                                 "color":  "green"
-                                                                                             }
-                                                                                         ],
-                                                                               "mode":  "absolute"
-                                                                           },
-                                                            "max":  1
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "id":  1,
-                       "gridPos":  {
-                                       "y":  0,
-                                       "w":  12,
-                                       "h":  7,
-                                       "x":  0
-                                   },
-                       "datasource":  {
-                                          "type":  "prometheus",
-                                          "uid":  "prometheus"
-                                      },
-                       "title":  " .NET Service Availability",
-                       "targets":  [
-                                       {
-                                           "legendFormat":  "{{service}}",
-                                           "expr":  "up{job=\"dotnet\"}",
-                                           "refId":  "A"
-                                       }
-                                   ],
-                       "type":  "stat",
-                       "options":  {
-                                       "textMode":  "auto",
-                                       "colorMode":  "value",
-                                       "graphMode":  "area",
-                                       "orientation":  "auto",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         }
-                                   }
-                   },
-                   {
-                       "id":  2,
-                       "gridPos":  {
-                                       "y":  0,
-                                       "w":  12,
-                                       "h":  7,
-                                       "x":  12
-                                   },
-                       "targets":  [
-                                       {
-                                           "legendFormat":  "{{service}}",
-                                           "expr":  "sum by (service) (rate(http_server_request_duration_seconds_count[5m]))",
-                                           "refId":  "A"
-                                       }
-                                   ],
-                       "datasource":  {
-                                          "type":  "prometheus",
-                                          "uid":  "prometheus"
-                                      },
-                       "type":  "timeseries",
-                       "title":  "HTTP Requests / Second"
-                   },
-                   {
-                       "id":  3,
-                       "gridPos":  {
-                                       "y":  7,
-                                       "w":  12,
-                                       "h":  8,
-                                       "x":  0
-                                   },
-                       "targets":  [
-                                       {
-                                           "legendFormat":  "{{service}}",
-                                           "expr":  "histogram_quantile(0.95, sum by (le, service) (rate(http_server_request_duration_seconds_bucket[5m])))",
-                                           "refId":  "A"
-                                       }
-                                   ],
-                       "datasource":  {
-                                          "type":  "prometheus",
-                                          "uid":  "prometheus"
-                                      },
-                       "type":  "timeseries",
-                       "title":  "HTTP Request p95 Latency"
-                   },
-                   {
-                       "id":  4,
-                       "gridPos":  {
-                                       "y":  7,
-                                       "w":  12,
-                                       "h":  8,
-                                       "x":  12
-                                   },
-                       "targets":  [
-                                       {
-                                           "legendFormat":  "{{service}}",
-                                           "expr":  "sum by (service) (rate(dotnet_exceptions_total[5m]))",
-                                           "refId":  "A"
-                                       }
-                                   ],
-                       "datasource":  {
-                                          "type":  "prometheus",
-                                          "uid":  "prometheus"
-                                      },
-                       "type":  "timeseries",
-                       "title":  ".NET Exceptions / Second"
-                   },
-                   {
-                       "id":  5,
-                       "gridPos":  {
-                                       "y":  15,
-                                       "w":  24,
-                                       "h":  10,
-                                       "x":  0
-                                   },
-                       "targets":  [
-                                       {
-                                           "refId":  "A",
-                                           "expr":  "{job=~\"nexora-windows|nexora-iis|nexora-iis-freb|nexora-windows-events\"}"
-                                       }
-                                   ],
-                       "datasource":  {
-                                          "type":  "loki",
-                                          "uid":  "loki"
-                                      },
-                       "type":  "logs",
-                       "title":  "Windows Service & IIS Access Logs"
-                   },
-                   {
-                       "id":  6,
-                       "title":  "Windows CPU Usage",
-                       "description":  "Windows host CPU utilization.",
-                       "type":  "timeseries",
-                       "datasource":  {
-                                          "type":  "prometheus",
-                                          "uid":  "prometheus"
-                                      },
-                       "gridPos":  {
-                                       "y":  25,
-                                       "w":  12,
-                                       "x":  0,
-                                       "h":  8
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "min":  0,
-                                                            "unit":  "percent",
-                                                            "max":  100
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "legend":  {
-                                                      "placement":  "bottom",
-                                                      "displayMode":  "list"
-                                                  },
-                                       "tooltip":  {
-                                                       "sort":  "desc",
-                                                       "mode":  "multi"
-                                                   }
-                                   },
-                       "targets":  [
-                                       {
-                                           "expr":  "100 * (1 - avg by (instance) (rate(windows_cpu_time_seconds_total{mode=\"idle\"}[5m])))",
-                                           "editorMode":  "code",
-                                           "refId":  "A",
-                                           "datasource":  {
-                                                              "type":  "prometheus",
-                                                              "uid":  "prometheus"
-                                                          },
-                                           "legendFormat":  "CPU Usage",
-                                           "range":  true
-                                       }
-                                   ]
-                   },
-                   {
-                       "id":  7,
-                       "title":  "Windows Memory Usage",
-                       "description":  "Windows physical memory utilization.",
-                       "type":  "timeseries",
-                       "datasource":  {
-                                          "type":  "prometheus",
-                                          "uid":  "prometheus"
-                                      },
-                       "gridPos":  {
-                                       "y":  25,
-                                       "w":  12,
-                                       "x":  12,
-                                       "h":  8
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "min":  0,
-                                                            "unit":  "percent",
-                                                            "max":  100
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "legend":  {
-                                                      "placement":  "bottom",
-                                                      "displayMode":  "list"
-                                                  },
-                                       "tooltip":  {
-                                                       "sort":  "desc",
-                                                       "mode":  "multi"
-                                                   }
-                                   },
-                       "targets":  [
-                                       {
-                                           "expr":  "100 * (1 - windows_memory_available_bytes / windows_memory_physical_total_bytes)",
-                                           "editorMode":  "code",
-                                           "refId":  "A",
-                                           "datasource":  {
-                                                              "type":  "prometheus",
-                                                              "uid":  "prometheus"
-                                                          },
-                                           "legendFormat":  "Memory Usage",
-                                           "range":  true
-                                       }
-                                   ]
-                   },
-                   {
-                       "id":  8,
-                       "title":  "Windows C: Drive Free Space",
-                       "description":  "Free space percentage on the Windows C: drive.",
-                       "type":  "timeseries",
-                       "datasource":  {
-                                          "type":  "prometheus",
-                                          "uid":  "prometheus"
-                                      },
-                       "gridPos":  {
-                                       "y":  33,
-                                       "w":  12,
-                                       "x":  0,
-                                       "h":  8
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "min":  0,
-                                                            "unit":  "percent",
-                                                            "max":  100
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "legend":  {
-                                                      "placement":  "bottom",
-                                                      "displayMode":  "list"
-                                                  },
-                                       "tooltip":  {
-                                                       "sort":  "desc",
-                                                       "mode":  "multi"
-                                                   }
-                                   },
-                       "targets":  [
-                                       {
-                                           "expr":  "100 * windows_logical_disk_free_bytes{volume=\"C:\"} / windows_logical_disk_size_bytes{volume=\"C:\"}",
-                                           "editorMode":  "code",
-                                           "refId":  "A",
-                                           "datasource":  {
-                                                              "type":  "prometheus",
-                                                              "uid":  "prometheus"
-                                                          },
-                                           "legendFormat":  "C: Free Space",
-                                           "range":  true
-                                       }
-                                   ]
-                   },
-                   {
-                       "id":  9,
-                       "title":  "Windows Network Receive",
-                       "description":  "Incoming network traffic by interface.",
-                       "type":  "timeseries",
-                       "datasource":  {
-                                          "type":  "prometheus",
-                                          "uid":  "prometheus"
-                                      },
-                       "gridPos":  {
-                                       "y":  33,
-                                       "w":  12,
-                                       "x":  12,
-                                       "h":  8
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "unit":  "Bps"
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "legend":  {
-                                                      "placement":  "bottom",
-                                                      "displayMode":  "list"
-                                                  },
-                                       "tooltip":  {
-                                                       "sort":  "desc",
-                                                       "mode":  "multi"
-                                                   }
-                                   },
-                       "targets":  [
-                                       {
-                                           "expr":  "rate(windows_net_bytes_received_total[5m])",
-                                           "editorMode":  "code",
-                                           "refId":  "A",
-                                           "datasource":  {
-                                                              "type":  "prometheus",
-                                                              "uid":  "prometheus"
-                                                          },
-                                           "legendFormat":  "{{nic}}",
-                                           "range":  true
-                                       }
-                                   ]
-                   },
-                   {
-                       "id":  10,
-                       "title":  "Windows Network Transmit",
-                       "description":  "Outgoing network traffic by interface.",
-                       "type":  "timeseries",
-                       "datasource":  {
-                                          "type":  "prometheus",
-                                          "uid":  "prometheus"
-                                      },
-                       "gridPos":  {
-                                       "y":  41,
-                                       "w":  12,
-                                       "x":  0,
-                                       "h":  8
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "unit":  "Bps"
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "legend":  {
-                                                      "placement":  "bottom",
-                                                      "displayMode":  "list"
-                                                  },
-                                       "tooltip":  {
-                                                       "sort":  "desc",
-                                                       "mode":  "multi"
-                                                   }
-                                   },
-                       "targets":  [
-                                       {
-                                           "expr":  "rate(windows_net_bytes_sent_total[5m])",
-                                           "editorMode":  "code",
-                                           "refId":  "A",
-                                           "datasource":  {
-                                                              "type":  "prometheus",
-                                                              "uid":  "prometheus"
-                                                          },
-                                           "legendFormat":  "{{nic}}",
-                                           "range":  true
-                                       }
-                                   ]
-                   }
-               ],
-    "tags":  [
-                 "nexora",
-                 "iis",
-                 "dotnet",
-                 "operations"
-             ],
-    "time":  {
-                 "to":  "now",
-                 "from":  "now-1h"
-             },
-    "timezone":  "browser",
-    "refresh":  "15s",
-    "title":  "Nexora Operations",
-    "uid":  "nexora-operations"
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": ".NET Services Up",
+      "type": "stat",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(up{job=\"dotnet\"})",
+          "editorMode": "code",
+          "legendFormat": "Services up"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "HTTP Requests / Second",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_server_request_duration_seconds_count[5m]))",
+          "editorMode": "code",
+          "legendFormat": "Requests/sec"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "HTTP 5xx Error Ratio",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count[5m])), 0.001)",
+          "editorMode": "code",
+          "legendFormat": "5xx %"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "HTTP p95 Latency",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket[5m])))",
+          "editorMode": "code",
+          "legendFormat": "p95"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Windows CPU Usage",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (1 - avg by (instance) (rate(windows_cpu_time_seconds_total{mode=\"idle\"}[5m])))",
+          "editorMode": "code",
+          "legendFormat": "CPU %"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Windows Memory Used",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (1 - windows_memory_physical_free_bytes / windows_memory_physical_total_bytes)",
+          "editorMode": "code",
+          "legendFormat": "Memory %"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "IIS 5xx Requests / 5m",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({job=\"nexora-iis\"} |~ \"\\\\s5[0-9]{2}\\\\s\" [5m]))",
+          "editorMode": "code",
+          "legendFormat": "IIS 5xx",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Windows Critical/Error Events / 5m",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({job=\"nexora-windows-events\"}[5m]))",
+          "editorMode": "code",
+          "legendFormat": "Windows events",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Current Application Errors",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=~\".+\",level=~\"(?i)(error|critical|fatal)\"}",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "style": "dark",
+  "tags": [
+    "nexora",
+    "production",
+    "executive",
+    "overview"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "30s",
+      "1m",
+      "5m"
+    ],
+    "time_options": [
+      "15m",
+      "1h",
+      "6h",
+      "12h",
+      "24h"
+    ]
+  },
+  "timezone": "browser",
+  "title": "Production Monitoring – Executive Overview",
+  "uid": "nexora-executive-overview",
+  "version": 1,
+  "weekStart": ""
 }

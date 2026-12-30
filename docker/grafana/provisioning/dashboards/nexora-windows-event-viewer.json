@@ -178,7 +178,7 @@
   },
   "timezone": "browser",
   "title": "Windows Event Logs & System Error Monitoring",
-  "uid": "nexora-windows-events",
+  "uid": "nexora-windows-event-viewer",
   "version": 1,
   "weekStart": ""
 }

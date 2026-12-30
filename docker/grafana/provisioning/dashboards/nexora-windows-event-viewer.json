@@ -162,7 +162,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (channel) (count_over_time({job=\"nexora-windows-events\",detected_level=~\"(?i)(error|critical|fatal)\"}[5m]))",
+          "expr": "sum by (channel) (count_over_time({job=\"nexora-windows-events\"} |~ \"(?i)(error|critical|fatal)\"[5m]))",
           "editorMode": "code",
           "legendFormat": "{{channel}}",
           "queryType": "range"

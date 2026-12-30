@@ -210,7 +210,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"nexora-windows-events\"} |~ \"(?i)(error|critical|fatal)\"",
+          "expr": "{job=\"nexora-windows-events\"} | json | levelText=~\"(?i)(error|critical|fatal)\"",
           "editorMode": "code",
           "queryType": "range"
         }

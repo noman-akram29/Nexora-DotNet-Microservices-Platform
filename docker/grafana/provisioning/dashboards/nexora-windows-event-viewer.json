@@ -9,17 +9,28 @@
   "links": [],
   "panels": [
     {
+      "id": 1,
+      "title": "Application and System Events / 5m",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 0
-      },
-      "id": 1,
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (channel) (count_over_time({job=\"nexora-windows-events\"}[5m]))",
+          "editorMode": "code",
+          "legendFormat": "{{channel}}",
+          "queryType": "range"
+        }
+      ],
       "options": {
         "legend": {
           "displayMode": "list",
@@ -30,62 +41,66 @@
           "sort": "desc"
         }
       },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "sum by (channel) (count_over_time({job=\"nexora-windows-events\"}[5m]))",
-          "legendFormat": "{{channel}}",
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "Application and System Warnings/Errors / 5m",
-      "type": "timeseries"
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
     },
     {
+      "id": 2,
+      "title": "Application Error and Warning Events",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"nexora-windows-events\",channel=\"Application\"}",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 3,
+      "title": "System Error and Warning Events",
+      "type": "logs",
       "gridPos": {
-        "h": 12,
-        "w": 12,
+        "h": 10,
+        "w": 24,
         "x": 0,
         "y": 8
       },
-      "id": 2,
-      "options": {
-        "dedupStrategy": "none",
-        "enableLogDetails": true,
-        "enableLogs": true,
-        "showCommonLabels": false,
-        "showLabels": true,
-        "showTime": true,
-        "sortOrder": "Descending",
-        "wrapLogMessage": true
-      },
-      "targets": [
-        {
-          "expr": "{job=\"nexora-windows-events\", channel=\"Application\"}",
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "Application Event Viewer",
-      "type": "logs"
-    },
-    {
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
-      "gridPos": {
-        "h": 12,
-        "w": 12,
-        "x": 12,
-        "y": 8
-      },
-      "id": 3,
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"nexora-windows-events\",channel=\"System\"}",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
       "options": {
         "dedupStrategy": "none",
         "enableLogDetails": true,
@@ -95,25 +110,50 @@
         "showTime": true,
         "sortOrder": "Descending",
         "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 4,
+      "title": "IIS / WAS / Worker Process Events",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
       },
       "targets": [
         {
-          "expr": "{job=\"nexora-windows-events\", channel=\"System\"}",
-          "queryType": "range",
-          "refId": "A"
+          "refId": "A",
+          "expr": "{job=\"nexora-windows-events\"} |~ \"(?i)(WAS|W3SVC|w3wp|application pool)\"",
+          "editorMode": "code",
+          "queryType": "range"
         }
       ],
-      "title": "System Event Viewer",
-      "type": "logs"
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
     }
   ],
   "refresh": "30s",
-  "schemaVersion": 39,
+  "schemaVersion": 41,
   "style": "dark",
   "tags": [
     "nexora",
     "windows",
-    "event-viewer"
+    "event-viewer",
+    "system-errors"
   ],
   "templating": {
     "list": []
@@ -122,10 +162,23 @@
     "from": "now-6h",
     "to": "now"
   },
-  "timepicker": {},
+  "timepicker": {
+    "refresh_intervals": [
+      "30s",
+      "1m",
+      "5m"
+    ],
+    "time_options": [
+      "15m",
+      "1h",
+      "6h",
+      "12h",
+      "24h"
+    ]
+  },
   "timezone": "browser",
-  "title": "Nexora Windows Event Viewer",
-  "uid": "nexora-windows-event-viewer",
+  "title": "Windows Event Logs & System Error Monitoring",
+  "uid": "nexora-windows-events",
   "version": 1,
   "weekStart": ""
 }

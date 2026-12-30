@@ -221,7 +221,7 @@
   },
   "timezone": "browser",
   "title": "IIS Access Logs & HTTP Error Analysis",
-  "uid": "nexora-iis-access-errors",
+  "uid": "nexora-logs-audit",
   "version": 1,
   "weekStart": ""
 }

@@ -226,7 +226,7 @@
   },
   "timezone": "browser",
   "title": "Application Troubleshooting & Log Correlation",
-  "uid": "nexora-log-correlation",
+  "uid": "nexora-production-troubleshooting",
   "version": 1,
   "weekStart": ""
 }

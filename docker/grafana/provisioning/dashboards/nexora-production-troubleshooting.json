@@ -96,7 +96,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"nexora-iis\"} |~ \"\\\\s[45][0-9]{2}\\\\s\"",
+          "expr": "{job=\"nexora-iis\"} |~ \"[[:space:]][45][0-9]{2}[[:space:]]\"",
           "editorMode": "code",
           "queryType": "range"
         }
@@ -210,7 +210,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"nexora-windows-events\",detected_level=~\"(?i)(error|critical|fatal)\"}",
+          "expr": "{job=\"nexora-windows-events\"} |~ \"(?i)(error|critical|fatal)\"",
           "editorMode": "code",
           "queryType": "range"
         }

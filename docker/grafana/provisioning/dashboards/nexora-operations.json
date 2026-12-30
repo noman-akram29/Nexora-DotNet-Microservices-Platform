@@ -266,7 +266,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({job=\"nexora-iis\"} |~ \"\\\\s5[0-9]{2}\\\\s\" [5m])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"nexora-iis\"} |~ \"[[:space:]]5[0-9]{2}[[:space:]]\" [5m])) or vector(0)",
           "editorMode": "code",
           "legendFormat": "IIS 5xx",
           "queryType": "range"
@@ -304,7 +304,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({job=\"nexora-windows-events\",detected_level=~\"(?i)(error|critical|fatal)\"}[5m])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"nexora-windows-events\"} |~ \"(?i)(error|critical|fatal)\"[5m])) or vector(0)",
           "editorMode": "code",
           "legendFormat": "Windows events",
           "queryType": "range"

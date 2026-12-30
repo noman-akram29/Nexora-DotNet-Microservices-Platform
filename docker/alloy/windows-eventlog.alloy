@@ -3,7 +3,7 @@ loki.source.windowsevent "application" {
   xpath_query   = "*[System[(Level=1 or Level=2 or Level=3)]]"
   bookmark_path = "C:/ProgramData/GrafanaLabs/Alloy/bookmarks/nexora-application.xml"
 
-  exclude_event_data = true
+  exclude_event_data = false
   exclude_user_data  = true
   use_incoming_timestamp = true
 
@@ -20,7 +20,7 @@ loki.source.windowsevent "system" {
   xpath_query   = "*[System[(Level=1 or Level=2 or Level=3)]]"
   bookmark_path = "C:/ProgramData/GrafanaLabs/Alloy/bookmarks/nexora-system.xml"
 
-  exclude_event_data = true
+  exclude_event_data = false
   exclude_user_data  = true
   use_incoming_timestamp = true
 

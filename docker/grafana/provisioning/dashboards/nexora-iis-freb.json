@@ -9,85 +9,27 @@
   "links": [],
   "panels": [
     {
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
+      "id": 1,
+      "title": "WAS / W3SVC / w3wp Events",
+      "type": "logs",
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 24,
         "x": 0,
         "y": 0
       },
-      "id": 1,
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "sum by (site_id, status_code) (count_over_time({job=\"nexora-iis-freb\"}[5m]))",
-          "legendFormat": "Site {{site_id}} / HTTP {{status_code}}",
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "FREB Events by Site and HTTP Status / 5m",
-      "type": "timeseries"
-    },
-    {
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 0,
-        "y": 8
-      },
-      "id": 2,
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
       "targets": [
         {
+          "refId": "A",
+          "expr": "{job=\"nexora-windows-events\"} |~ \"(?i)(WAS|W3SVC|w3wp|application pool|worker process)\"",
           "editorMode": "code",
-          "expr": "sum by (failure_reason) (count_over_time({job=\"nexora-iis-freb\"}[5m]))",
-          "legendFormat": "{{failure_reason}}",
-          "queryType": "range",
-          "refId": "A"
+          "queryType": "range"
         }
       ],
-      "title": "FREB Failure Reasons / 5m",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 12,
-        "y": 8
-      },
-      "id": 3,
       "options": {
         "dedupStrategy": "none",
         "enableLogDetails": true,
@@ -97,37 +39,166 @@
         "showTime": true,
         "sortOrder": "Descending",
         "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 2,
+      "title": "Application Pool Lifecycle Events / 5m",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
       },
       "targets": [
         {
-          "expr": "{job=\"nexora-iis-freb\"}",
-          "queryType": "range",
-          "refId": "A"
+          "refId": "A",
+          "expr": "sum(count_over_time({job=\"nexora-windows-events\"} |~ \"(?i)(WAS|W3SVC|w3wp|application pool|worker process)\" [5m]))",
+          "editorMode": "code",
+          "legendFormat": "Events",
+          "queryType": "range"
         }
       ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "FREB Failure Reasons / 5m",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (failure_reason) (count_over_time({job=\"nexora-iis-freb\"}[5m]))",
+          "editorMode": "code",
+          "legendFormat": "{{failure_reason}}",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
       "title": "Sanitized Failed Request Details",
-      "type": "logs"
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"nexora-iis-freb\"}",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 5,
+      "title": "Telemetry Coverage",
+      "type": "text",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "options": {
+        "mode": "markdown",
+        "content": ""
+      }
     }
   ],
-  "refresh": "15s",
-  "schemaVersion": 39,
+  "refresh": "30s",
+  "schemaVersion": 41,
   "style": "dark",
   "tags": [
     "nexora",
     "iis",
-    "freb"
+    "application-pools",
+    "worker-process"
   ],
   "templating": {
     "list": []
   },
   "time": {
-    "from": "now-1h",
+    "from": "now-6h",
     "to": "now"
   },
-  "timepicker": {},
+  "timepicker": {
+    "refresh_intervals": [
+      "30s",
+      "1m",
+      "5m"
+    ],
+    "time_options": [
+      "15m",
+      "1h",
+      "6h",
+      "12h",
+      "24h"
+    ]
+  },
   "timezone": "browser",
-  "title": "Nexora IIS Failed Request Tracing",
-  "uid": "nexora-iis-freb",
+  "title": "IIS Application Pool & Worker Process Monitoring",
+  "uid": "nexora-iis-app-pools",
   "version": 1,
   "weekStart": ""
 }

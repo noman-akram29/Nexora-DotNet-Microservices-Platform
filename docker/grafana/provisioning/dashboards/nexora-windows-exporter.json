@@ -116,7 +116,7 @@
               }
             ]
           },
-          "unit": "dtdurations",
+          "unit": "dtdhms",
           "decimals": 0
         },
         "overrides": []

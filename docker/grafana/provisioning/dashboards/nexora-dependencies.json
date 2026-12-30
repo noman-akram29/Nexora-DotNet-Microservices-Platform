@@ -383,7 +383,7 @@
   },
   "timezone": "browser",
   "title": "End-to-End Application Health & Troubleshooting",
-  "uid": "nexora-end-to-end-health",
+  "uid": "nexora-dependencies",
   "version": 1,
   "weekStart": ""
 }

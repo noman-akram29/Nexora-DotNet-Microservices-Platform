@@ -211,6 +211,36 @@
         "defaults": {},
         "overrides": []
       }
+    },
+    {
+      "id": 6,
+      "title": "Available .NET Services",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(up{job=\"dotnet\"})",
+          "editorMode": "code",
+          "legendFormat": "Services up"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      }
     }
   ],
   "refresh": "30s",
@@ -247,5 +277,6 @@
   "title": "Application Performance & Availability",
   "uid": "nexora-application-health",
   "version": 1,
-  "weekStart": ""
+  "weekStart": "",
+  "description": "Availability, request rate, HTTP 5xx ratio, latency and .NET exception telemetry. HTTP status-label compatibility still requires live query validation."
 }

@@ -262,5 +262,6 @@
   "title": "IIS Access Logs & HTTP Error Analysis",
   "uid": "nexora-logs-audit",
   "version": 1,
-  "weekStart": ""
+  "weekStart": "",
+  "description": "IIS W3C access logs with 4xx/5xx analysis and Failed Request Tracing summaries. FREB panels require generated IIS Failed Request Tracing XML."
 }

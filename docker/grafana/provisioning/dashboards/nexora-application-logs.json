@@ -9,51 +9,28 @@
   "links": [],
   "panels": [
     {
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
+      "id": 1,
+      "title": "Application Log Events by Level / 5m",
+      "type": "timeseries",
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
         "y": 0
       },
-      "id": 1,
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
       },
       "targets": [
         {
-          "editorMode": "code",
+          "refId": "A",
           "expr": "sum by (service, level) (count_over_time({service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\"}[5m]))",
+          "editorMode": "code",
           "legendFormat": "{{service}} / {{level}}",
-          "queryType": "range",
-          "refId": "A"
+          "queryType": "range"
         }
       ],
-      "title": "Application Log Events by Level / 5m",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "h": 10,
-        "w": 12,
-        "x": 0,
-        "y": 8
-      },
-      "id": 2,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -64,62 +41,71 @@
           "sort": "desc"
         }
       },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "sum by (service) (count_over_time({service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\", level=~\"Warning|Error|Fatal\"}[5m]))",
-          "legendFormat": "{{service}}",
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "Structured Warning/Error Events / 5m",
-      "type": "timeseries"
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
     },
     {
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
+      "id": 2,
+      "title": "Warning and Error Events / 5m",
+      "type": "timeseries",
       "gridPos": {
-        "h": 10,
+        "h": 8,
         "w": 12,
         "x": 12,
-        "y": 8
+        "y": 0
       },
-      "id": 3,
-      "options": {
-        "dedupStrategy": "none",
-        "enableLogDetails": true,
-        "enableLogs": true,
-        "showCommonLabels": false,
-        "showLabels": true,
-        "showTime": true,
-        "sortOrder": "Descending",
-        "wrapLogMessage": true
-      },
-      "targets": [
-        {
-          "expr": "{service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\"} |~ \"(?i)(error|exception|fatal)\"",
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "Application Errors and Exceptions",
-      "type": "logs"
-    },
-    {
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service, level) (count_over_time({service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\",level=~\"(?i)(warning|error|critical|fatal)\"}[5m]))",
+          "editorMode": "code",
+          "legendFormat": "{{service}} / {{level}}",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Exceptions and Errors",
+      "type": "logs",
       "gridPos": {
-        "h": 12,
+        "h": 10,
         "w": 24,
         "x": 0,
-        "y": 18
+        "y": 8
       },
-      "id": 4,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\"} |~ \"(?i)(error|exception|fatal|critical)\"",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
       "options": {
         "dedupStrategy": "none",
         "enableLogDetails": true,
@@ -129,36 +115,74 @@
         "showTime": true,
         "sortOrder": "Descending",
         "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 4,
+      "title": "Application Logs by Service",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
       },
       "targets": [
         {
+          "refId": "A",
           "expr": "{service=~\"(?i)(authservice|customerservice|productservice|orderservice|paymentservice|reportservice|notificationservice|aggregatorservice|aggregators|apigateway|frontend)\"}",
-          "queryType": "range",
-          "refId": "A"
+          "editorMode": "code",
+          "queryType": "range"
         }
       ],
-      "title": "Application Logs by Service",
-      "type": "logs"
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
     }
   ],
-  "refresh": "15s",
-  "schemaVersion": 39,
+  "refresh": "30s",
+  "schemaVersion": 41,
   "style": "dark",
   "tags": [
     "nexora",
     "application",
-    "logs"
+    "logs",
+    "exceptions"
   ],
   "templating": {
     "list": []
   },
   "time": {
-    "from": "now-1h",
+    "from": "now-6h",
     "to": "now"
   },
-  "timepicker": {},
+  "timepicker": {
+    "refresh_intervals": [
+      "30s",
+      "1m",
+      "5m"
+    ],
+    "time_options": [
+      "15m",
+      "1h",
+      "6h",
+      "12h",
+      "24h"
+    ]
+  },
   "timezone": "browser",
-  "title": "Nexora Application Logs",
+  "title": "Application Logs & Exception Monitoring",
   "uid": "nexora-application-logs",
   "version": 1,
   "weekStart": ""

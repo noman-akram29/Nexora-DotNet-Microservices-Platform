@@ -23,10 +23,24 @@ if ($newCollectors -ne $oldCollectors) {
     $newToken = $collectorMatch.Value -replace [regex]::Escape($oldCollectors), $newCollectors
     $newImagePath = $oldImagePath.Replace($collectorMatch.Value, $newToken)
     Write-Host "Enabling IIS collector; preserving existing collectors: $oldCollectors"
-    Stop-Service -Name windows_exporter -Force
-    & sc.exe config windows_exporter binPath= $newImagePath | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "sc.exe failed to update windows_exporter (exit $LASTEXITCODE)." }
-    Start-Service -Name windows_exporter
+    # Update the service ImagePath registry value directly. This avoids sc.exe
+    # argument parsing/quoting differences for executable paths containing spaces.
+    $serviceRegistryPath = "HKLM:\SYSTEM\CurrentControlSet\Services\windows_exporter"
+    if (-not (Test-Path -LiteralPath $serviceRegistryPath)) {
+        throw "Windows service registry key not found: $serviceRegistryPath"
+    }
+    try {
+        Stop-Service -Name windows_exporter -Force
+        Set-ItemProperty -LiteralPath $serviceRegistryPath -Name ImagePath -Value $newImagePath
+        Start-Service -Name windows_exporter
+    }
+    catch {
+        # Do not leave the existing exporter stopped if the update fails.
+        if ((Get-Service -Name windows_exporter).Status -ne 'Running') {
+            Start-Service -Name windows_exporter -ErrorAction SilentlyContinue
+        }
+        throw
+    }
 } else {
     Write-Host "IIS collector is already enabled."
     if ((Get-Service windows_exporter).Status -ne 'Running') { Start-Service windows_exporter }

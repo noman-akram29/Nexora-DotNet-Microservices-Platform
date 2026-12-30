@@ -304,7 +304,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({job=\"nexora-windows-events\"}[5m])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"nexora-windows-events\",detected_level=~\"(?i)(error|critical|fatal)\"}[5m])) or vector(0)",
           "editorMode": "code",
           "legendFormat": "Windows events",
           "queryType": "range"
@@ -357,6 +357,36 @@
         "sortOrder": "Descending",
         "wrapLogMessage": true
       }
+    },
+    {
+      "id": 10,
+      "title": "Windows Server Uptime",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - windows_system_boot_time_timestamp",
+          "editorMode": "code",
+          "legendFormat": "Server uptime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "decimals": 0
+        },
+        "overrides": []
+      }
     }
   ],
   "refresh": "30s",
@@ -393,5 +423,6 @@
   "title": "Production Monitoring – Executive Overview",
   "uid": "nexora-operations",
   "version": 1,
-  "weekStart": ""
+  "weekStart": "",
+  "description": "Executive production overview of service availability, request performance, host health, IIS failures and critical Windows events. Server uptime is displayed in days, hours, minutes and seconds."
 }

@@ -83,7 +83,7 @@
           "refId": "A",
           "expr": "time() - windows_system_boot_time_timestamp",
           "editorMode": "code",
-          "legendFormat": "Uptime (seconds)"
+          "legendFormat": "Server uptime"
         }
       ],
       "options": {
@@ -115,7 +115,9 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "unit": "dtdurations",
+          "decimals": 0
         },
         "overrides": []
       }
@@ -432,5 +434,6 @@
   "title": "Windows Server Infrastructure Overview",
   "uid": "IV0hu1m7z",
   "version": 1,
-  "weekStart": ""
+  "weekStart": "",
+  "description": "Windows host health, resource utilization, services, processes and server uptime. Uptime is displayed as days, hours, minutes and seconds."
 }

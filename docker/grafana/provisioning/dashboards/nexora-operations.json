@@ -304,7 +304,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({job=\"nexora-windows-events\"} |~ \"(?i)(error|critical|fatal)\" [5m])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"nexora-windows-events\"} | json | levelText=~\"(?i)(error|critical|fatal)\" [5m])) or vector(0)",
           "editorMode": "code",
           "legendFormat": "Windows events",
           "queryType": "range"

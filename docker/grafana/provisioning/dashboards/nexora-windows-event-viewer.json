@@ -144,6 +144,40 @@
         "sortOrder": "Descending",
         "wrapLogMessage": true
       }
+    },
+    {
+      "id": 5,
+      "title": "Windows Error/Critical Events / 5m",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (channel) (count_over_time({job=\"nexora-windows-events\",detected_level=~\"(?i)(error|critical|fatal)\"}[5m]))",
+          "editorMode": "code",
+          "legendFormat": "{{channel}}",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
     }
   ],
   "refresh": "30s",
@@ -180,5 +214,6 @@
   "title": "Windows Event Logs & System Error Monitoring",
   "uid": "nexora-windows-event-viewer",
   "version": 1,
-  "weekStart": ""
+  "weekStart": "",
+  "description": "Windows Application and System event logs ingested by native Alloy and queried from Loki. Source currently collects Critical, Error and Warning levels."
 }

@@ -192,6 +192,39 @@
         "mode": "markdown",
         "content": "### Request-to-root-cause workflow\n\n1. Start with the request timestamp, route, and HTTP status in **IIS Access Logs**.\n2. Match the request window and URL in **FREB** when a failed-request trace exists.\n3. Search **Application Logs** by service and time; use the request/trace identifier when emitted by the service.\n4. Compare the same time window with **Windows Application/System Events** for WAS, W3SVC, .NET Runtime, and service failures.\n5. Check **IIS Application Pool & Worker Process Monitoring** for pool state, worker count, recycle/failure counters, and HTTP.sys queue depth.\n\nCorrelation is time- and identifier-based. Do not infer a causal link from timestamps alone."
       }
+    },
+    {
+      "id": 7,
+      "title": "Windows Error/Critical Events",
+      "type": "logs",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"nexora-windows-events\",detected_level=~\"(?i)(error|critical|fatal)\"}",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "enableLogs": true,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
     }
   ],
   "refresh": "30s",
@@ -228,5 +261,6 @@
   "title": "Application Troubleshooting & Log Correlation",
   "uid": "nexora-production-troubleshooting",
   "version": 1,
-  "weekStart": ""
+  "weekStart": "",
+  "description": "Cross-source troubleshooting across application logs, IIS access logs, FREB diagnostics and Windows Event Logs. FREB availability depends on IIS tracing configuration and generated XML."
 }

@@ -9,17 +9,28 @@
   "links": [],
   "panels": [
     {
+      "id": 1,
+      "title": "IIS Requests / 5m",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 0
-      },
-      "id": 1,
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({job=\"nexora-iis\"}[5m]))",
+          "editorMode": "code",
+          "legendFormat": "Requests",
+          "queryType": "range"
+        }
+      ],
       "options": {
         "legend": {
           "displayMode": "list",
@@ -30,30 +41,72 @@
           "sort": "desc"
         }
       },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "sum(count_over_time({job=\"nexora-iis\"}[5m]))",
-          "legendFormat": "IIS requests",
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "IIS Requests / 5m",
-      "type": "timeseries"
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
     },
     {
+      "id": 2,
+      "title": "IIS 4xx Responses / 5m",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({job=\"nexora-iis\"} |~ \"\\\\s4[0-9]{2}\\\\s\" [5m]))",
+          "editorMode": "code",
+          "legendFormat": "4xx",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "IIS 5xx Responses / 5m",
+      "type": "timeseries",
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
         "y": 8
       },
-      "id": 2,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({job=\"nexora-iis\"} |~ \"\\\\s5[0-9]{2}\\\\s\" [5m]))",
+          "editorMode": "code",
+          "legendFormat": "5xx",
+          "queryType": "range"
+        }
+      ],
       "options": {
         "legend": {
           "displayMode": "list",
@@ -64,69 +117,71 @@
           "sort": "desc"
         }
       },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "sum(count_over_time({job=\"nexora-iis\"} |~ \"\\\\s4[0-9]{2}\\\\s\" [5m]))",
-          "legendFormat": "4xx",
-          "queryType": "range",
-          "refId": "A"
-        },
-        {
-          "editorMode": "code",
-          "expr": "sum(count_over_time({job=\"nexora-iis\"} |~ \"\\\\s5[0-9]{2}\\\\s\" [5m]))",
-          "legendFormat": "5xx",
-          "queryType": "range",
-          "refId": "B"
-        }
-      ],
-      "title": "HTTP Client and Server Errors / 5m",
-      "type": "timeseries"
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
     },
     {
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
+      "id": 4,
+      "title": "Failed Request Tracing Events / 5m",
+      "type": "timeseries",
       "gridPos": {
-        "h": 12,
+        "h": 8,
         "w": 12,
         "x": 12,
         "y": 8
       },
-      "id": 3,
-      "options": {
-        "dedupStrategy": "none",
-        "enableLogDetails": true,
-        "enableLogs": true,
-        "showCommonLabels": false,
-        "showLabels": true,
-        "showTime": true,
-        "sortOrder": "Descending",
-        "wrapLogMessage": true
-      },
-      "targets": [
-        {
-          "expr": "{job=\"nexora-iis\"} |~ \"\\\\s[45][0-9]{2}\\\\s\"",
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "IIS 4xx/5xx Request Details",
-      "type": "logs"
-    },
-    {
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({job=\"nexora-iis-freb\"}[5m]))",
+          "editorMode": "code",
+          "legendFormat": "FREB",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "IIS Request Log Stream",
+      "type": "logs",
       "gridPos": {
-        "h": 12,
+        "h": 10,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 16
       },
-      "id": 4,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"nexora-iis\"}",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ],
       "options": {
         "dedupStrategy": "none",
         "enableLogDetails": true,
@@ -136,37 +191,41 @@
         "showTime": true,
         "sortOrder": "Descending",
         "wrapLogMessage": true
-      },
-      "targets": [
-        {
-          "expr": "{job=\"nexora-iis\"}",
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "Sanitized IIS W3C Request Log",
-      "type": "logs"
+      }
     }
   ],
-  "refresh": "15s",
-  "schemaVersion": 39,
+  "refresh": "30s",
+  "schemaVersion": 41,
   "style": "dark",
   "tags": [
     "nexora",
     "iis",
-    "access-logs"
+    "performance"
   ],
   "templating": {
     "list": []
   },
   "time": {
-    "from": "now-1h",
+    "from": "now-6h",
     "to": "now"
   },
-  "timepicker": {},
+  "timepicker": {
+    "refresh_intervals": [
+      "30s",
+      "1m",
+      "5m"
+    ],
+    "time_options": [
+      "15m",
+      "1h",
+      "6h",
+      "12h",
+      "24h"
+    ]
+  },
   "timezone": "browser",
-  "title": "Nexora IIS Request Logs",
-  "uid": "nexora-iis-request-logs",
+  "title": "IIS Web Server Performance",
+  "uid": "nexora-iis-performance",
   "version": 1,
   "weekStart": ""
 }

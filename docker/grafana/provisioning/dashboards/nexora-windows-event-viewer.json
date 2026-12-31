@@ -13,10 +13,10 @@
       "title": "Application and System Events / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -51,10 +51,10 @@
       "title": "Application Error and Warning Events",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 0
+        "y": 8,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -84,10 +84,10 @@
       "title": "System Error and Warning Events",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 8
+        "y": 18,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -117,10 +117,10 @@
       "title": "IIS / WAS / Worker Process Events",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 8
+        "y": 28,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -151,8 +151,8 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 19,
-        "w": 24,
+        "y": 38,
+        "w": 12,
         "h": 8
       },
       "datasource": {

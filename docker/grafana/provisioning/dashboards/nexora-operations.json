@@ -13,10 +13,10 @@
       "title": ".NET Services Up",
       "type": "stat",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -69,10 +69,10 @@
       "title": "HTTP Requests / Second",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 12,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -106,10 +106,10 @@
       "title": "HTTP 5xx Error Ratio",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 8
+        "y": 8,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -143,10 +143,10 @@
       "title": "HTTP p95 Latency",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 12,
-        "y": 8
+        "y": 8,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -180,10 +180,10 @@
       "title": "Windows CPU Usage",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 16
+        "y": 16,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -217,10 +217,10 @@
       "title": "Windows Memory Used",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 12,
-        "y": 16
+        "y": 16,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -254,10 +254,10 @@
       "title": "IIS 5xx Requests / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 24
+        "y": 24,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -292,10 +292,10 @@
       "title": "Windows Critical/Error Events / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 12,
-        "y": 24
+        "y": 24,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -330,10 +330,10 @@
       "title": "Current Application Errors",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 32
+        "y": 32,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -364,9 +364,9 @@
       "type": "stat",
       "gridPos": {
         "x": 0,
-        "y": 43,
-        "w": 8,
-        "h": 7
+        "y": 42,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",

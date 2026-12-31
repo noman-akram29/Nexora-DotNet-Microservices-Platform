@@ -13,10 +13,10 @@
       "title": "IIS Request Volume / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -51,10 +51,10 @@
       "title": "HTTP 4xx / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 12,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -89,10 +89,10 @@
       "title": "HTTP 5xx / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 8
+        "y": 8,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -127,10 +127,10 @@
       "title": "IIS 4xx/5xx Request Details",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 8
+        "y": 16,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -160,10 +160,10 @@
       "title": "Failed Request Tracing",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 16
+        "y": 26,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -193,10 +193,10 @@
       "title": "FREB Events / 5m",
       "type": "stat",
       "gridPos": {
-        "h": 5,
-        "w": 8,
         "x": 0,
-        "y": 26
+        "y": 36,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",

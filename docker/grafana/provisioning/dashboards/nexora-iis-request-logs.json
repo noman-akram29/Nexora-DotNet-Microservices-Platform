@@ -13,10 +13,10 @@
       "title": "IIS Requests / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -51,10 +51,10 @@
       "title": "IIS 4xx Responses / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 12,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -89,10 +89,10 @@
       "title": "IIS 5xx Responses / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 8
+        "y": 8,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -127,10 +127,10 @@
       "title": "Failed Request Tracing Events / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 12,
-        "y": 8
+        "y": 8,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -165,10 +165,10 @@
       "title": "IIS Request Log Stream",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 16
+        "y": 16,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -199,9 +199,9 @@
       "type": "stat",
       "gridPos": {
         "x": 0,
-        "y": 27,
-        "w": 8,
-        "h": 7
+        "y": 26,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -228,10 +228,10 @@
       "title": "IIS Requests / Second by Pool",
       "type": "timeseries",
       "gridPos": {
-        "x": 8,
-        "y": 27,
-        "w": 8,
-        "h": 7
+        "x": 12,
+        "y": 26,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -268,10 +268,10 @@
       "title": "Current HTTP Request Queue by Pool",
       "type": "timeseries",
       "gridPos": {
-        "x": 16,
-        "y": 27,
-        "w": 8,
-        "h": 7
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -308,10 +308,10 @@
       "title": "Current Worker Requests by Pool",
       "type": "timeseries",
       "gridPos": {
-        "x": 0,
+        "x": 12,
         "y": 34,
         "w": 12,
-        "h": 7
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -348,10 +348,10 @@
       "title": "IIS Network Bytes Received / Second",
       "type": "timeseries",
       "gridPos": {
-        "x": 12,
-        "y": 34,
-        "w": 6,
-        "h": 7
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -388,10 +388,10 @@
       "title": "IIS Network Bytes Sent / Second",
       "type": "timeseries",
       "gridPos": {
-        "x": 18,
-        "y": 34,
-        "w": 6,
-        "h": 7
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",

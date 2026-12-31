@@ -13,10 +13,10 @@
       "title": "Application Pool State",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -50,10 +50,10 @@
       "title": "Worker Processes by Application Pool",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 12,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -87,10 +87,10 @@
       "title": "Application Pool Recycles / 15m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 8
+        "y": 8,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -124,10 +124,10 @@
       "title": "Worker Process Failures",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 12,
-        "y": 8
+        "y": 8,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -161,10 +161,10 @@
       "title": "HTTP.sys Request Queue Depth",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 24,
         "x": 0,
-        "y": 16
+        "y": 16,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -198,10 +198,10 @@
       "title": "Collector Coverage & Interpretation",
       "type": "text",
       "gridPos": {
-        "h": 8,
-        "w": 24,
         "x": 0,
-        "y": 24
+        "y": 24,
+        "w": 24,
+        "h": 8
       },
       "options": {
         "mode": "markdown",
@@ -214,7 +214,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -254,7 +254,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 33,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -294,7 +294,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 40,
         "w": 12,
         "h": 8
       },
@@ -334,7 +334,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 41,
+        "y": 40,
         "w": 12,
         "h": 8
       },

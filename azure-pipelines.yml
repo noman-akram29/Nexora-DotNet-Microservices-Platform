@@ -1,8 +1,4 @@
-trigger:
-  branches:
-    include:
-      - frontend-improvements
-      
+trigger: none
 pr: none
 
 variables:

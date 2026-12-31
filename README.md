@@ -629,9 +629,13 @@ Two pipeline definitions implement the build and deployment workflow:
 | `azure-pipelines.yml` | CI: restore/build .NET, run unit tests, build Angular SSR, publish nine services, create and sign the release artifact |
 | `azure-pipelines-cd.yml` | CD: validate artifact, preflight IIS, deploy services/frontend/SSR, apply database and SMTP configuration, and verify application health |
 
+**Pipeline trigger policy**
+
+Both YAML pipelines are configured for **manual execution only**. The CI definition uses `trigger: none` and `pr: none`, so pushes and pull requests do not start CI automatically. The CD definition also uses `trigger: none` and `pr: none`; its pipeline-resource trigger is disabled as well, so a successful CI run does not automatically start deployment. No branch is configured for automatic pipeline execution. You can add branch, path, PR or pipeline-resource triggers later when that policy is intentionally changed.
+
 **CI workflow**
 
-1. Runs on the `feature/azure-devops-pipelines` branch using a Microsoft-hosted Windows agent.
+1. Is manually queued in Azure DevOps on the branch and commit you choose, using a Microsoft-hosted Windows agent.
 2. Restores and builds `MicroserviceShop.slnx`.
 3. Runs `tests/Nexora.UnitTests/Nexora.UnitTests.csproj`.
 4. Builds the Angular production SSR application using Node.js 24.23.x / npm 11.

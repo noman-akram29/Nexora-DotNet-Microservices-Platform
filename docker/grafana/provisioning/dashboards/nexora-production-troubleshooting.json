@@ -13,10 +13,10 @@
       "title": "Application errors by service / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -51,10 +51,10 @@
       "title": "Application exceptions and failures",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 0
+        "y": 8,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -84,10 +84,10 @@
       "title": "IIS request failures",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 8
+        "y": 18,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -117,10 +117,10 @@
       "title": "FREB diagnostics",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 8
+        "y": 28,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -150,10 +150,10 @@
       "title": "Windows Application/System events",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 16
+        "y": 38,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -183,10 +183,10 @@
       "title": "Correlation workflow",
       "type": "text",
       "gridPos": {
-        "h": 9,
-        "w": 24,
         "x": 0,
-        "y": 16
+        "y": 48,
+        "w": 24,
+        "h": 8
       },
       "options": {
         "mode": "markdown",
@@ -199,7 +199,7 @@
       "type": "logs",
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 56,
         "w": 24,
         "h": 10
       },

@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using OrderService.Utils.Enum;
+using OrderService.Utils.Enums;
 
 namespace OrderService.Models.Request;
 

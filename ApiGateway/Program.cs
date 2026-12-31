@@ -1,3 +1,4 @@
+using CommonService.Extensions;
 using ApiGateway.Config;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
@@ -6,6 +7,7 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("ApiGateway");
 
 // 1. Load the ocelot.json file
 builder.Configuration
@@ -20,6 +22,10 @@ builder.Services.AddAppCors();
 // 4. Register BFF services
 builder.Services.AddControllers();
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("HealthProbe", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
 
 // 5. Ocelot
 builder.Services.AddOcelot();
@@ -53,13 +59,8 @@ var app = builder.Build();
 // Serve /metrics BEFORE Ocelot (Ocelot would otherwise try to route it downstream).
 app.UseOpenTelemetryPrometheusScrapingEndpoint();
 
-// Health endpoints are answered BEFORE Ocelot, which would otherwise try to route /health/* downstream.
-app.MapWhen(ctx => ctx.Request.Path.StartsWithSegments("/health"), health =>
-    health.Run(async ctx =>
-    {
-        ctx.Response.StatusCode = StatusCodes.Status200OK;
-        await ctx.Response.WriteAsync("Healthy");
-    }));
+// Handle health requests before Ocelot, which otherwise treats them as unrouted gateway requests.
+app.MapApiGatewayHealth(app.Configuration);
 
 app.UseCors(CorsConfiguration.PolicyName);
 app.UseAuthentication();

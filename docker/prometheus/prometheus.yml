@@ -16,32 +16,42 @@ scrape_configs:
     static_configs:
       - targets: ["rabbitmq:15692"]
 
-  # Windows-hosted .NET HTTP services expose GET /metrics on their loopback service ports.
+  # Windows-hosted .NET services use the ports configured by run-local.ps1 and the IIS release health check.
   # "service" label = the name you filter and group by in dashboards and alerts.
   - job_name: dotnet
     metrics_path: /metrics
     static_configs:
-      - targets: ["host.docker.internal:8099"]
+      - targets: ["host.docker.internal:5000"]
         labels: { service: apigateway }
-      - targets: ["host.docker.internal:8091"]
+      - targets: ["host.docker.internal:5017"]
         labels: { service: authservice }
-      - targets: ["host.docker.internal:8092"]
+      - targets: ["host.docker.internal:5123"]
         labels: { service: customerservice }
-      - targets: ["host.docker.internal:8094"]
+      - targets: ["host.docker.internal:5121"]
         labels: { service: orderservice }
-      - targets: ["host.docker.internal:8095"]
+      - targets: ["host.docker.internal:5205"]
         labels: { service: paymentservice }
-      - targets: ["host.docker.internal:8093"]
+      - targets: ["host.docker.internal:5165"]
         labels: { service: productservice }
-      - targets: ["host.docker.internal:8098"]
+      - targets: ["host.docker.internal:5207"]
         labels: { service: reportservice }
-      - targets: ["host.docker.internal:8097"]
+      - targets: ["host.docker.internal:5081"]
+        labels: { service: notificationservice }
+      - targets: ["host.docker.internal:5190"]
         labels: { service: aggregators }
 
   # Tempo's own health and ingestion metrics.
   - job_name: tempo
     static_configs:
       - targets: ["tempo:3200"]
+
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+
+  - job_name: alloy
+    static_configs:
+      - targets: ["alloy:12345"]
 
   # Added in later steps: Postgres, Redis and the edge proxy (via exporters).
   - job_name: windows

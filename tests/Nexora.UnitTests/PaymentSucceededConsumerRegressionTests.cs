@@ -3,8 +3,8 @@ using CommonService.Events;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using OrderService.Consumers;
-using OrderService.Services.Interface;
-using OrderService.Utils.Enum;
+using OrderService.Services.Interfaces;
+using OrderService.Utils.Enums;
 using Xunit;
 
 namespace Nexora.UnitTests;

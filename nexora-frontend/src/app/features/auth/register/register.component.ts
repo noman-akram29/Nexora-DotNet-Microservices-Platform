@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -21,6 +21,7 @@ import { selectAuthLoading, selectAuthError } from '../../../store/auth/auth.sel
         NzButtonModule,
         NzAlertModule
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <div class="auth-card">
       <h2 style="text-align:center;margin-bottom:24px;">Create Account</h2>

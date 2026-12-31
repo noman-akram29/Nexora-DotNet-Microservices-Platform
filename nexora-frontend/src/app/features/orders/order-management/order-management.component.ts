@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Store } from '@ngrx/store';
@@ -252,6 +252,7 @@ import { selectCurrentUser } from '../../../store/auth/auth.selectors';
       </footer>
     </main>
     `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
     .orders-page{max-width:1250px;margin:32px auto;padding:0 20px;color:#222}
     .page-header,.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px}

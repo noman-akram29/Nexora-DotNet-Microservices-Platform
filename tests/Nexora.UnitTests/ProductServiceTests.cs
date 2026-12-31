@@ -1,5 +1,5 @@
 using CommonService.Exceptions;
-using CommonService.Interface;
+using CommonService.Interfaces;
 using CommonService.Specifications;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;

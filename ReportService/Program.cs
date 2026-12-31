@@ -9,6 +9,7 @@ using ReportService.Services;
 using ReportService.Services.Interface;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("ReportService");
 
 // =========================================================
 // DATABASE

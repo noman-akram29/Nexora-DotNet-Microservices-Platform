@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace CommonService.Interface
+namespace CommonService.Interfaces
 {
     public interface IEvent
     {

@@ -1,68 +1,29 @@
-# Nexora Shop – Angular 18 Frontend
+# Nexora Shop Frontend
 
-Clean, production-ready Angular 18 foundation for the **Nexora DotNet Microservices Platform**.
+Angular 22 standalone application with server-side rendering, NgRx, and NG-ZORRO.
 
-## Stack
+## Requirements
 
-- Angular 18 (Standalone + SSR)
-- NgRx (Store + Effects)
-- NG-ZORRO (Ant Design)
-- TypeScript strict mode
+- Node.js 24.23.x and npm 11 (same versions as the frontend Docker image)
+- The API Gateway at `http://localhost:5000` for local development
 
-## Features Included
+## Local development
 
-- JWT Authentication (Login / Register / OTP Verify / Password Reset / Refresh / Logout)
-- Auth Interceptor + Token Refresh
-- Global Loading Indicator
-- Product Catalog (search + pagination)
-- Product Detail page
-- Clean layout with header
-- Proper error handling and loading states
-
-## Prerequisites
-
-- Node.js 20+
-- Backend running (API Gateway at `http://localhost:5000`)
-
-## Setup
-
-```bash
-cd nexora-frontend
-npm install
+```powershell
+Set-Location .\nexora-frontend
+npm ci
 npm start
 ```
 
-App runs at: **http://localhost:4200**
+The Angular dev server runs at `http://localhost:4200`. Development API requests use `http://localhost:5000/api/v1`; production browser requests use the relative `/api/v1` path through the edge proxy.
 
-## Environment
+## Production build and SSR
 
-API base URL is configured in:
-
-- `src/environments/environment.ts` → `http://localhost:5000/api/v1`
-
-## Project Structure
-
-```
-src/app/
-├── core/               # Services, interceptors, guards, models
-├── features/
-│   ├── auth/           # Login, Register, Verify, Forgot Password
-│   └── products/       # Product List + Detail
-├── layout/             # Header + Main Layout
-├── store/              # NgRx (auth + products)
-└── shared/
+```powershell
+npm run build
+npm run serve:ssr:nexora-shop
 ```
 
-## Next Steps (you can expand)
+The build produces browser assets and the SSR server under `dist/nexora-shop`. Static prerendering is disabled because pages need live API data. At runtime, the SSR server uses `API_INTERNAL_URL` to reach the gateway; Docker Compose sets it to `http://apigateway:8080`.
 
-- Shopping cart + checkout
-- Admin panel (products, orders, users, roles)
-- Customer profile
-- Reports dashboard
-
-## Notes
-
-- Do **not** modify the existing backend.
-- All requests go through the API Gateway (`localhost:5000`).
-- Refresh token uses HttpOnly cookie (`withCredentials: true`).
-- Access token is stored in `localStorage` for simplicity.
+The frontend does not currently define a unit-test target. Use `npm run build` to validate the frontend; the repository's .NET unit tests are run separately with `dotnet test MicroserviceShop.slnx` from the repository root.

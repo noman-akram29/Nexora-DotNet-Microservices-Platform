@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using CommonService.Specifications;
 using OrderService.Models;
-using OrderService.Utils.Enum;
+using OrderService.Utils.Enums;
 
 namespace OrderService.Specifications;
 

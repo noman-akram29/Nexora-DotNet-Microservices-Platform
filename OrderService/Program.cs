@@ -3,11 +3,12 @@ using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using OrderService.Data;
 using OrderService.Repository;
-using OrderService.Repository.Interface;
+using OrderService.Repository.Interfaces;
 using OrderService.Services;
-using OrderService.Services.Interface;
+using OrderService.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("OrderService");
 
 // =========================================================
 // DATABASE

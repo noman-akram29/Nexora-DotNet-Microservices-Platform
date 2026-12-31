@@ -7,6 +7,7 @@ using NotificationService.Services.Interface;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("NotificationService");
 
 // Email Service
 builder.Services.AddScoped<IEmailService, EmailService>();

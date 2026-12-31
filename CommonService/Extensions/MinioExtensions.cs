@@ -1,4 +1,4 @@
-using CommonService.Interface;
+using CommonService.Interfaces;
 using CommonService.Models;
 using CommonService.Services;
 using Microsoft.Extensions.Configuration;

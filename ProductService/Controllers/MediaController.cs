@@ -1,5 +1,5 @@
 using CommonService.Annotations;
-using CommonService.Interface;
+using CommonService.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using CommonService.Filters;
 

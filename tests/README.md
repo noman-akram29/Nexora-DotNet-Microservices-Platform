@@ -25,7 +25,7 @@ From repository root:
 
 ## Run on Docker Compose
 
-Start the normal Compose stack first. The checked-in override publishes the edge at port 8080 and API Gateway at port 5000.
+Start the normal Compose stack first. The API Gateway is published at port 5000. The test runner defaults the edge URL to port 8088, matching the checked-in `.env.example`. Compose falls back to port 8080 only when `EDGE_PORT` is unset; pass that URL explicitly in that case.
 
 ```powershell
 docker compose up -d --build
@@ -33,13 +33,13 @@ docker compose up -d --build
 ```
 
 Defaults:
-- Public base URL: `http://127.0.0.1:8080` (Nginx edge)
+- Public base URL: `http://127.0.0.1:8088` (Nginx edge)
 - Gateway liveness: `http://127.0.0.1:5000/health/live`
 
-If ports are customized:
+When using another custom edge port:
 
 ```powershell
-.\tests\Run-Nexora-Tests.ps1 -Environment Docker -BaseUrl "http://127.0.0.1:8088" -GatewayHealthUrl "http://127.0.0.1:5000/health/live"
+.\tests\Run-Nexora-Tests.ps1 -Environment Docker -BaseUrl "http://127.0.0.1:8090" -GatewayHealthUrl "http://127.0.0.1:5000/health/live"
 ```
 
 ## Run against Kubernetes

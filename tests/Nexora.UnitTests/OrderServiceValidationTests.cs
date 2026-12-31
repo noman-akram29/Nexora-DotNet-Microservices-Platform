@@ -5,9 +5,9 @@ using Moq;
 using OrderService.Data;
 using OrderService.Models;
 using OrderService.Models.Request;
-using OrderService.Repository.Interface;
+using OrderService.Repository.Interfaces;
 using OrderService.Services;
-using OrderService.Utils.Enum;
+using OrderService.Utils.Enums;
 using Xunit;
 
 namespace Nexora.UnitTests;

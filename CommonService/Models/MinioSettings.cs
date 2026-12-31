@@ -13,5 +13,5 @@ public class MinioSettings
     /// <summary>Default bucket name (e.g., "shop-media")</summary>
     public string BucketName { get; set; } = "shop-media";
 
-    public bool UseSSL { get; set; } = false;
+    public bool UseSSL { get; set; }
 }

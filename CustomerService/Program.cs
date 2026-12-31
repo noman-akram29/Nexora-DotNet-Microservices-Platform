@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseNexoraLogging("CustomerService");
 
 // Database
 builder.Services.AddDbContext<CustomerDbContext>(options =>

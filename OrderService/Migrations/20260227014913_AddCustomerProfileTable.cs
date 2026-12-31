@@ -8,6 +8,9 @@ namespace OrderService.Migrations
     /// <inheritdoc />
     public partial class AddCustomerProfileTable : Migration
     {
+        private static readonly string[] OrderCustomerStatusCreatedAtColumns =
+            ["CustomerId", "Status", "CreatedAt"];
+
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -38,7 +41,7 @@ namespace OrderService.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_Orders_CustomerId_Status_CreatedAt",
                 table: "Orders",
-                columns: new[] { "CustomerId", "Status", "CreatedAt" });
+                columns: OrderCustomerStatusCreatedAtColumns);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Orders_CustomerName",

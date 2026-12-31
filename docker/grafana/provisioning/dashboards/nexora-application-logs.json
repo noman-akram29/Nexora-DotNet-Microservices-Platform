@@ -13,10 +13,10 @@
       "title": "Application Log Events by Level / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -51,10 +51,10 @@
       "title": "Warning and Error Events / 5m",
       "type": "timeseries",
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 12,
-        "y": 0
+        "y": 0,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "loki",
@@ -89,10 +89,10 @@
       "title": "Exceptions and Errors",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 8
+        "y": 8,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -122,10 +122,10 @@
       "title": "Application Logs by Service",
       "type": "logs",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 8
+        "y": 18,
+        "w": 24,
+        "h": 10
       },
       "datasource": {
         "type": "loki",

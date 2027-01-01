@@ -87,7 +87,7 @@ stages:
                 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
                 if ($manifest.schema -cne 'NEXORA-DOCKER-IMAGE-MANIFEST-V1') { throw "Unsupported manifest schema: $($manifest.schema)" }
                 if ($manifest.registry -cne 'docker.io' -or $manifest.namespace -cne 'nomanakram29') { throw 'Manifest registry namespace mismatch.' }
-                if ('${{ parameters.expectedBuildId }}' -and [string]$manifest.buildId -cne '${{ parameters.expectedBuildId }}') { throw "Manifest build ID $($manifest.buildId) does not match the requested build." }
+                if (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_BUILD_ID) -and [string]$manifest.buildId -cne $env:EXPECTED_BUILD_ID) { throw "Manifest build ID $($manifest.buildId) does not match the requested build." }
                 $required = @('nexora-authservice','nexora-customerservice','nexora-orderservice','nexora-paymentservice','nexora-productservice','nexora-reportservice','nexora-notificationservice','nexora-aggregatorservice','nexora-apigateway','nexora-migrations','nexora-frontend')
                 $images = @{}
                 foreach ($entry in $manifest.images) {
@@ -128,6 +128,8 @@ stages:
                 if (-not (Test-Path -LiteralPath '$(windowsEnvFile)' -PathType Leaf)) { throw 'Windows Docker deployment .env file is missing.' }
                 if ($LASTEXITCODE -ne 0) { throw 'Docker Desktop preflight failed.' }
                 Write-Host "Target verified: Docker Desktop context desktop-linux."
+            env:
+              EXPECTED_BUILD_ID: ${{ parameters.expectedBuildId }}
           - task: PowerShell@2
             displayName: Pull and deploy verified images with Windows monitoring
             inputs:

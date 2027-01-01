@@ -1,56 +1,53 @@
-# Deployment overlay: replace local build contexts with immutable Docker Hub image tags.
-# Use with: docker compose -f docker-compose.yml -f docker-compose.deploy.yml ...
+# Deployment overlay: immutable Docker Hub digest references from the signed CI manifest.
+# The CD pipeline verifies the signed manifest and exports these variables before Compose runs.
 # Do not include docker-compose.override.yml in deployment commands.
-x-registry: &registry ${DOCKERHUB_NAMESPACE:-nomanakram29}
-x-tag: &tag ${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG to a published CI build tag}
-
 services:
   migrate-auth:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_MIGRATIONS_IMAGE:?CD must set the verified migrations digest}
     build: !reset null
   migrate-customer:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_MIGRATIONS_IMAGE:?CD must set the verified migrations digest}
     build: !reset null
   migrate-order:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_MIGRATIONS_IMAGE:?CD must set the verified migrations digest}
     build: !reset null
   migrate-payment:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_MIGRATIONS_IMAGE:?CD must set the verified migrations digest}
     build: !reset null
   migrate-product:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_MIGRATIONS_IMAGE:?CD must set the verified migrations digest}
     build: !reset null
   migrate-report:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_MIGRATIONS_IMAGE:?CD must set the verified migrations digest}
     build: !reset null
 
   authservice:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-authservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_AUTHSERVICE_IMAGE:?CD must set the verified authservice digest}
     build: !reset null
   customerservice:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-customerservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_CUSTOMERSERVICE_IMAGE:?CD must set the verified customerservice digest}
     build: !reset null
   orderservice:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-orderservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_ORDERSERVICE_IMAGE:?CD must set the verified orderservice digest}
     build: !reset null
   paymentservice:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-paymentservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_PAYMENTSERVICE_IMAGE:?CD must set the verified paymentservice digest}
     build: !reset null
   productservice:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-productservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_PRODUCTSERVICE_IMAGE:?CD must set the verified productservice digest}
     build: !reset null
   reportservice:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-reportservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_REPORTSERVICE_IMAGE:?CD must set the verified reportservice digest}
     build: !reset null
   notificationservice:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-notificationservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_NOTIFICATIONSERVICE_IMAGE:?CD must set the verified notificationservice digest}
     build: !reset null
   aggregators:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-aggregatorservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_AGGREGATORSERVICE_IMAGE:?CD must set the verified aggregatorservice digest}
     build: !reset null
   apigateway:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-apigateway:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_APIGATEWAY_IMAGE:?CD must set the verified apigateway digest}
     build: !reset null
   frontend:
-    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-frontend:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    image: ${NEXORA_FRONTEND_IMAGE:?CD must set the verified frontend digest}
     build: !reset null

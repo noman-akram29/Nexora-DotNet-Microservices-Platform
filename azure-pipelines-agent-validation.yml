@@ -1,0 +1,73 @@
+# Temporary, read-only validation of the two Nexora self-hosted Docker agents.
+# Run manually from Azure DevOps; no CI/PR triggers and no deployment operations.
+
+trigger: none
+pr: none
+
+jobs:
+- job: WindowsDockerValidation
+  displayName: Validate Windows Docker Desktop agent
+  timeoutInMinutes: 10
+  pool:
+    name: Nexora-Docker-Windows
+  steps:
+  - checkout: self
+  - task: PowerShell@2
+    displayName: Verify Windows agent identity and Docker Desktop
+    inputs:
+      targetType: inline
+      script: |
+        $ErrorActionPreference = 'Stop'
+        Write-Host "========== WINDOWS AGENT IDENTITY =========="
+        whoami
+        Write-Host "`n========== DOCKER CLI =========="
+        Get-Command docker | Format-List Source
+        Write-Host "`n========== DOCKER CONTEXT =========="
+        docker context show
+        if ($LASTEXITCODE -ne 0) { throw "docker context show failed: $LASTEXITCODE" }
+        $context = docker context show
+        if ($context.Trim() -ne 'desktop-linux') { throw "Expected desktop-linux context; found $context" }
+        Write-Host "`n========== DOCKER VERSION =========="
+        docker version
+        if ($LASTEXITCODE -ne 0) { throw "docker version failed: $LASTEXITCODE" }
+        Write-Host "`n========== DOCKER INFO =========="
+        docker info --format 'OS={{.OperatingSystem}} | Type={{.OSType}} | Server={{.ServerVersion}} | Root={{.DockerRootDir}}'
+        if ($LASTEXITCODE -ne 0) { throw "docker info failed: $LASTEXITCODE" }
+        Write-Host "`n========== RUNNING CONTAINERS (READ ONLY) =========="
+        docker ps
+        if ($LASTEXITCODE -ne 0) { throw "docker ps failed: $LASTEXITCODE" }
+
+- job: UbuntuDockerValidation
+  displayName: Validate Ubuntu native Docker agent
+  dependsOn: WindowsDockerValidation
+  timeoutInMinutes: 10
+  pool:
+    name: Nexora-Docker-Linux
+  steps:
+  - checkout: self
+  - task: Bash@3
+    displayName: Verify Ubuntu agent identity and native Docker Engine
+    inputs:
+      targetType: inline
+      script: |
+        set -euo pipefail
+        echo "========== UBUNTU AGENT IDENTITY =========="
+        whoami
+        id
+        echo
+        echo "========== DOCKER CLI =========="
+        command -v docker
+        echo
+        echo "========== DOCKER CONTEXT =========="
+        context="$(docker context show)"
+        echo "$context"
+        test "$context" = "default"
+        echo
+        echo "========== DOCKER VERSION =========="
+        docker version
+        echo
+        echo "========== DOCKER INFO =========="
+        docker info --format 'OS={{.OperatingSystem}} | Type={{.OSType}} | Server={{.ServerVersion}} | Root={{.DockerRootDir}}'
+        echo
+        echo "========== RUNNING CONTAINERS (READ ONLY) =========="
+        docker ps

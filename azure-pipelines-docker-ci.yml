@@ -45,6 +45,20 @@ steps:
     publishTestResults: true
     arguments: --configuration $(buildConfiguration) --no-build --no-restore
 
+- task: DownloadSecureFile@1
+  name: signingKey
+  displayName: Download Nexora image-manifest signing key
+  inputs:
+    secureFile: 423246ce-9265-4e55-9bb7-237b260a0e2e
+
+- bash: |
+    set -Eeuo pipefail
+    openssl pkey -in "$(signingKey.secureFilePath)" -pubout -out "$(Agent.TempDirectory)/nexora-image-manifest.public.pem"
+    fingerprint="$(openssl pkey -pubin -in "$(Agent.TempDirectory)/nexora-image-manifest.public.pem" -outform DER | sha256sum | awk '{print toupper($1)}')"
+    test "$fingerprint" = "4CC3A8A0172268993323745F6D510AA095FC1A76814B100FDC5B54FE2E0E59E8"
+    echo "Trusted image-manifest signing key verified before any registry push."
+  displayName: Verify trusted signing key before image publication
+
 - task: Docker@2
   displayName: Authenticate to Docker Hub
   inputs:
@@ -121,12 +135,6 @@ steps:
   displayName: Build and push 11 versioned Nexora images
   env:
     DOCKER_BUILDKIT: '1'
-
-- task: DownloadSecureFile@1
-  name: signingKey
-  displayName: Download Nexora manifest signing key
-  inputs:
-    secureFile: 423246ce-9265-4e55-9bb7-237b260a0e2e
 
 - bash: |
     set -Eeuo pipefail

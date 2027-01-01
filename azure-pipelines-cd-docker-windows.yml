@@ -109,6 +109,20 @@ stages:
                 $env:NEXORA_APIGATEWAY_IMAGE = "docker.io/nomanakram29/nexora-apigateway@$($images['nexora-apigateway'])"
                 $env:NEXORA_FRONTEND_IMAGE = "docker.io/nomanakram29/nexora-frontend@$($images['nexora-frontend'])"
                 Write-Host "Verified signed manifest for CI build $($manifest.buildId), source $($manifest.sourceVersion)."
+                $pipelineImages = @{
+                  NEXORA_MIGRATIONS_IMAGE = $env:NEXORA_MIGRATIONS_IMAGE
+                  NEXORA_AUTHSERVICE_IMAGE = $env:NEXORA_AUTHSERVICE_IMAGE
+                  NEXORA_CUSTOMERSERVICE_IMAGE = $env:NEXORA_CUSTOMERSERVICE_IMAGE
+                  NEXORA_ORDERSERVICE_IMAGE = $env:NEXORA_ORDERSERVICE_IMAGE
+                  NEXORA_PAYMENTSERVICE_IMAGE = $env:NEXORA_PAYMENTSERVICE_IMAGE
+                  NEXORA_PRODUCTSERVICE_IMAGE = $env:NEXORA_PRODUCTSERVICE_IMAGE
+                  NEXORA_REPORTSERVICE_IMAGE = $env:NEXORA_REPORTSERVICE_IMAGE
+                  NEXORA_NOTIFICATIONSERVICE_IMAGE = $env:NEXORA_NOTIFICATIONSERVICE_IMAGE
+                  NEXORA_AGGREGATORSERVICE_IMAGE = $env:NEXORA_AGGREGATORSERVICE_IMAGE
+                  NEXORA_APIGATEWAY_IMAGE = $env:NEXORA_APIGATEWAY_IMAGE
+                  NEXORA_FRONTEND_IMAGE = $env:NEXORA_FRONTEND_IMAGE
+                }
+                foreach ($name in $pipelineImages.Keys) { Write-Host "##vso[task.setvariable variable=$name]$($pipelineImages[$name])" }
                 if ((docker context show) -ne 'desktop-linux') { throw 'Docker context must be desktop-linux; refusing to touch another engine.' }
                 if ((docker info --format '{{.OSType}}') -ne 'linux') { throw 'Docker Desktop engine must report OSType=linux.' }
                 if (-not (Test-Path -LiteralPath '$(windowsEnvFile)' -PathType Leaf)) { throw 'Windows Docker deployment .env file is missing.' }

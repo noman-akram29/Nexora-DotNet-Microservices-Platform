@@ -16,9 +16,13 @@ parameters:
   default: ''
 
 variables:
-  dockerHubServiceConnection: DockerHub-Nexora
-  dockerHubNamespace: nomanakram29
-  linuxEnvFile: /etc/nexora/docker.env
+- group: Nexora-Docker-Shared
+- name: dockerHubServiceConnection
+  value: DockerHub-Nexora
+- name: dockerHubNamespace
+  value: nomanakram29
+- name: linuxEnvFile
+  value: /etc/nexora/docker.env
 
 stages:
 - stage: DeployLinux
@@ -61,6 +65,186 @@ stages:
             inputs:
               command: login
               containerRegistry: $(dockerHubServiceConnection)
+          - bash: |
+              set -Eeuo pipefail
+              env_file="$(linuxEnvFile)"
+              umask 077
+              tmp_file="$(mktemp /etc/nexora/.docker.env.XXXXXX)"
+              trap 'rm -f "$tmp_file"' EXIT
+              write_env() {
+                local name="$1" value="$2"
+                [[ "$value" != *          - bash: |
+              set -Eeuo pipefail
+              artifact="$PIPELINE_WORKSPACE/nexoraDockerCi/Nexora-Docker-Images"
+              manifest="$artifact/nexora-image-manifest.json"
+              signature="$artifact/nexora-image-manifest.sig"
+              public_key="$artifact/nexora-image-manifest.public.pem"
+              test -s "$manifest" && test -s "$signature" && test -s "$public_key"
+              openssl pkey -pubin -in "$public_key" -outform DER -out "$AGENT_TEMPDIRECTORY/nexora-docker-manifest-public.der"
+              fingerprint="$(sha256sum "$AGENT_TEMPDIRECTORY/nexora-docker-manifest-public.der" | awk '{print toupper($1)}')"
+              test "$fingerprint" = "4CC3A8A0172268993323745F6D510AA095FC1A76814B100FDC5B54FE2E0E59E8"
+              openssl dgst -sha256 -verify "$public_key" -signature "$signature" "$manifest"
+              jq -e '
+                .schema == "NEXORA-DOCKER-IMAGE-MANIFEST-V1" and
+                .registry == "docker.io" and .namespace == "nomanakram29" and
+                (.images | length == 11) and
+                ([.images[].name] | unique | length == 11) and
+                all(.images[]; (.digest | test("^sha256:[0-9a-f]{64}$")))
+              ' "$manifest" >/dev/null
+              build_id="$(jq -r '.buildId' "$manifest")"
+              expected="${EXPECTED_BUILD_ID:-}"
+              if [[ -n "$expected" && "$build_id" != "$expected" ]]; then
+                echo "Manifest build ID $build_id does not match expected build ID $expected" >&2
+                exit 1
+              fi
+              export NEXORA_MIGRATIONS_IMAGE="docker.io/nomanakram29/nexora-migrations@$(jq -r '.images[] | select(.name=="nexora-migrations") | .digest' "$manifest")"
+              export NEXORA_AUTHSERVICE_IMAGE="docker.io/nomanakram29/nexora-authservice@$(jq -r '.images[] | select(.name=="nexora-authservice") | .digest' "$manifest")"
+              export NEXORA_CUSTOMERSERVICE_IMAGE="docker.io/nomanakram29/nexora-customerservice@$(jq -r '.images[] | select(.name=="nexora-customerservice") | .digest' "$manifest")"
+              export NEXORA_ORDERSERVICE_IMAGE="docker.io/nomanakram29/nexora-orderservice@$(jq -r '.images[] | select(.name=="nexora-orderservice") | .digest' "$manifest")"
+              export NEXORA_PAYMENTSERVICE_IMAGE="docker.io/nomanakram29/nexora-paymentservice@$(jq -r '.images[] | select(.name=="nexora-paymentservice") | .digest' "$manifest")"
+              export NEXORA_PRODUCTSERVICE_IMAGE="docker.io/nomanakram29/nexora-productservice@$(jq -r '.images[] | select(.name=="nexora-productservice") | .digest' "$manifest")"
+              export NEXORA_REPORTSERVICE_IMAGE="docker.io/nomanakram29/nexora-reportservice@$(jq -r '.images[] | select(.name=="nexora-reportservice") | .digest' "$manifest")"
+              export NEXORA_NOTIFICATIONSERVICE_IMAGE="docker.io/nomanakram29/nexora-notificationservice@$(jq -r '.images[] | select(.name=="nexora-notificationservice") | .digest' "$manifest")"
+              export NEXORA_AGGREGATORSERVICE_IMAGE="docker.io/nomanakram29/nexora-aggregatorservice@$(jq -r '.images[] | select(.name=="nexora-aggregatorservice") | .digest' "$manifest")"
+              export NEXORA_APIGATEWAY_IMAGE="docker.io/nomanakram29/nexora-apigateway@$(jq -r '.images[] | select(.name=="nexora-apigateway") | .digest' "$manifest")"
+              export NEXORA_FRONTEND_IMAGE="docker.io/nomanakram29/nexora-frontend@$(jq -r '.images[] | select(.name=="nexora-frontend") | .digest' "$manifest")"
+              echo "Verified signed image manifest for CI build $build_id."
+              [[ "$(docker context show)" == "default" ]] || { echo "Refusing non-default Docker context" >&2; exit 1; }
+              [[ "$(docker info --format '{{.OSType}}')" == "linux" ]] || { echo "Docker engine is not Linux" >&2; exit 1; }
+              [[ "$(docker info --format '{{.OperatingSystem}}')" == *"Ubuntu"* ]] || { echo "Docker engine is not the Ubuntu native engine" >&2; exit 1; }
+              env_file="$(linuxEnvFile)"
+              test -s "$env_file" || { echo "Linux deployment env file missing: $env_file" >&2; exit 1; }
+              compose=(docker compose --env-file "$env_file" -f docker-compose.yml -f docker-compose.deploy.yml -f docker-compose.monitoring.yml -f docker-compose.monitoring.linux.yml)
+              "${compose[@]}" config --quiet
+              "${compose[@]}" pull
+              "${compose[@]}" up -d --no-build --pull always --remove-orphans --wait --wait-timeout 180
+              echo "Ubuntu Docker deployment completed using immutable image digests."
+            displayName: Verify signed manifest, preflight, pull and deploy
+            env:
+              DOCKER_BUILDKIT: '1'
+              EXPECTED_BUILD_ID: ${{ parameters.expectedBuildId }}
+\n'* && "$value" != *          - bash: |
+              set -Eeuo pipefail
+              artifact="$PIPELINE_WORKSPACE/nexoraDockerCi/Nexora-Docker-Images"
+              manifest="$artifact/nexora-image-manifest.json"
+              signature="$artifact/nexora-image-manifest.sig"
+              public_key="$artifact/nexora-image-manifest.public.pem"
+              test -s "$manifest" && test -s "$signature" && test -s "$public_key"
+              openssl pkey -pubin -in "$public_key" -outform DER -out "$AGENT_TEMPDIRECTORY/nexora-docker-manifest-public.der"
+              fingerprint="$(sha256sum "$AGENT_TEMPDIRECTORY/nexora-docker-manifest-public.der" | awk '{print toupper($1)}')"
+              test "$fingerprint" = "4CC3A8A0172268993323745F6D510AA095FC1A76814B100FDC5B54FE2E0E59E8"
+              openssl dgst -sha256 -verify "$public_key" -signature "$signature" "$manifest"
+              jq -e '
+                .schema == "NEXORA-DOCKER-IMAGE-MANIFEST-V1" and
+                .registry == "docker.io" and .namespace == "nomanakram29" and
+                (.images | length == 11) and
+                ([.images[].name] | unique | length == 11) and
+                all(.images[]; (.digest | test("^sha256:[0-9a-f]{64}$")))
+              ' "$manifest" >/dev/null
+              build_id="$(jq -r '.buildId' "$manifest")"
+              expected="${EXPECTED_BUILD_ID:-}"
+              if [[ -n "$expected" && "$build_id" != "$expected" ]]; then
+                echo "Manifest build ID $build_id does not match expected build ID $expected" >&2
+                exit 1
+              fi
+              export NEXORA_MIGRATIONS_IMAGE="docker.io/nomanakram29/nexora-migrations@$(jq -r '.images[] | select(.name=="nexora-migrations") | .digest' "$manifest")"
+              export NEXORA_AUTHSERVICE_IMAGE="docker.io/nomanakram29/nexora-authservice@$(jq -r '.images[] | select(.name=="nexora-authservice") | .digest' "$manifest")"
+              export NEXORA_CUSTOMERSERVICE_IMAGE="docker.io/nomanakram29/nexora-customerservice@$(jq -r '.images[] | select(.name=="nexora-customerservice") | .digest' "$manifest")"
+              export NEXORA_ORDERSERVICE_IMAGE="docker.io/nomanakram29/nexora-orderservice@$(jq -r '.images[] | select(.name=="nexora-orderservice") | .digest' "$manifest")"
+              export NEXORA_PAYMENTSERVICE_IMAGE="docker.io/nomanakram29/nexora-paymentservice@$(jq -r '.images[] | select(.name=="nexora-paymentservice") | .digest' "$manifest")"
+              export NEXORA_PRODUCTSERVICE_IMAGE="docker.io/nomanakram29/nexora-productservice@$(jq -r '.images[] | select(.name=="nexora-productservice") | .digest' "$manifest")"
+              export NEXORA_REPORTSERVICE_IMAGE="docker.io/nomanakram29/nexora-reportservice@$(jq -r '.images[] | select(.name=="nexora-reportservice") | .digest' "$manifest")"
+              export NEXORA_NOTIFICATIONSERVICE_IMAGE="docker.io/nomanakram29/nexora-notificationservice@$(jq -r '.images[] | select(.name=="nexora-notificationservice") | .digest' "$manifest")"
+              export NEXORA_AGGREGATORSERVICE_IMAGE="docker.io/nomanakram29/nexora-aggregatorservice@$(jq -r '.images[] | select(.name=="nexora-aggregatorservice") | .digest' "$manifest")"
+              export NEXORA_APIGATEWAY_IMAGE="docker.io/nomanakram29/nexora-apigateway@$(jq -r '.images[] | select(.name=="nexora-apigateway") | .digest' "$manifest")"
+              export NEXORA_FRONTEND_IMAGE="docker.io/nomanakram29/nexora-frontend@$(jq -r '.images[] | select(.name=="nexora-frontend") | .digest' "$manifest")"
+              echo "Verified signed image manifest for CI build $build_id."
+              [[ "$(docker context show)" == "default" ]] || { echo "Refusing non-default Docker context" >&2; exit 1; }
+              [[ "$(docker info --format '{{.OSType}}')" == "linux" ]] || { echo "Docker engine is not Linux" >&2; exit 1; }
+              [[ "$(docker info --format '{{.OperatingSystem}}')" == *"Ubuntu"* ]] || { echo "Docker engine is not the Ubuntu native engine" >&2; exit 1; }
+              env_file="$(linuxEnvFile)"
+              test -s "$env_file" || { echo "Linux deployment env file missing: $env_file" >&2; exit 1; }
+              compose=(docker compose --env-file "$env_file" -f docker-compose.yml -f docker-compose.deploy.yml -f docker-compose.monitoring.yml -f docker-compose.monitoring.linux.yml)
+              "${compose[@]}" config --quiet
+              "${compose[@]}" pull
+              "${compose[@]}" up -d --no-build --pull always --remove-orphans --wait --wait-timeout 180
+              echo "Ubuntu Docker deployment completed using immutable image digests."
+            displayName: Verify signed manifest, preflight, pull and deploy
+            env:
+              DOCKER_BUILDKIT: '1'
+              EXPECTED_BUILD_ID: ${{ parameters.expectedBuildId }}
+\r'* ]] || { echo "Multiline Variable Group value is not supported: $name" >&2; return 1; }
+                value="${value//\\/\\\\}"
+                value="${value//\\'/\\\\'}"
+                printf "%s='%s'\\n" "$name" "$value" >> "$tmp_file"
+              }
+              write_env 'AUTH_DB_PASSWORD' "${AUTH_DB_PASSWORD}"
+              write_env 'CUSTOMER_DB_PASSWORD' "${CUSTOMER_DB_PASSWORD}"
+              write_env 'EDGE_PORT' "${EDGE_PORT}"
+              write_env 'GRAFANA_ADMIN_PASSWORD' "${GRAFANA_ADMIN_PASSWORD}"
+              write_env 'GRAFANA_ADMIN_USER' "${GRAFANA_ADMIN_USER}"
+              write_env 'JWT_AUDIENCE' "${JWT_AUDIENCE}"
+              write_env 'JWT_ISSUER' "${JWT_ISSUER}"
+              write_env 'JWT_REFRESH_SECRET_KEY' "${JWT_REFRESH_SECRET_KEY}"
+              write_env 'JWT_SECRET_KEY' "${JWT_SECRET_KEY}"
+              write_env 'MINIO_BUCKET_NAME' "${MINIO_BUCKET_NAME}"
+              write_env 'MINIO_ROOT_PASSWORD' "${MINIO_ROOT_PASSWORD}"
+              write_env 'MINIO_ROOT_USER' "${MINIO_ROOT_USER}"
+              write_env 'NEXORA_ADMIN_EMAIL' "${NEXORA_ADMIN_EMAIL}"
+              write_env 'NEXORA_ADMIN_PASSWORD' "${NEXORA_ADMIN_PASSWORD}"
+              write_env 'ORDER_DB_PASSWORD' "${ORDER_DB_PASSWORD}"
+              write_env 'OTEL_EXPORTER_OTLP_ENDPOINT' "${OTEL_EXPORTER_OTLP_ENDPOINT}"
+              write_env 'PAYMENT_DB_PASSWORD' "${PAYMENT_DB_PASSWORD}"
+              write_env 'POSTGRES_PASSWORD' "${POSTGRES_PASSWORD}"
+              write_env 'PRODUCT_DB_PASSWORD' "${PRODUCT_DB_PASSWORD}"
+              write_env 'RABBITMQ_DEFAULT_PASS' "${RABBITMQ_DEFAULT_PASS}"
+              write_env 'RABBITMQ_DEFAULT_USER' "${RABBITMQ_DEFAULT_USER}"
+              write_env 'REDIS_PASSWORD' "${REDIS_PASSWORD}"
+              write_env 'REPORT_DB_PASSWORD' "${REPORT_DB_PASSWORD}"
+              write_env 'SMTP_FROM_EMAIL' "${SMTP_FROM_EMAIL}"
+              write_env 'SMTP_FROM_NAME' "${SMTP_FROM_NAME}"
+              write_env 'SMTP_HOST' "${SMTP_HOST}"
+              write_env 'SMTP_PASSWORD' "${SMTP_PASSWORD}"
+              write_env 'SMTP_PORT' "${SMTP_PORT}"
+              write_env 'SMTP_SECURITY' "${SMTP_SECURITY}"
+              write_env 'SMTP_USERNAME' "${SMTP_USERNAME}"
+              chmod 640 "$tmp_file"
+              chgrp nexora-deploy "$tmp_file"
+              mv -f "$tmp_file" "$env_file"
+              trap - EXIT
+              echo "Generated Linux deployment environment file from Nexora-Docker-Shared: $env_file"
+            displayName: Generate Linux deployment environment from Variable Group
+            env:
+              AUTH_DB_PASSWORD: $(AUTH_DB_PASSWORD)
+              CUSTOMER_DB_PASSWORD: $(CUSTOMER_DB_PASSWORD)
+              EDGE_PORT: $(EDGE_PORT)
+              GRAFANA_ADMIN_PASSWORD: $(GRAFANA_ADMIN_PASSWORD)
+              GRAFANA_ADMIN_USER: $(GRAFANA_ADMIN_USER)
+              JWT_AUDIENCE: $(JWT_AUDIENCE)
+              JWT_ISSUER: $(JWT_ISSUER)
+              JWT_REFRESH_SECRET_KEY: $(JWT_REFRESH_SECRET_KEY)
+              JWT_SECRET_KEY: $(JWT_SECRET_KEY)
+              MINIO_BUCKET_NAME: $(MINIO_BUCKET_NAME)
+              MINIO_ROOT_PASSWORD: $(MINIO_ROOT_PASSWORD)
+              MINIO_ROOT_USER: $(MINIO_ROOT_USER)
+              NEXORA_ADMIN_EMAIL: $(NEXORA_ADMIN_EMAIL)
+              NEXORA_ADMIN_PASSWORD: $(NEXORA_ADMIN_PASSWORD)
+              ORDER_DB_PASSWORD: $(ORDER_DB_PASSWORD)
+              OTEL_EXPORTER_OTLP_ENDPOINT: $(OTEL_EXPORTER_OTLP_ENDPOINT)
+              PAYMENT_DB_PASSWORD: $(PAYMENT_DB_PASSWORD)
+              POSTGRES_PASSWORD: $(POSTGRES_PASSWORD)
+              PRODUCT_DB_PASSWORD: $(PRODUCT_DB_PASSWORD)
+              RABBITMQ_DEFAULT_PASS: $(RABBITMQ_DEFAULT_PASS)
+              RABBITMQ_DEFAULT_USER: $(RABBITMQ_DEFAULT_USER)
+              REDIS_PASSWORD: $(REDIS_PASSWORD)
+              REPORT_DB_PASSWORD: $(REPORT_DB_PASSWORD)
+              SMTP_FROM_EMAIL: $(SMTP_FROM_EMAIL)
+              SMTP_FROM_NAME: $(SMTP_FROM_NAME)
+              SMTP_HOST: $(SMTP_HOST)
+              SMTP_PASSWORD: $(SMTP_PASSWORD)
+              SMTP_PORT: $(SMTP_PORT)
+              SMTP_SECURITY: $(SMTP_SECURITY)
+              SMTP_USERNAME: $(SMTP_USERNAME)
           - bash: |
               set -Eeuo pipefail
               artifact="$PIPELINE_WORKSPACE/nexoraDockerCi/Nexora-Docker-Images"

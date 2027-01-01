@@ -18,6 +18,28 @@ steps:
 - checkout: self
   clean: true
 
+- bash: |
+    set -Eeuo pipefail
+    docker compose version
+    cp .env.example "$(Agent.TempDirectory)/nexora-compose-validation.env"
+    digest='sha256:0000000000000000000000000000000000000000000000000000000000000000'
+    export NEXORA_MIGRATIONS_IMAGE="docker.io/nomanakram29/nexora-migrations@$digest"
+    export NEXORA_AUTHSERVICE_IMAGE="docker.io/nomanakram29/nexora-authservice@$digest"
+    export NEXORA_CUSTOMERSERVICE_IMAGE="docker.io/nomanakram29/nexora-customerservice@$digest"
+    export NEXORA_ORDERSERVICE_IMAGE="docker.io/nomanakram29/nexora-orderservice@$digest"
+    export NEXORA_PAYMENTSERVICE_IMAGE="docker.io/nomanakram29/nexora-paymentservice@$digest"
+    export NEXORA_PRODUCTSERVICE_IMAGE="docker.io/nomanakram29/nexora-productservice@$digest"
+    export NEXORA_REPORTSERVICE_IMAGE="docker.io/nomanakram29/nexora-reportservice@$digest"
+    export NEXORA_NOTIFICATIONSERVICE_IMAGE="docker.io/nomanakram29/nexora-notificationservice@$digest"
+    export NEXORA_AGGREGATORSERVICE_IMAGE="docker.io/nomanakram29/nexora-aggregatorservice@$digest"
+    export NEXORA_APIGATEWAY_IMAGE="docker.io/nomanakram29/nexora-apigateway@$digest"
+    export NEXORA_FRONTEND_IMAGE="docker.io/nomanakram29/nexora-frontend@$digest"
+    env_file="$(Agent.TempDirectory)/nexora-compose-validation.env"
+    docker compose --env-file "$env_file" -f docker-compose.yml -f docker-compose.deploy.yml config --quiet
+    docker compose --env-file "$env_file" -f docker-compose.yml -f docker-compose.deploy.yml -f docker-compose.monitoring.yml -f docker-compose.monitoring.windows.yml config --quiet
+    docker compose --env-file "$env_file" -f docker-compose.yml -f docker-compose.deploy.yml -f docker-compose.monitoring.yml -f docker-compose.monitoring.linux.yml config --quiet
+    echo "Base deployment, Windows monitoring, and Linux monitoring Compose models are valid."
+  displayName: Validate deployment and platform-specific Compose models (no deployment)
 - task: UseDotNet@2
   displayName: Install .NET SDK 10.0.100
   inputs:

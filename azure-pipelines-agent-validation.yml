@@ -59,9 +59,7 @@ jobs:
         command -v docker
         echo
         echo "========== DOCKER CONTEXT =========="
-        context="$(docker context show)"
-        echo "$context"
-        test "$context" = "default"
+        docker context show | grep -Fxq "default"
         echo
         echo "========== DOCKER VERSION =========="
         docker version

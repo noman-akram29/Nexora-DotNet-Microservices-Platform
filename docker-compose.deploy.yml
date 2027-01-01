@@ -1,0 +1,56 @@
+# Deployment overlay: replace local build contexts with immutable Docker Hub image tags.
+# Use with: docker compose -f docker-compose.yml -f docker-compose.deploy.yml ...
+# Do not include docker-compose.override.yml in deployment commands.
+x-registry: &registry ${DOCKERHUB_NAMESPACE:-nomanakram29}
+x-tag: &tag ${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG to a published CI build tag}
+
+services:
+  migrate-auth:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  migrate-customer:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  migrate-order:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  migrate-payment:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  migrate-product:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  migrate-report:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-migrations:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+
+  authservice:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-authservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  customerservice:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-customerservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  orderservice:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-orderservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  paymentservice:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-paymentservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  productservice:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-productservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  reportservice:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-reportservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  notificationservice:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-notificationservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  aggregators:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-aggregatorservice:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  apigateway:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-apigateway:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null
+  frontend:
+    image: docker.io/${DOCKERHUB_NAMESPACE:-nomanakram29}/nexora-frontend:${NEXORA_IMAGE_TAG:?Set NEXORA_IMAGE_TAG}
+    build: !reset null

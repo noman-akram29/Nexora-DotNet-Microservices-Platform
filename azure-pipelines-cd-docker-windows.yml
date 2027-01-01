@@ -16,9 +16,13 @@ parameters:
   default: ''
 
 variables:
-  dockerHubServiceConnection: DockerHub-Nexora
-  dockerHubNamespace: nomanakram29
-  windowsEnvFile: C:\ProgramData\Nexora\Docker\.env
+- group: Nexora-Docker-Shared
+- name: dockerHubServiceConnection
+  value: DockerHub-Nexora
+- name: dockerHubNamespace
+  value: nomanakram29
+- name: windowsEnvFile
+  value: 'C:\ProgramData\Nexora\Docker\.env'
 
 stages:
 - stage: DeployWindows
@@ -61,6 +65,91 @@ stages:
             inputs:
               command: login
               containerRegistry: $(dockerHubServiceConnection)
+          - task: PowerShell@2
+            displayName: Generate Windows deployment environment from Variable Group
+            inputs:
+              targetType: inline
+              pwsh: false
+              script: |
+                $ErrorActionPreference = 'Stop'
+                Set-StrictMode -Version Latest
+                $envFile = '$(windowsEnvFile)'
+                $values = [ordered]@{
+                  AUTH_DB_PASSWORD = $env:AUTH_DB_PASSWORD
+                  CUSTOMER_DB_PASSWORD = $env:CUSTOMER_DB_PASSWORD
+                  EDGE_PORT = $env:EDGE_PORT
+                  GRAFANA_ADMIN_PASSWORD = $env:GRAFANA_ADMIN_PASSWORD
+                  GRAFANA_ADMIN_USER = $env:GRAFANA_ADMIN_USER
+                  JWT_AUDIENCE = $env:JWT_AUDIENCE
+                  JWT_ISSUER = $env:JWT_ISSUER
+                  JWT_REFRESH_SECRET_KEY = $env:JWT_REFRESH_SECRET_KEY
+                  JWT_SECRET_KEY = $env:JWT_SECRET_KEY
+                  MINIO_BUCKET_NAME = $env:MINIO_BUCKET_NAME
+                  MINIO_ROOT_PASSWORD = $env:MINIO_ROOT_PASSWORD
+                  MINIO_ROOT_USER = $env:MINIO_ROOT_USER
+                  NEXORA_ADMIN_EMAIL = $env:NEXORA_ADMIN_EMAIL
+                  NEXORA_ADMIN_PASSWORD = $env:NEXORA_ADMIN_PASSWORD
+                  ORDER_DB_PASSWORD = $env:ORDER_DB_PASSWORD
+                  OTEL_EXPORTER_OTLP_ENDPOINT = $env:OTEL_EXPORTER_OTLP_ENDPOINT
+                  PAYMENT_DB_PASSWORD = $env:PAYMENT_DB_PASSWORD
+                  POSTGRES_PASSWORD = $env:POSTGRES_PASSWORD
+                  PRODUCT_DB_PASSWORD = $env:PRODUCT_DB_PASSWORD
+                  RABBITMQ_DEFAULT_PASS = $env:RABBITMQ_DEFAULT_PASS
+                  RABBITMQ_DEFAULT_USER = $env:RABBITMQ_DEFAULT_USER
+                  REDIS_PASSWORD = $env:REDIS_PASSWORD
+                  REPORT_DB_PASSWORD = $env:REPORT_DB_PASSWORD
+                  SMTP_FROM_EMAIL = $env:SMTP_FROM_EMAIL
+                  SMTP_FROM_NAME = $env:SMTP_FROM_NAME
+                  SMTP_HOST = $env:SMTP_HOST
+                  SMTP_PASSWORD = $env:SMTP_PASSWORD
+                  SMTP_PORT = $env:SMTP_PORT
+                  SMTP_SECURITY = $env:SMTP_SECURITY
+                  SMTP_USERNAME = $env:SMTP_USERNAME
+                }
+                $required = @('AUTH_DB_PASSWORD', 'CUSTOMER_DB_PASSWORD', 'EDGE_PORT', 'GRAFANA_ADMIN_PASSWORD', 'GRAFANA_ADMIN_USER', 'JWT_AUDIENCE', 'JWT_ISSUER', 'JWT_REFRESH_SECRET_KEY', 'JWT_SECRET_KEY', 'MINIO_BUCKET_NAME', 'MINIO_ROOT_PASSWORD', 'MINIO_ROOT_USER', 'NEXORA_ADMIN_EMAIL', 'NEXORA_ADMIN_PASSWORD', 'ORDER_DB_PASSWORD', 'OTEL_EXPORTER_OTLP_ENDPOINT', 'PAYMENT_DB_PASSWORD', 'POSTGRES_PASSWORD', 'PRODUCT_DB_PASSWORD', 'RABBITMQ_DEFAULT_PASS', 'RABBITMQ_DEFAULT_USER', 'REDIS_PASSWORD', 'REPORT_DB_PASSWORD', 'SMTP_FROM_EMAIL', 'SMTP_FROM_NAME', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURITY')
+                foreach ($name in $required) {
+                  if ([string]::IsNullOrWhiteSpace([string]$values[$name])) { throw "Required Variable Group value is missing: $name" }
+                }
+                $lines = foreach ($name in $values.Keys) {
+                  $value = [string]$values[$name]
+                  if ($value.Contains("`r") -or $value.Contains("`n")) { throw "Multiline values are not supported for $name" }
+                  $escaped = $value.Replace('\','\\').Replace("'","\'")
+                  "$name='$escaped'"
+                }
+                $encoding = [System.Text.UTF8Encoding]::new($false)
+                [System.IO.File]::WriteAllLines($envFile, [string[]]$lines, $encoding)
+                Write-Host "Generated deployment environment file from Nexora-Docker-Shared: $envFile"
+            env:
+              AUTH_DB_PASSWORD: $(AUTH_DB_PASSWORD)
+              CUSTOMER_DB_PASSWORD: $(CUSTOMER_DB_PASSWORD)
+              EDGE_PORT: $(EDGE_PORT)
+              GRAFANA_ADMIN_PASSWORD: $(GRAFANA_ADMIN_PASSWORD)
+              GRAFANA_ADMIN_USER: $(GRAFANA_ADMIN_USER)
+              JWT_AUDIENCE: $(JWT_AUDIENCE)
+              JWT_ISSUER: $(JWT_ISSUER)
+              JWT_REFRESH_SECRET_KEY: $(JWT_REFRESH_SECRET_KEY)
+              JWT_SECRET_KEY: $(JWT_SECRET_KEY)
+              MINIO_BUCKET_NAME: $(MINIO_BUCKET_NAME)
+              MINIO_ROOT_PASSWORD: $(MINIO_ROOT_PASSWORD)
+              MINIO_ROOT_USER: $(MINIO_ROOT_USER)
+              NEXORA_ADMIN_EMAIL: $(NEXORA_ADMIN_EMAIL)
+              NEXORA_ADMIN_PASSWORD: $(NEXORA_ADMIN_PASSWORD)
+              ORDER_DB_PASSWORD: $(ORDER_DB_PASSWORD)
+              OTEL_EXPORTER_OTLP_ENDPOINT: $(OTEL_EXPORTER_OTLP_ENDPOINT)
+              PAYMENT_DB_PASSWORD: $(PAYMENT_DB_PASSWORD)
+              POSTGRES_PASSWORD: $(POSTGRES_PASSWORD)
+              PRODUCT_DB_PASSWORD: $(PRODUCT_DB_PASSWORD)
+              RABBITMQ_DEFAULT_PASS: $(RABBITMQ_DEFAULT_PASS)
+              RABBITMQ_DEFAULT_USER: $(RABBITMQ_DEFAULT_USER)
+              REDIS_PASSWORD: $(REDIS_PASSWORD)
+              REPORT_DB_PASSWORD: $(REPORT_DB_PASSWORD)
+              SMTP_FROM_EMAIL: $(SMTP_FROM_EMAIL)
+              SMTP_FROM_NAME: $(SMTP_FROM_NAME)
+              SMTP_HOST: $(SMTP_HOST)
+              SMTP_PASSWORD: $(SMTP_PASSWORD)
+              SMTP_PORT: $(SMTP_PORT)
+              SMTP_SECURITY: $(SMTP_SECURITY)
+              SMTP_USERNAME: $(SMTP_USERNAME)
           - task: PowerShell@2
             displayName: Verify signed image manifest and preflight Docker Desktop
             inputs:

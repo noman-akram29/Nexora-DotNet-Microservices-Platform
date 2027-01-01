@@ -1,0 +1,113 @@
+# Nexora Ubuntu native Docker Engine deployment. Manual queue + explicit validation approval required.
+trigger: none
+pr: none
+
+resources:
+  pipelines:
+  - pipeline: nexoraDockerCi
+    source: Nexora-Docker-CI
+    branch: refs/heads/docker-deployment
+    trigger: none
+
+parameters:
+- name: expectedBuildId
+  displayName: Expected Docker CI build ID (optional; blank accepts the latest successful CI artifact)
+  type: string
+  default: ''
+
+variables:
+  dockerHubServiceConnection: DockerHub-Nexora
+  dockerHubNamespace: nomanakram29
+  linuxEnvFile: /etc/nexora/docker.env
+
+stages:
+- stage: DeployLinux
+  displayName: Deploy to Ubuntu native Docker Engine
+  jobs:
+  - job: ManualApproval
+    displayName: Manual deployment approval
+    pool: server
+    timeoutInMinutes: 4320
+    steps:
+    - task: ManualValidation@1
+      timeoutInMinutes: 4320
+      inputs:
+        notifyUsers: ''
+        instructions: |
+          Review the selected signed Docker image manifest and approve only when the Ubuntu native Docker Engine target is intended.
+          This operation will update the Nexora Docker Compose stack in Ubuntu 24.04 WSL2.
+          Do not approve unless the Linux host environment file and Docker Hub service connection are ready.
+        onTimeout: reject
+
+  - deployment: DeployUbuntuDockerEngine
+    displayName: Deploy signed images to Ubuntu native Docker Engine
+    dependsOn: ManualApproval
+    environment: Nexora-Docker-Linux-Deployment
+    pool:
+      name: Nexora-Docker-Linux
+      demands:
+      - Agent.OS -equals Linux
+    timeoutInMinutes: 90
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: self
+            clean: false
+          - download: nexoraDockerCi
+            artifact: Nexora-Docker-Images
+          - task: Docker@2
+            displayName: Authenticate to Docker Hub
+            inputs:
+              command: login
+              containerRegistry: $(dockerHubServiceConnection)
+          - bash: |
+              set -Eeuo pipefail
+              artifact="$PIPELINE_WORKSPACE/nexoraDockerCi/Nexora-Docker-Images"
+              manifest="$artifact/nexora-image-manifest.json"
+              signature="$artifact/nexora-image-manifest.sig"
+              public_key="$artifact/nexora-image-manifest.public.pem"
+              test -s "$manifest" && test -s "$signature" && test -s "$public_key"
+              openssl pkey -pubin -in "$public_key" -outform DER -out "$AGENT_TEMPDIRECTORY/nexora-docker-manifest-public.der"
+              fingerprint="$(sha256sum "$AGENT_TEMPDIRECTORY/nexora-docker-manifest-public.der" | awk '{print toupper($1)}')"
+              test "$fingerprint" = "4CC3A8A0172268993323745F6D510AA095FC1A76814B100FDC5B54FE2E0E59E8"
+              openssl dgst -sha256 -verify "$public_key" -signature "$signature" "$manifest"
+              jq -e '
+                .schema == "NEXORA-DOCKER-IMAGE-MANIFEST-V1" and
+                .registry == "docker.io" and .namespace == "nomanakram29" and
+                (.images | length == 11) and
+                ([.images[].name] | unique | length == 11) and
+                all(.images[]; (.digest | test("^sha256:[0-9a-f]{64}$")))
+              ' "$manifest" >/dev/null
+              build_id="$(jq -r '.buildId' "$manifest")"
+              expected=' ${{ parameters.expectedBuildId }}'
+              expected="${expected# }"
+              if [[ -n "$expected" && "$build_id" != "$expected" ]]; then
+                echo "Manifest build ID $build_id does not match expected build ID $expected" >&2
+                exit 1
+              fi
+              export NEXORA_MIGRATIONS_IMAGE="docker.io/nomanakram29/nexora-migrations@$(jq -r '.images[] | select(.name=="nexora-migrations") | .digest' "$manifest")"
+              export NEXORA_AUTHSERVICE_IMAGE="docker.io/nomanakram29/nexora-authservice@$(jq -r '.images[] | select(.name=="nexora-authservice") | .digest' "$manifest")"
+              export NEXORA_CUSTOMERSERVICE_IMAGE="docker.io/nomanakram29/nexora-customerservice@$(jq -r '.images[] | select(.name=="nexora-customerservice") | .digest' "$manifest")"
+              export NEXORA_ORDERSERVICE_IMAGE="docker.io/nomanakram29/nexora-orderservice@$(jq -r '.images[] | select(.name=="nexora-orderservice") | .digest' "$manifest")"
+              export NEXORA_PAYMENTSERVICE_IMAGE="docker.io/nomanakram29/nexora-paymentservice@$(jq -r '.images[] | select(.name=="nexora-paymentservice") | .digest' "$manifest")"
+              export NEXORA_PRODUCTSERVICE_IMAGE="docker.io/nomanakram29/nexora-productservice@$(jq -r '.images[] | select(.name=="nexora-productservice") | .digest' "$manifest")"
+              export NEXORA_REPORTSERVICE_IMAGE="docker.io/nomanakram29/nexora-reportservice@$(jq -r '.images[] | select(.name=="nexora-reportservice") | .digest' "$manifest")"
+              export NEXORA_NOTIFICATIONSERVICE_IMAGE="docker.io/nomanakram29/nexora-notificationservice@$(jq -r '.images[] | select(.name=="nexora-notificationservice") | .digest' "$manifest")"
+              export NEXORA_AGGREGATORSERVICE_IMAGE="docker.io/nomanakram29/nexora-aggregatorservice@$(jq -r '.images[] | select(.name=="nexora-aggregatorservice") | .digest' "$manifest")"
+              export NEXORA_APIGATEWAY_IMAGE="docker.io/nomanakram29/nexora-apigateway@$(jq -r '.images[] | select(.name=="nexora-apigateway") | .digest' "$manifest")"
+              export NEXORA_FRONTEND_IMAGE="docker.io/nomanakram29/nexora-frontend@$(jq -r '.images[] | select(.name=="nexora-frontend") | .digest' "$manifest")"
+              echo "Verified signed image manifest for CI build $build_id."
+              [[ "$(docker context show)" == "default" ]] || { echo "Refusing non-default Docker context" >&2; exit 1; }
+              [[ "$(docker info --format '{{.OSType}}')" == "linux" ]] || { echo "Docker engine is not Linux" >&2; exit 1; }
+              [[ "$(docker info --format '{{.OperatingSystem}}')" == *"Ubuntu"* ]] || { echo "Docker engine is not the Ubuntu native engine" >&2; exit 1; }
+              env_file="$(linuxEnvFile)"
+              test -s "$env_file" || { echo "Linux deployment env file missing: $env_file" >&2; exit 1; }
+              compose=(docker compose --env-file "$env_file" -f docker-compose.yml -f docker-compose.deploy.yml -f docker-compose.monitoring.yml -f docker-compose.monitoring.linux.yml)
+              "${compose[@]}" config --quiet
+              "${compose[@]}" pull
+              "${compose[@]}" up -d --no-build --pull always --remove-orphans --wait --wait-timeout 180
+              echo "Ubuntu Docker deployment completed using immutable image digests."
+            displayName: Verify signed manifest, preflight, pull and deploy
+            env:
+              DOCKER_BUILDKIT: '1'

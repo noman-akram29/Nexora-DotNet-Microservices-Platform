@@ -1,0 +1,16 @@
+# Ubuntu native Docker Engine monitoring overlay.
+# This intentionally collects Docker container logs only; Windows host and IIS paths
+# are not mounted into the Ubuntu engine. Linux host metrics can be added separately.
+services:
+  prometheus:
+    command:
+      - --config.file=/etc/prometheus/prometheus.docker.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=2GB
+      - --web.enable-remote-write-receiver
+  alloy:
+    volumes: !override
+      - ./docker/alloy/config.docker.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro

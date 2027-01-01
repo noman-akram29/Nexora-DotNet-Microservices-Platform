@@ -3,8 +3,11 @@
 # are not mounted into the Ubuntu engine. Linux host metrics can be added separately.
 services:
   prometheus:
+    volumes: !override
+      - ./docker/prometheus/prometheus.linux.yml:/etc/prometheus/prometheus.linux.yml:ro
+      - prometheus_data:/prometheus
     command:
-      - --config.file=/etc/prometheus/prometheus.docker.yml
+      - --config.file=/etc/prometheus/prometheus.linux.yml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=7d
       - --storage.tsdb.retention.size=2GB

@@ -322,7 +322,7 @@ steps:
     export NEXORA_DIGESTS="$(Build.ArtifactStagingDirectory)/image-metadata/digests.tsv"
     test "$(wc -l < "$NEXORA_DIGESTS")" -eq 11
     jq -Rn '
-      [inputs | split("\\t") | {name: .[0], digest: .[1]}] as $images |
+      [inputs | split("\t") | {name: .[0], digest: .[1]}] as $images |
       {
         schema: "NEXORA-DOCKER-IMAGE-MANIFEST-V1",
         registry: "docker.io",

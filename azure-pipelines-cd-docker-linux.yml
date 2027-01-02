@@ -165,7 +165,7 @@ stages:
                 [[ -n "${!name:-}" ]] || missing+=("$name")
               done
               if (( ${#missing[@]} > 0 )); then
-                printf 'Required Nexora-Docker-Shared variables are missing: %s\\n' "${missing[*]}" >&2
+                printf 'Required Nexora-Docker-Shared variables are missing: %s\n' "${missing[*]}" >&2
                 exit 1
               fi
               export COMPOSE_DISABLE_ENV_FILE=1

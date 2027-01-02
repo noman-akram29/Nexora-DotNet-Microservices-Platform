@@ -236,6 +236,6 @@ stages:
                 if ($LASTEXITCODE -ne 0) { throw 'Windows deployment Compose configuration is invalid.' }
                 docker compose @compose pull
                 if ($LASTEXITCODE -ne 0) { throw 'Docker image pull failed.' }
-                docker compose @compose up -d --no-build --pull always --remove-orphans --wait --wait-timeout 180
+                docker compose @compose up -d --no-build --pull always --wait --wait-timeout 180
                 if ($LASTEXITCODE -ne 0) { throw 'Windows Docker deployment failed.' }
                 Write-Host 'Windows Docker deployment completed; no image builds or local build contexts were used.'

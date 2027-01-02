@@ -89,8 +89,7 @@ steps:
     echo "Trusted image-manifest signing key verified before any registry push."
   displayName: Verify trusted signing key before image publication
 
-# Prepare a reusable Buildx publisher. Re-authenticate immediately before each image
-# so long-running builds cannot leave later pushes using stale registry credentials.
+# Prepare a reusable Buildx publisher. One Docker Hub login is shared by all image pushes in this CI job.
 - bash: |
     set -Eeuo pipefail
     docker buildx version
@@ -135,7 +134,7 @@ steps:
 
 # Each image gets a fresh Docker Hub login immediately before its Buildx push.
 - task: Docker@2
-  displayName: Authenticate to Docker Hub (AuthService)
+  displayName: Authenticate to Docker Hub (once per CI job)
   inputs:
     command: login
     containerRegistry: $(dockerHubServiceConnection)
@@ -151,11 +150,6 @@ steps:
     NEXORA_SERVICE: AuthService
     NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub (CustomerService)
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
 - bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
   displayName: Build and push CustomerService image
   env:
@@ -168,11 +162,6 @@ steps:
     NEXORA_SERVICE: CustomerService
     NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub (OrderService)
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
 - bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
   displayName: Build and push OrderService image
   env:
@@ -185,11 +174,6 @@ steps:
     NEXORA_SERVICE: OrderService
     NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub (PaymentService)
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
 - bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
   displayName: Build and push PaymentService image
   env:
@@ -202,11 +186,6 @@ steps:
     NEXORA_SERVICE: PaymentService
     NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub (ProductService)
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
 - bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
   displayName: Build and push ProductService image
   env:
@@ -219,11 +198,6 @@ steps:
     NEXORA_SERVICE: ProductService
     NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub (ReportService)
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
 - bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
   displayName: Build and push ReportService image
   env:
@@ -236,11 +210,6 @@ steps:
     NEXORA_SERVICE: ReportService
     NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub (NotificationService)
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
 - bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
   displayName: Build and push NotificationService image
   env:
@@ -253,11 +222,6 @@ steps:
     NEXORA_SERVICE: NotificationService
     NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub (AggregatorService)
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
 - bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
   displayName: Build and push AggregatorService image
   env:
@@ -270,11 +234,6 @@ steps:
     NEXORA_SERVICE: AggregatorService
     NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub (ApiGateway)
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
 - bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
   displayName: Build and push ApiGateway image
   env:
@@ -287,11 +246,6 @@ steps:
     NEXORA_SERVICE: ApiGateway
     NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub (Migrations)
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
 - bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
   displayName: Build and push migrations image
   env:
@@ -303,11 +257,6 @@ steps:
     NEXORA_CONTEXT: .
     NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub (Frontend)
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
 - bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
   displayName: Build and push frontend image
   env:

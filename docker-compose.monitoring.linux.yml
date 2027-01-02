@@ -17,3 +17,6 @@ services:
       - ./docker/alloy/config.docker.alloy:/etc/alloy/config.alloy:ro
       - alloy_data:/var/lib/alloy/data
       - /var/run/docker.sock:/var/run/docker.sock:ro
+  mailpit:
+    ports:
+      - "127.0.0.1:8025:8025"

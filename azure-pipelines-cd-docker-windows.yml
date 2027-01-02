@@ -21,8 +21,6 @@ variables:
   value: DockerHub-Nexora
 - name: dockerHubNamespace
   value: nomanakram29
-- name: windowsEnvFile
-  value: 'C:\ProgramData\Nexora\Docker\.env'
 
 stages:
 - stage: DeployWindows
@@ -40,7 +38,7 @@ stages:
         instructions: |
           Review the selected signed Docker image manifest and approve only when the Windows Docker Desktop target is intended.
           This operation will update the Nexora Docker Compose stack on the Windows Docker Desktop engine.
-          Do not approve unless the host environment file and Docker Hub service connection are ready.
+          Do not approve unless the required Nexora-Docker-Shared variables and Docker Hub service connection are ready.
         onTimeout: reject
 
   - deployment: DeployWindowsDockerDesktop
@@ -181,60 +179,35 @@ stages:
             env:
               EXPECTED_BUILD_ID: ${{ parameters.expectedBuildId }}
           - task: PowerShell@2
-            displayName: Generate Windows deployment environment from Variable Group
+            displayName: Pull and deploy verified images with Windows monitoring
             inputs:
               targetType: inline
               pwsh: false
               script: |
                 $ErrorActionPreference = 'Stop'
-                Set-StrictMode -Version Latest
-                $envFile = '$(windowsEnvFile)'
-                $values = [ordered]@{
-                  AUTH_DB_PASSWORD = $env:AUTH_DB_PASSWORD
-                  CUSTOMER_DB_PASSWORD = $env:CUSTOMER_DB_PASSWORD
-                  EDGE_PORT = $env:EDGE_PORT
-                  GRAFANA_ADMIN_PASSWORD = $env:GRAFANA_ADMIN_PASSWORD
-                  GRAFANA_ADMIN_USER = $env:GRAFANA_ADMIN_USER
-                  JWT_AUDIENCE = $env:JWT_AUDIENCE
-                  JWT_ISSUER = $env:JWT_ISSUER
-                  JWT_REFRESH_SECRET_KEY = $env:JWT_REFRESH_SECRET_KEY
-                  JWT_SECRET_KEY = $env:JWT_SECRET_KEY
-                  MINIO_BUCKET_NAME = $env:MINIO_BUCKET_NAME
-                  MINIO_ROOT_PASSWORD = $env:MINIO_ROOT_PASSWORD
-                  MINIO_ROOT_USER = $env:MINIO_ROOT_USER
-                  NEXORA_ADMIN_EMAIL = $env:NEXORA_ADMIN_EMAIL
-                  NEXORA_ADMIN_PASSWORD = $env:NEXORA_ADMIN_PASSWORD
-                  ORDER_DB_PASSWORD = $env:ORDER_DB_PASSWORD
-                  OTEL_EXPORTER_OTLP_ENDPOINT = $env:OTEL_EXPORTER_OTLP_ENDPOINT
-                  PAYMENT_DB_PASSWORD = $env:PAYMENT_DB_PASSWORD
-                  POSTGRES_PASSWORD = $env:POSTGRES_PASSWORD
-                  PRODUCT_DB_PASSWORD = $env:PRODUCT_DB_PASSWORD
-                  RABBITMQ_DEFAULT_PASS = $env:RABBITMQ_DEFAULT_PASS
-                  RABBITMQ_DEFAULT_USER = $env:RABBITMQ_DEFAULT_USER
-                  REDIS_PASSWORD = $env:REDIS_PASSWORD
-                  REPORT_DB_PASSWORD = $env:REPORT_DB_PASSWORD
-                  SMTP_FROM_EMAIL = $env:SMTP_FROM_EMAIL
-                  SMTP_FROM_NAME = $env:SMTP_FROM_NAME
-                  SMTP_HOST = $env:SMTP_HOST
-                  SMTP_PASSWORD = $env:SMTP_PASSWORD
-                  SMTP_PORT = $env:SMTP_PORT
-                  SMTP_SECURITY = $env:SMTP_SECURITY
-                  SMTP_USERNAME = $env:SMTP_USERNAME
-                }
-                $required = @('AUTH_DB_PASSWORD', 'CUSTOMER_DB_PASSWORD', 'EDGE_PORT', 'GRAFANA_ADMIN_PASSWORD', 'GRAFANA_ADMIN_USER', 'JWT_AUDIENCE', 'JWT_ISSUER', 'JWT_REFRESH_SECRET_KEY', 'JWT_SECRET_KEY', 'MINIO_BUCKET_NAME', 'MINIO_ROOT_PASSWORD', 'MINIO_ROOT_USER', 'NEXORA_ADMIN_EMAIL', 'NEXORA_ADMIN_PASSWORD', 'ORDER_DB_PASSWORD', 'OTEL_EXPORTER_OTLP_ENDPOINT', 'PAYMENT_DB_PASSWORD', 'POSTGRES_PASSWORD', 'PRODUCT_DB_PASSWORD', 'RABBITMQ_DEFAULT_PASS', 'RABBITMQ_DEFAULT_USER', 'REDIS_PASSWORD', 'REPORT_DB_PASSWORD', 'SMTP_FROM_EMAIL', 'SMTP_FROM_NAME', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURITY')
+                $required = @('AUTH_DB_PASSWORD', 'CUSTOMER_DB_PASSWORD', 'EDGE_PORT', 'GRAFANA_ADMIN_PASSWORD', 'GRAFANA_ADMIN_USER', 'JWT_AUDIENCE', 'JWT_ISSUER', 'JWT_REFRESH_SECRET_KEY', 'JWT_SECRET_KEY', 'MINIO_BUCKET_NAME', 'MINIO_ROOT_PASSWORD', 'MINIO_ROOT_USER', 'NEXORA_ADMIN_EMAIL', 'NEXORA_ADMIN_PASSWORD', 'ORDER_DB_PASSWORD', 'OTEL_EXPORTER_OTLP_ENDPOINT', 'PAYMENT_DB_PASSWORD', 'POSTGRES_PASSWORD', 'PRODUCT_CATALOG_SEED_DEMO_DATA', 'PRODUCT_DB_PASSWORD', 'RABBITMQ_DEFAULT_PASS', 'RABBITMQ_DEFAULT_USER', 'REDIS_PASSWORD', 'REPORT_DB_PASSWORD', 'SMTP_FROM_EMAIL', 'SMTP_FROM_NAME', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURITY')
                 foreach ($name in $required) {
-                  if ([string]::IsNullOrWhiteSpace([string]$values[$name])) { throw "Required Variable Group value is missing: $name" }
+                  $value = [Environment]::GetEnvironmentVariable($name)
+                  if ([string]::IsNullOrWhiteSpace($value)) { throw "Required Nexora-Docker-Shared variable is missing: $name" }
                 }
-                $lines = foreach ($name in $values.Keys) {
-                  $value = [string]$values[$name]
-                  if ($value.Contains("`r") -or $value.Contains("`n")) { throw "Multiline values are not supported for $name" }
-                  $escaped = $value.Replace('\','\\').Replace("'","\'")
-                  "$name='$escaped'"
+                $legacyEnvFile = 'C:\ProgramData\Nexora\Docker\.env'
+                if (Test-Path -LiteralPath $legacyEnvFile -PathType Leaf) {
+                  Remove-Item -LiteralPath $legacyEnvFile -Force
+                  Write-Host 'Removed obsolete Windows deployment env file.'
                 }
-                $encoding = [System.Text.UTF8Encoding]::new($false)
-                [System.IO.File]::WriteAllLines($envFile, [string[]]$lines, $encoding)
-                Write-Host "Generated deployment environment file from Nexora-Docker-Shared: $envFile"
+                $compose = @('-f', 'docker-compose.yml',
+                  '-f', 'docker-compose.deploy.yml',
+                  '-f', 'docker-compose.monitoring.yml',
+                  '-f', 'docker-compose.monitoring.windows.yml')
+                docker compose @compose config --quiet
+                if ($LASTEXITCODE -ne 0) { throw 'Windows deployment Compose configuration is invalid.' }
+                docker compose @compose pull
+                if ($LASTEXITCODE -ne 0) { throw 'Docker image pull failed.' }
+                docker compose @compose up -d --no-build --pull always --wait --wait-timeout 180
+                if ($LASTEXITCODE -ne 0) { throw 'Windows Docker deployment failed.' }
+                Write-Host 'Windows Docker deployment completed; no image builds or local build contexts were used.'
             env:
+              COMPOSE_DISABLE_ENV_FILE: '1'
               AUTH_DB_PASSWORD: $(AUTH_DB_PASSWORD)
               CUSTOMER_DB_PASSWORD: $(CUSTOMER_DB_PASSWORD)
               EDGE_PORT: $(EDGE_PORT)
@@ -253,6 +226,7 @@ stages:
               OTEL_EXPORTER_OTLP_ENDPOINT: $(OTEL_EXPORTER_OTLP_ENDPOINT)
               PAYMENT_DB_PASSWORD: $(PAYMENT_DB_PASSWORD)
               POSTGRES_PASSWORD: $(POSTGRES_PASSWORD)
+              PRODUCT_CATALOG_SEED_DEMO_DATA: $(PRODUCT_CATALOG_SEED_DEMO_DATA)
               PRODUCT_DB_PASSWORD: $(PRODUCT_DB_PASSWORD)
               RABBITMQ_DEFAULT_PASS: $(RABBITMQ_DEFAULT_PASS)
               RABBITMQ_DEFAULT_USER: $(RABBITMQ_DEFAULT_USER)
@@ -265,23 +239,3 @@ stages:
               SMTP_PORT: $(SMTP_PORT)
               SMTP_SECURITY: $(SMTP_SECURITY)
               SMTP_USERNAME: $(SMTP_USERNAME)
-          - task: PowerShell@2
-            displayName: Pull and deploy verified images with Windows monitoring
-            inputs:
-              targetType: inline
-              pwsh: false
-              script: |
-                $ErrorActionPreference = 'Stop'
-                $envFile = '$(windowsEnvFile)'
-                $compose = @('--env-file', $envFile,
-                  '-f', 'docker-compose.yml',
-                  '-f', 'docker-compose.deploy.yml',
-                  '-f', 'docker-compose.monitoring.yml',
-                  '-f', 'docker-compose.monitoring.windows.yml')
-                docker compose @compose config --quiet
-                if ($LASTEXITCODE -ne 0) { throw 'Windows deployment Compose configuration is invalid.' }
-                docker compose @compose pull
-                if ($LASTEXITCODE -ne 0) { throw 'Docker image pull failed.' }
-                docker compose @compose up -d --no-build --pull always --wait --wait-timeout 180
-                if ($LASTEXITCODE -ne 0) { throw 'Windows Docker deployment failed.' }
-                Write-Host 'Windows Docker deployment completed; no image builds or local build contexts were used.'

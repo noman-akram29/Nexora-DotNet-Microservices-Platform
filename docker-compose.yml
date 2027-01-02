@@ -102,7 +102,7 @@ x-migration: &migration
 services:
   # ============================== infrastructure ==============================
   postgres:
-    image: postgres:15
+    image: postgres:15@sha256:5d4ebd8c2a83b1322d09de54bbc5cf9aa452dad0437209204f6410603599b538
     container_name: nexora-postgres
     restart: unless-stopped
     environment:
@@ -132,7 +132,7 @@ services:
       retries: 10
 
   postgres-credentials:
-    image: postgres:15
+    image: postgres:15@sha256:5d4ebd8c2a83b1322d09de54bbc5cf9aa452dad0437209204f6410603599b538
     container_name: nexora-postgres-credentials
     restart: "no"
     user: postgres
@@ -158,7 +158,7 @@ services:
         condition: service_healthy
 
   rabbitmq:
-    image: rabbitmq:3-management
+    image: rabbitmq:3-management@sha256:e582c0bc7766f3342496d8485efb5a1df782b5ce3886ad017e2eaae442311f69
     container_name: nexora-rabbitmq
     restart: unless-stopped
     environment:
@@ -178,7 +178,7 @@ services:
       retries: 10
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: nexora-redis
     restart: unless-stopped
     command:
@@ -565,7 +565,7 @@ services:
   # The single public entry point:  /api/* -> apigateway,  everything else -> frontend.
   # In AWS this role is played by the load balancer / ingress.
   edge:
-    image: nginxinc/nginx-unprivileged:stable-alpine
+    image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
     container_name: nexora-edge
     restart: unless-stopped
     volumes:

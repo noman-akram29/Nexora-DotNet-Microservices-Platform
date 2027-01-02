@@ -11,7 +11,7 @@ resources:
 
 parameters:
 - name: expectedBuildId
-  displayName: Expected Docker CI build ID (optional; blank accepts the latest successful CI artifact)
+  displayName: Required Docker CI build ID (must match the signed image manifest)
   type: string
   default: ''
 
@@ -162,7 +162,11 @@ stages:
               ' "$manifest" >/dev/null
               build_id="$(jq -r '.buildId' "$manifest")"
               expected="${EXPECTED_BUILD_ID:-}"
-              if [[ -n "$expected" && "$build_id" != "$expected" ]]; then
+              if [[ -z "$expected" ]]; then
+  echo "Expected Docker CI build ID is required; refusing an unspecified artifact." >&2
+  exit 1
+fi
+if [[ "$build_id" != "$expected" ]]; then
                 echo "Manifest build ID $build_id does not match expected build ID $expected" >&2
                 exit 1
               fi

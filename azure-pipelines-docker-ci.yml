@@ -81,68 +81,248 @@ steps:
     echo "Trusted image-manifest signing key verified before any registry push."
   displayName: Verify trusted signing key before image publication
 
-- task: Docker@2
-  displayName: Authenticate to Docker Hub
-  inputs:
-    command: login
-    containerRegistry: $(dockerHubServiceConnection)
-
+# Prepare a reusable Buildx publisher. Re-authenticate immediately before each image
+# so long-running builds cannot leave later pushes using stale registry credentials.
 - bash: |
     set -Eeuo pipefail
     docker buildx version
     docker buildx inspect --bootstrap
 
-    namespace="$(dockerHubNamespace)"
-    tag="$(imageTag)"
-    sha_tag="sha-$(shortCommit)"
     metadata_dir="$(Build.ArtifactStagingDirectory)/image-metadata"
     mkdir -p "$metadata_dir"
+    : > "$metadata_dir/digests.tsv"
 
-    build_and_push() {
-      local image="$1"
-      local dockerfile="$2"
-      local context="$3"
-      shift 3
-      local metadata="$metadata_dir/$image.json"
-      local args=()
-      while (($#)); do args+=("$1"); shift; done
-      echo "Building and publishing docker.io/$namespace/$image:$tag"
-      docker buildx build \
-        --platform linux/amd64 \
-        --file "$dockerfile" \
-        --tag "docker.io/$namespace/$image:$tag" \
-        --tag "docker.io/$namespace/$image:$sha_tag" \
-        --metadata-file "$metadata" \
-        --push \
-        "${args[@]}" "$context"
-      local digest
-      digest="$(jq -r '."containerimage.digest"' "$metadata")"
-      test -n "$digest" && test "$digest" != "null"
-      printf '%s\t%s\n' "$image" "$digest" >> "$metadata_dir/digests.tsv"
-    }
+    cat > "$(Agent.TempDirectory)/nexora-build-push-image.sh" <<'SCRIPT'
+    #!/usr/bin/env bash
+    set -Eeuo pipefail
+    : "${NEXORA_NAMESPACE:?}"
+    : "${NEXORA_TAG:?}"
+    : "${NEXORA_SHA_TAG:?}"
+    : "${NEXORA_IMAGE:?}"
+    : "${NEXORA_DOCKERFILE:?}"
+    : "${NEXORA_CONTEXT:?}"
+    : "${NEXORA_METADATA_DIR:?}"
 
-    # Nine independently deployable .NET services.
-    build_and_push nexora-authservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=AuthService
-    build_and_push nexora-customerservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=CustomerService
-    build_and_push nexora-orderservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=OrderService
-    build_and_push nexora-paymentservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=PaymentService
-    build_and_push nexora-productservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=ProductService
-    build_and_push nexora-reportservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=ReportService
-    build_and_push nexora-notificationservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=NotificationService
-    build_and_push nexora-aggregatorservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=AggregatorService
-    build_and_push nexora-apigateway docker/dotnet-service/Dockerfile . --build-arg SERVICE=ApiGateway
-    build_and_push nexora-migrations docker/migrations/Dockerfile .
-    build_and_push nexora-frontend nexora-frontend/Dockerfile nexora-frontend
+    metadata="$NEXORA_METADATA_DIR/$NEXORA_IMAGE.json"
+    args=()
+    if [[ -n "${NEXORA_SERVICE:-}" ]]; then
+      args+=(--build-arg "SERVICE=$NEXORA_SERVICE")
+    fi
 
-    export NEXORA_NAMESPACE="$namespace"
-    export NEXORA_TAG="$tag"
-    export NEXORA_SHA_TAG="$sha_tag"
+    echo "Building and publishing docker.io/$NEXORA_NAMESPACE/$NEXORA_IMAGE:$NEXORA_TAG"
+    docker buildx build \
+      --platform linux/amd64 \
+      --file "$NEXORA_DOCKERFILE" \
+      --tag "docker.io/$NEXORA_NAMESPACE/$NEXORA_IMAGE:$NEXORA_TAG" \
+      --tag "docker.io/$NEXORA_NAMESPACE/$NEXORA_IMAGE:$NEXORA_SHA_TAG" \
+      --metadata-file "$metadata" \
+      --push \
+      "${args[@]}" "$NEXORA_CONTEXT"
+
+    digest="$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$metadata")"
+    printf '%s\t%s\n' "$NEXORA_IMAGE" "$digest" >> "$NEXORA_METADATA_DIR/digests.tsv"
+    SCRIPT
+    chmod 700 "$(Agent.TempDirectory)/nexora-build-push-image.sh"
+  displayName: Prepare Buildx publisher and digest collection
+
+# Each image gets a fresh Docker Hub login immediately before its Buildx push.
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (AuthService)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push AuthService image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-authservice
+    NEXORA_DOCKERFILE: docker/dotnet-service/Dockerfile
+    NEXORA_CONTEXT: .
+    NEXORA_SERVICE: AuthService
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (CustomerService)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push CustomerService image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-customerservice
+    NEXORA_DOCKERFILE: docker/dotnet-service/Dockerfile
+    NEXORA_CONTEXT: .
+    NEXORA_SERVICE: CustomerService
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (OrderService)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push OrderService image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-orderservice
+    NEXORA_DOCKERFILE: docker/dotnet-service/Dockerfile
+    NEXORA_CONTEXT: .
+    NEXORA_SERVICE: OrderService
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (PaymentService)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push PaymentService image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-paymentservice
+    NEXORA_DOCKERFILE: docker/dotnet-service/Dockerfile
+    NEXORA_CONTEXT: .
+    NEXORA_SERVICE: PaymentService
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (ProductService)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push ProductService image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-productservice
+    NEXORA_DOCKERFILE: docker/dotnet-service/Dockerfile
+    NEXORA_CONTEXT: .
+    NEXORA_SERVICE: ProductService
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (ReportService)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push ReportService image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-reportservice
+    NEXORA_DOCKERFILE: docker/dotnet-service/Dockerfile
+    NEXORA_CONTEXT: .
+    NEXORA_SERVICE: ReportService
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (NotificationService)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push NotificationService image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-notificationservice
+    NEXORA_DOCKERFILE: docker/dotnet-service/Dockerfile
+    NEXORA_CONTEXT: .
+    NEXORA_SERVICE: NotificationService
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (AggregatorService)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push AggregatorService image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-aggregatorservice
+    NEXORA_DOCKERFILE: docker/dotnet-service/Dockerfile
+    NEXORA_CONTEXT: .
+    NEXORA_SERVICE: AggregatorService
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (ApiGateway)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push ApiGateway image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-apigateway
+    NEXORA_DOCKERFILE: docker/dotnet-service/Dockerfile
+    NEXORA_CONTEXT: .
+    NEXORA_SERVICE: ApiGateway
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (Migrations)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push migrations image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-migrations
+    NEXORA_DOCKERFILE: docker/migrations/Dockerfile
+    NEXORA_CONTEXT: .
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- task: Docker@2
+  displayName: Authenticate to Docker Hub (Frontend)
+  inputs:
+    command: login
+    containerRegistry: $(dockerHubServiceConnection)
+- bash: '"$(Agent.TempDirectory)/nexora-build-push-image.sh"'
+  displayName: Build and push frontend image
+  env:
+    NEXORA_NAMESPACE: $(dockerHubNamespace)
+    NEXORA_TAG: $(imageTag)
+    NEXORA_SHA_TAG: sha-$(shortCommit)
+    NEXORA_IMAGE: nexora-frontend
+    NEXORA_DOCKERFILE: nexora-frontend/Dockerfile
+    NEXORA_CONTEXT: nexora-frontend
+    NEXORA_METADATA_DIR: $(Build.ArtifactStagingDirectory)/image-metadata
+
+- bash: |
+    set -Eeuo pipefail
+    export NEXORA_NAMESPACE="$(dockerHubNamespace)"
+    export NEXORA_TAG="$(imageTag)"
+    export NEXORA_SHA_TAG="sha-$(shortCommit)"
     export NEXORA_SOURCE_VERSION="$(Build.SourceVersion)"
     export NEXORA_BUILD_ID="$(Build.BuildId)"
     export NEXORA_DEFINITION_ID="$(System.DefinitionId)"
-    export NEXORA_DIGESTS="$metadata_dir/digests.tsv"
+    export NEXORA_DIGESTS="$(Build.ArtifactStagingDirectory)/image-metadata/digests.tsv"
+    test "$(wc -l < "$NEXORA_DIGESTS")" -eq 11
     jq -Rn '
-      [inputs | split("\t") | {name: .[0], digest: .[1]}] as $images |
+      [inputs | split("\\t") | {name: .[0], digest: .[1]}] as $images |
       {
         schema: "NEXORA-DOCKER-IMAGE-MANIFEST-V1",
         registry: "docker.io",
@@ -155,10 +335,7 @@ steps:
         images: $images
       }
     ' "$NEXORA_DIGESTS" > "$(Build.ArtifactStagingDirectory)/nexora-image-manifest.json"
-  displayName: Build and push 11 versioned Nexora images
-  env:
-    DOCKER_BUILDKIT: '1'
-
+  displayName: Generate image digest manifest
 - bash: |
     set -Eeuo pipefail
     manifest="$(Build.ArtifactStagingDirectory)/nexora-image-manifest.json"

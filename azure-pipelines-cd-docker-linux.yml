@@ -186,7 +186,7 @@ stages:
               compose=(docker compose --env-file "$env_file" -f docker-compose.yml -f docker-compose.deploy.yml -f docker-compose.monitoring.yml -f docker-compose.monitoring.linux.yml)
               "${compose[@]}" config --quiet
               "${compose[@]}" pull
-              "${compose[@]}" up -d --no-build --pull always --remove-orphans --wait --wait-timeout 180
+              "${compose[@]}" up -d --no-build --pull always --wait --wait-timeout 180
               echo "Ubuntu Docker deployment completed using immutable image digests."
             displayName: Verify signed manifest, preflight, pull and deploy
             env:

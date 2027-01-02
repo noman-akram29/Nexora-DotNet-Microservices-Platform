@@ -160,7 +160,9 @@ stages:
                 New-Item -ItemType Directory -Force -Path $tempMetaRoot,$tempTlsRoot | Out-Null
                 if (-not (Test-Path -LiteralPath $contextMetadataPath -PathType Container)) { throw 'Docker Desktop context metadata directory is missing.' }
                 $contextId = Split-Path -Leaf $contextMetadataPath
-                Copy-Item -Path (Join-Path $contextMetadataPath '*') -Destination (Join-Path $tempMetaRoot $contextId) -Recurse -Force
+                $tempContextMetadataPath = Join-Path $tempMetaRoot $contextId
+                New-Item -ItemType Directory -Force -Path $tempContextMetadataPath | Out-Null
+                Copy-Item -Path (Join-Path $contextMetadataPath '*') -Destination $tempContextMetadataPath -Recurse -Force
                 if (Test-Path -LiteralPath $contextTlsPath -PathType Container) {
                   New-Item -ItemType Directory -Force -Path (Join-Path $tempTlsRoot $contextId) | Out-Null
                   Copy-Item -Path (Join-Path $contextTlsPath '*') -Destination (Join-Path $tempTlsRoot $contextId) -Recurse -Force

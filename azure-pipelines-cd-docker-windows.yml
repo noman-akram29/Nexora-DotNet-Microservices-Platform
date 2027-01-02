@@ -129,6 +129,18 @@ stages:
                   NEXORA_FRONTEND_IMAGE = $env:NEXORA_FRONTEND_IMAGE
                 }
                 foreach ($name in $pipelineImages.Keys) { Write-Host "##vso[task.setvariable variable=$name]$($pipelineImages[$name])" }
+                Write-Host "========== PIPELINE DOCKER DIAGNOSTICS =========="
+                Write-Host "Identity: $(whoami)"
+                Write-Host "USERPROFILE: $env:USERPROFILE"
+                Write-Host "DOCKER_CONFIG: $env:DOCKER_CONFIG"
+                Write-Host "DOCKER_CONTEXT: $env:DOCKER_CONTEXT"
+                Write-Host "DOCKER_HOST: $env:DOCKER_HOST"
+                Write-Host "`nDocker executable:"
+                (Get-Command docker).Source
+                Write-Host "`nAvailable contexts:"
+                docker context ls
+                Write-Host "`nActive context:"
+                docker context show
                 if ((docker context show) -ne 'desktop-linux') { throw 'Docker context must be desktop-linux; refusing to touch another engine.' }
                 if ((docker info --format '{{.OSType}}') -ne 'linux') { throw 'Docker Desktop engine must report OSType=linux.' }
                 if ($LASTEXITCODE -ne 0) { throw 'Docker Desktop preflight failed.' }

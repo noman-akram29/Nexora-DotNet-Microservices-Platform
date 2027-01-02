@@ -11,7 +11,7 @@ resources:
 
 parameters:
 - name: expectedBuildId
-  displayName: Expected Docker CI build ID (optional; blank accepts the latest successful CI artifact)
+  displayName: Required Docker CI build ID (must match the signed image manifest)
   type: string
   default: ''
 
@@ -176,7 +176,8 @@ stages:
                 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
                 if ($manifest.schema -cne 'NEXORA-DOCKER-IMAGE-MANIFEST-V1') { throw "Unsupported manifest schema: $($manifest.schema)" }
                 if ($manifest.registry -cne 'docker.io' -or $manifest.namespace -cne 'nomanakram29') { throw 'Manifest registry namespace mismatch.' }
-                if (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_BUILD_ID) -and [string]$manifest.buildId -cne $env:EXPECTED_BUILD_ID) { throw "Manifest build ID $($manifest.buildId) does not match the requested build." }
+                if ([string]::IsNullOrWhiteSpace($env:EXPECTED_BUILD_ID)) { throw 'Expected Docker CI build ID is required; refusing an unspecified artifact.' }
+                if ([string]$manifest.buildId -cne $env:EXPECTED_BUILD_ID) { throw "Manifest build ID $($manifest.buildId) does not match the requested build." }
                 $required = @('nexora-authservice','nexora-customerservice','nexora-orderservice','nexora-paymentservice','nexora-productservice','nexora-reportservice','nexora-notificationservice','nexora-aggregatorservice','nexora-apigateway','nexora-migrations','nexora-frontend')
                 $images = @{}
                 foreach ($entry in $manifest.images) {

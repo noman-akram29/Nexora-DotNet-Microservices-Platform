@@ -101,7 +101,8 @@ steps:
     build_and_push() {
       local image="$1"
       local dockerfile="$2"
-      shift 2
+      local context="$3"
+      shift 3
       local metadata="$metadata_dir/$image.json"
       local args=()
       while (($#)); do args+=("$1"); shift; done
@@ -113,7 +114,7 @@ steps:
         --tag "docker.io/$namespace/$image:$sha_tag" \
         --metadata-file "$metadata" \
         --push \
-        "${args[@]}" .
+        "${args[@]}" "$context"
       local digest
       digest="$(jq -r '."containerimage.digest"' "$metadata")"
       test -n "$digest" && test "$digest" != "null"
@@ -121,17 +122,17 @@ steps:
     }
 
     # Nine independently deployable .NET services.
-    build_and_push nexora-authservice docker/dotnet-service/Dockerfile --build-arg SERVICE=AuthService
-    build_and_push nexora-customerservice docker/dotnet-service/Dockerfile --build-arg SERVICE=CustomerService
-    build_and_push nexora-orderservice docker/dotnet-service/Dockerfile --build-arg SERVICE=OrderService
-    build_and_push nexora-paymentservice docker/dotnet-service/Dockerfile --build-arg SERVICE=PaymentService
-    build_and_push nexora-productservice docker/dotnet-service/Dockerfile --build-arg SERVICE=ProductService
-    build_and_push nexora-reportservice docker/dotnet-service/Dockerfile --build-arg SERVICE=ReportService
-    build_and_push nexora-notificationservice docker/dotnet-service/Dockerfile --build-arg SERVICE=NotificationService
-    build_and_push nexora-aggregatorservice docker/dotnet-service/Dockerfile --build-arg SERVICE=AggregatorService
-    build_and_push nexora-apigateway docker/dotnet-service/Dockerfile --build-arg SERVICE=ApiGateway
-    build_and_push nexora-migrations docker/migrations/Dockerfile
-    build_and_push nexora-frontend nexora-frontend/Dockerfile
+    build_and_push nexora-authservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=AuthService
+    build_and_push nexora-customerservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=CustomerService
+    build_and_push nexora-orderservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=OrderService
+    build_and_push nexora-paymentservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=PaymentService
+    build_and_push nexora-productservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=ProductService
+    build_and_push nexora-reportservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=ReportService
+    build_and_push nexora-notificationservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=NotificationService
+    build_and_push nexora-aggregatorservice docker/dotnet-service/Dockerfile . --build-arg SERVICE=AggregatorService
+    build_and_push nexora-apigateway docker/dotnet-service/Dockerfile . --build-arg SERVICE=ApiGateway
+    build_and_push nexora-migrations docker/migrations/Dockerfile .
+    build_and_push nexora-frontend nexora-frontend/Dockerfile nexora-frontend
 
     export NEXORA_NAMESPACE="$namespace"
     export NEXORA_TAG="$tag"

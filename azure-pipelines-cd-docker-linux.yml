@@ -145,7 +145,19 @@ stages:
                 .schema == "NEXORA-DOCKER-IMAGE-MANIFEST-V1" and
                 .registry == "docker.io" and .namespace == "nomanakram29" and
                 (.images | length == 11) and
-                ([.images[].name] | unique | length == 11) and
+                ([.images[].name] | sort) == ([
+                  "nexora-authservice",
+                  "nexora-customerservice",
+                  "nexora-orderservice",
+                  "nexora-paymentservice",
+                  "nexora-productservice",
+                  "nexora-reportservice",
+                  "nexora-notificationservice",
+                  "nexora-aggregatorservice",
+                  "nexora-apigateway",
+                  "nexora-migrations",
+                  "nexora-frontend"
+                ] | sort) and
                 all(.images[]; (.digest | test("^sha256:[0-9a-f]{64}$")))
               ' "$manifest" >/dev/null
               build_id="$(jq -r '.buildId' "$manifest")"

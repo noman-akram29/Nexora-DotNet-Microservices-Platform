@@ -129,22 +129,53 @@ stages:
                   NEXORA_FRONTEND_IMAGE = $env:NEXORA_FRONTEND_IMAGE
                 }
                 foreach ($name in $pipelineImages.Keys) { Write-Host "##vso[task.setvariable variable=$name]$($pipelineImages[$name])" }
-                Write-Host "========== PIPELINE DOCKER DIAGNOSTICS =========="
+                Write-Host "========== DOCKER CONTEXT PREPARATION =========="
                 Write-Host "Identity: $(whoami)"
                 Write-Host "USERPROFILE: $env:USERPROFILE"
-                Write-Host "DOCKER_CONFIG: $env:DOCKER_CONFIG"
-                Write-Host "DOCKER_CONTEXT: $env:DOCKER_CONTEXT"
-                Write-Host "DOCKER_HOST: $env:DOCKER_HOST"
-                Write-Host "`nDocker executable:"
-                (Get-Command docker).Source
-                Write-Host "`nAvailable contexts:"
-                docker context ls
-                Write-Host "`nActive context:"
-                docker context show
-                if ((docker context show) -ne 'desktop-linux') { throw 'Docker context must be desktop-linux; refusing to touch another engine.' }
-                if ((docker info --format '{{.OSType}}') -ne 'linux') { throw 'Docker Desktop engine must report OSType=linux.' }
-                if ($LASTEXITCODE -ne 0) { throw 'Docker Desktop preflight failed.' }
-                Write-Host "Target verified: Docker Desktop context desktop-linux."
+                Write-Host "DOCKER_CONFIG (Docker Hub login): $env:DOCKER_CONFIG"
+                if ([string]::IsNullOrWhiteSpace($env:DOCKER_CONFIG)) { throw 'Docker@2 temporary DOCKER_CONFIG is missing.' }
+                $loginDockerConfig = $env:DOCKER_CONFIG
+                $userDockerConfig = Join-Path $env:USERPROFILE '.docker'
+                if (-not (Test-Path -LiteralPath $userDockerConfig -PathType Container)) { throw 'Persistent user Docker configuration directory was not found.' }
+
+                # Docker@2 isolates registry credentials in a temporary DOCKER_CONFIG.
+                # Import only the selected Docker Desktop context metadata; preserve the
+                # temporary config.json so the Docker Hub login remains available.
+                $env:DOCKER_CONFIG = $userDockerConfig
+                try {
+                  $contextInfo = @(docker context inspect desktop-linux | ConvertFrom-Json)
+                  if ($LASTEXITCODE -ne 0 -or $contextInfo.Count -ne 1) { throw 'Could not inspect the persistent desktop-linux context.' }
+                  $contextMetadataPath = [string]$contextInfo[0].Storage.MetadataPath
+                  $contextTlsPath = [string]$contextInfo[0].Storage.TLSPath
+                  $expectedEndpoint = [string]$contextInfo[0].Endpoints.docker.Host
+                  if ($expectedEndpoint -cne 'npipe:////./pipe/dockerDesktopLinuxEngine') { throw "Unexpected Docker Desktop endpoint: $expectedEndpoint" }
+                }
+                finally {
+                  $env:DOCKER_CONFIG = $loginDockerConfig
+                }
+
+                $tempContextsRoot = Join-Path $loginDockerConfig 'contexts'
+                $tempMetaRoot = Join-Path $tempContextsRoot 'meta'
+                $tempTlsRoot = Join-Path $tempContextsRoot 'tls'
+                New-Item -ItemType Directory -Force -Path $tempMetaRoot,$tempTlsRoot | Out-Null
+                if (-not (Test-Path -LiteralPath $contextMetadataPath -PathType Container)) { throw 'Docker Desktop context metadata directory is missing.' }
+                $contextId = Split-Path -Leaf $contextMetadataPath
+                Copy-Item -Path (Join-Path $contextMetadataPath '*') -Destination (Join-Path $tempMetaRoot $contextId) -Recurse -Force
+                if (Test-Path -LiteralPath $contextTlsPath -PathType Container) {
+                  New-Item -ItemType Directory -Force -Path (Join-Path $tempTlsRoot $contextId) | Out-Null
+                  Copy-Item -Path (Join-Path $contextTlsPath '*') -Destination (Join-Path $tempTlsRoot $contextId) -Recurse -Force
+                }
+
+                docker context use desktop-linux
+                if ($LASTEXITCODE -ne 0) { throw 'Could not activate desktop-linux in the temporary Docker configuration.' }
+                $activeContext = docker context show
+                if ($LASTEXITCODE -ne 0 -or $activeContext -cne 'desktop-linux') { throw "Expected desktop-linux, found: $activeContext" }
+                $activeContextInfo = @(docker context inspect desktop-linux | ConvertFrom-Json)
+                if ($LASTEXITCODE -ne 0 -or [string]$activeContextInfo[0].Endpoints.docker.Host -cne 'npipe:////./pipe/dockerDesktopLinuxEngine') { throw 'Temporary Docker context endpoint does not match Docker Desktop.' }
+                $dockerOsType = docker info --format '{{.OSType}}'
+                if ($LASTEXITCODE -ne 0 -or $dockerOsType -cne 'linux') { throw "Docker Desktop engine must report OSType=linux; received '$dockerOsType'." }
+                Write-Host "Target verified: desktop-linux -> npipe:////./pipe/dockerDesktopLinuxEngine (linux)."
+                Write-Host "Docker Hub authentication remains in the temporary DOCKER_CONFIG."
             env:
               EXPECTED_BUILD_ID: ${{ parameters.expectedBuildId }}
           - task: PowerShell@2

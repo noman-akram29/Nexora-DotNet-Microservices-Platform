@@ -67,6 +67,47 @@ stages:
               containerRegistry: $(dockerHubServiceConnection)
           - bash: |
               set -Eeuo pipefail
+              artifact="$PIPELINE_WORKSPACE/nexoraDockerCi/Nexora-Docker-Images"
+              manifest="$artifact/nexora-image-manifest.json"
+              signature="$artifact/nexora-image-manifest.sig"
+              public_key="$artifact/nexora-image-manifest.public.pem"
+              test -s "$manifest" && test -s "$signature" && test -s "$public_key"
+              openssl pkey -pubin -in "$public_key" -outform DER -out "$AGENT_TEMPDIRECTORY/nexora-docker-manifest-public.der"
+              fingerprint="$(sha256sum "$AGENT_TEMPDIRECTORY/nexora-docker-manifest-public.der" | awk '{print toupper($1)}')"
+              test "$fingerprint" = "4CC3A8A0172268993323745F6D510AA095FC1A76814B100FDC5B54FE2E0E59E8"
+              openssl dgst -sha256 -verify "$public_key" -signature "$signature" "$manifest"
+              jq -e '
+                .schema == "NEXORA-DOCKER-IMAGE-MANIFEST-V1" and
+                .registry == "docker.io" and .namespace == "nomanakram29" and
+                .platform == ["linux/amd64"] and
+                (.images | length == 11) and
+                ([.images[].name] | sort) == ([
+                  "nexora-authservice",
+                  "nexora-customerservice",
+                  "nexora-orderservice",
+                  "nexora-paymentservice",
+                  "nexora-productservice",
+                  "nexora-reportservice",
+                  "nexora-notificationservice",
+                  "nexora-aggregatorservice",
+                  "nexora-apigateway",
+                  "nexora-migrations",
+                  "nexora-frontend"
+                ] | sort) and
+                all(.images[]; (.digest | test("^sha256:[0-9a-f]{64}$")))
+              ' "$manifest" >/dev/null
+              build_id="$(jq -r '.buildId' "$manifest")"
+              expected="${EXPECTED_BUILD_ID:-}"
+              if [[ -z "$expected" || "$build_id" != "$expected" ]]; then
+                echo "Signed manifest build ID does not match the required expected build ID." >&2
+                exit 1
+              fi
+              echo "Linux CD preflight passed: signature, trusted key, build ID, platform and image digests verified."
+            displayName: Preflight signed manifest before host configuration
+            env:
+              EXPECTED_BUILD_ID: ${{ parameters.expectedBuildId }}
+          - bash: |
+              set -Eeuo pipefail
               python3 - <<'PY'
               import grp
               import os
